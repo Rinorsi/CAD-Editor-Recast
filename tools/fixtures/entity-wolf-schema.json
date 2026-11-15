@@ -1,0 +1,62 @@
+{
+  "id": "minecraft:wolf",
+  "available": true,
+  "defaults_source": "factory-load-save",
+  "flags": [
+    {
+      "key": "CustomName",
+      "type": "component",
+      "default": null,
+      "present_by_default": false,
+      "id": "custom_name",
+      "common": true,
+      "enabledValue": "schema probe",
+      "enabledSnbt": "\"schema probe\""
+    },
+    {
+      "key": "NoAI",
+      "type": "byte-bool",
+      "default": false,
+      "present_by_default": false,
+      "id": "no_ai",
+      "common": true,
+      "enabledValue": 1,
+      "enabledSnbt": "1b"
+    },
+    {
+      "key": "Health",
+      "type": "float",
+      "default": 8.0,
+      "present_by_default": true,
+      "id": "health",
+      "common": true,
+      "enabledValue": 4.0,
+      "enabledSnbt": "4.0f",
+      "min": 0,
+      "max": 8.0,
+      "max_scope": "default_entity; apply recomputes after variant/attributes load"
+    }
+  ],
+  "attributes": [
+    {
+      "id": "minecraft:max_health",
+      "label": "attribute.name.max_health",
+      "base": 8.0,
+      "common": false,
+      "advanced": true,
+      "roundtrip": false,
+      "reason": "Entity loader recomputes this base from other saved state (e.g. slime Size); edit that state instead.",
+      "min": 1.0,
+      "max": 1024.0,
+      "nbt": {
+        "path": [
+          "attributes"
+        ],
+        "idKey": "id",
+        "valueKey": "base",
+        "modifiersKey": "modifiers"
+      }
+    }
+  ],
+  "_source": "Captured registry.entity_schema for minecraft:wolf (26.1); reduced to fields exercised by UI layout tests"
+}

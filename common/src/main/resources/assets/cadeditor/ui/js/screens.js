@@ -1014,6 +1014,7 @@ function openAddSetting() {
   function paint() {
     clear(list); var s = q.value.trim().toLowerCase(), n = 0;
     EDATA.comps.forEach(function (c) {
+      if (!Reg.preview() && Reg.entryState('data_component_type',Reg.full(c.id)) === false) return;
       if (c.cat === 'variant' && catSel !== 'variant') return;
       if (catSel !== 'all' && c.cat !== catSel) return;
       if (s && !kMatch(c.id + c.name + c.desc, s)) return;

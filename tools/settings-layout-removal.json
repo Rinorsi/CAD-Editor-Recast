@@ -1,0 +1,72 @@
+{
+  "module": "common/src/main/resources/assets/cadeditor/ui/js/experimental/settings-layout",
+  "baseline": "50723fbda8f183fb8d12a9986e5d86de2a028402",
+  "integration": {
+    "common/src/main/resources/assets/cadeditor/ui/index.html": 2,
+    "common/src/main/java/dev/rinorsi/editor/client/EditorPrefs.java": 1
+  },
+  "translations": {
+    "common/src/main/resources/assets/cadeditor/lang/zh_cn.json": {
+      "cadeditor.ui.settings.title": "设置",
+      "cadeditor.ui.settings.data": "数据",
+      "cadeditor.ui.settings.appearance": "名称与外观",
+      "cadeditor.ui.settings.combat": "战斗与工具",
+      "cadeditor.ui.settings.durability": "耐久与附魔",
+      "cadeditor.ui.settings.use": "使用与穿戴",
+      "cadeditor.ui.settings.entity": "生物设置",
+      "cadeditor.ui.settings.other": "内容与其他",
+      "cadeditor.ui.settings.search": "搜索设置名称或 ID",
+      "cadeditor.ui.settings.current": "当前",
+      "cadeditor.ui.settings.all": "全部",
+      "cadeditor.ui.settings.modified": "已修改",
+      "cadeditor.ui.settings.add": "添加",
+      "cadeditor.ui.settings.absent": "未添加",
+      "cadeditor.ui.settings.empty": "没有找到，试试其他名称或 ID",
+      "cadeditor.ui.settings.progress": "进度与记录",
+      "cadeditor.ui.settings.open": "查看 / 编辑",
+      "cadeditor.ui.settings.backProgress": "返回进度与记录",
+      "cadeditor.ui.settings.layout_title": "界面布局",
+      "cadeditor.ui.settings.layout_hint": "可随时切回原版，当前修改会保留",
+      "cadeditor.ui.settings.layout_original": "原版",
+      "cadeditor.ui.settings.layout_organized": "整理版",
+      "cadeditor.ui.settings.unfinished": "可视化未完成",
+      "cadeditor.ui.settings.unfinished_hint": "暂用数据编辑"
+    },
+    "common/src/main/resources/assets/cadeditor/lang/en_us.json": {
+      "cadeditor.ui.settings.title": "Settings",
+      "cadeditor.ui.settings.data": "Data",
+      "cadeditor.ui.settings.appearance": "Name & appearance",
+      "cadeditor.ui.settings.combat": "Combat & tools",
+      "cadeditor.ui.settings.durability": "Durability & enchantments",
+      "cadeditor.ui.settings.use": "Use & equipment",
+      "cadeditor.ui.settings.entity": "Entity settings",
+      "cadeditor.ui.settings.other": "Content & other",
+      "cadeditor.ui.settings.search": "Search settings or ID",
+      "cadeditor.ui.settings.current": "Current",
+      "cadeditor.ui.settings.all": "All",
+      "cadeditor.ui.settings.modified": "Changed",
+      "cadeditor.ui.settings.add": "Add",
+      "cadeditor.ui.settings.absent": "Not added",
+      "cadeditor.ui.settings.empty": "No matches. Try another name or ID.",
+      "cadeditor.ui.settings.progress": "Progress",
+      "cadeditor.ui.settings.open": "View / edit",
+      "cadeditor.ui.settings.backProgress": "Back to progress",
+      "cadeditor.ui.settings.layout_title": "Editor layout",
+      "cadeditor.ui.settings.layout_hint": "Switch back anytime; current edits are kept",
+      "cadeditor.ui.settings.layout_original": "Original",
+      "cadeditor.ui.settings.layout_organized": "Organized",
+      "cadeditor.ui.settings.unfinished": "Visual editor unfinished",
+      "cadeditor.ui.settings.unfinished_hint": "Data editing is available"
+    }
+  },
+  "files": {
+    "common/src/main/resources/assets/cadeditor/ui/js/experimental/settings-layout/adapter.js": "d3a65d7817dcee3a752ff0d919e715088428e857ef6fcd764d2fe217168e9205",
+    "common/src/main/resources/assets/cadeditor/ui/js/experimental/settings-layout/layout.css": "6d8338e76691050fc5ae7b4fca1fa4fb7da3ec8fe229aded529c98ee27300ffb",
+    "common/src/main/resources/assets/cadeditor/ui/js/experimental/settings-layout/settings.js": "15e8dce98c021ab5b9ce8a40452613a4690a8056c46263bf6d3aeb31118834ad",
+    "tools/ui-settings-layout-test.cjs": "dc4894549ec938449f9dce50ba60b446d8eeb3cc9eed9013b1031acaed19d9ef",
+    "tools/ui-layout-isolation-test.cjs": "5a787a701e8dd50be0230c4f128d2eee8b3a9694444fffcfebd194712d7dfa24",
+    "tools/fixtures/entity-wolf-schema.json": "f77c1c39901b82085b37c703e2e6f5ac873860271ea32b2783eddbb1e73114dd",
+    "docs/EXPERIMENTAL-SETTINGS-LAYOUT.md": "f55a0ed0beda664c91e4574d2574ab923bcd7f6b0c1ca099bd35ac40390502a8",
+    "tools/remove-settings-layout.py": "0ee5115727e69830137126f147ddb2f807b336990244bb304e339a30ef8cf95c"
+  }
+}

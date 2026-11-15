@@ -80,6 +80,8 @@ function create(opts) {
   html.replace(/<script src="(js\/[^"]+)"/g, (m, f) => { files.push(f); return m; });
   const skip = new Set(opts.skip || ['js/app.js']);
   for (const f of files) { if (skip.has(f)) continue; vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f }); }
+  // 整理版界面现在是默认布局；其余页面检查按原版布局跑，专门检查整理版的测试传 defaultLayout: true。
+  if (!opts.defaultLayout) vm.runInContext("if (typeof Prefs !== 'undefined') Prefs.vals.experimentalSettingsLayout = false;", ctx);
   // 页面骨架：#win / #topbar / #screen / #footer / #edbody 之类由 index.html 提供，这里手动放几个
   for (const id of ['win', 'topbar', 'screen', 'footer', 'modal-host', 'toasts']) { const e = doc.createElement('div'); e.id = id; if (id === 'win') e.className = 'ew'; root.appendChild(e); }
   return { c: ctx, doc, root, Element, sent, timers, dir, files };

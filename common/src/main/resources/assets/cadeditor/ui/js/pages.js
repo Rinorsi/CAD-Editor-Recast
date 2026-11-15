@@ -152,6 +152,7 @@ function buildTabCards(kind, tab) {
 /* 一张卡片对应的组件 id 列表 */
 function cardComps(c) {
   var key = Array.isArray(c) ? c[0] : c;
+  if (key === 'swing') return swingComponentIds();
   if (key === 'auto' || key === 'enchants') return [c[1]];
   if (key === 'extraAttrs') return ['attribute_modifiers'];
   if (key === 'bucketEntity' || key === 'bucketFields') return ['bucket_entity_data'];

@@ -267,7 +267,7 @@ function pickFrom(anchor, entries, onPick, o) {
       row.addEventListener('mousedown', function (ev) { ev.preventDefault(); pick(e); });
       list.appendChild(row);
     });
-    if (!n && !(o.manual && s)) list.appendChild(h('div', { class: 'k-phint', text: I18n.t("cadeditor.ui.kit.8151e8704a") }));
+    if (!n && !(o.manual && s)) list.appendChild(h('div', { class: 'k-phint', text: (!s && (typeof o.emptyText === 'function' ? o.emptyText() : o.emptyText)) || I18n.t("cadeditor.ui.kit.8151e8704a") }));
   }
   function manual() {
     var t = q.value.trim(); if (!t) return;

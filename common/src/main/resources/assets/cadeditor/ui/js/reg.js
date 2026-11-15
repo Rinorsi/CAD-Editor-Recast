@@ -423,8 +423,12 @@ var Reg = {
     });
   },
   codecOptions: function (cid, key, labels) {
-    var c = CIDX[shortId(cid)], f = c && c.schema && (c.schema.f || []).filter(function (f) { return f.k === key; })[0];
-    var entries = this.preview() ? labels : (f ? this.schemaEnumOptions(f.s) : []);
+    var paths = this.codecPaths[this.full(cid)], entries = this.preview() ? labels : [];
+    if (!this.preview()) {
+      if (!paths) this.formStatus(cid);
+      var enums = ((paths || {})['$.' + key] || []).filter(function (n) { return n.kind === 'enum' && Array.isArray(n.values); });
+      if (enums.length && enums.every(function (n) { return JSON.stringify(n.values) === JSON.stringify(enums[0].values); })) entries = enums[0].values.map(function (v) { return {v:v,label:v}; });
+    }
     return entries.map(function (e) { var label = (labels || []).filter(function (l) { return l.v === e.v; })[0]; return { v: e.v, label: label ? label.label : e.label }; });
   },
   codecDefaults: {}, codecPaths: {},
@@ -435,7 +439,7 @@ var Reg = {
     for (var i = 0; i < paths.length; i++) { var hit = (m[paths[i]] || []).filter(function (n) { return typeof n[key] === 'number'; })[0]; if (hit) return hit[key]; }
     return null;
   },
-  codecDefault: function (cid, key, preview) { if (this.preview()) return preview; var m = this.codecDefaults[this.full(cid)]; return m && Object.prototype.hasOwnProperty.call(m, '$.' + key) ? clone(m['$.' + key]) : undefined; },
+  codecDefault: function (cid, key, preview) { if (this.preview()) return preview; var m = this.codecDefaults[this.full(cid)]; if (!m) this.formStatus(cid); return m && Object.prototype.hasOwnProperty.call(m, '$.' + key) ? clone(m['$.' + key]) : undefined; },
   fieldDefault: function (f) { var live = this.fieldDefaults.get(f); return this.preview() ? f.df : (live && live.known ? live.value : undefined); },
   fieldDefaultReady: function (f) { return this.preview() || f.df === undefined || !!this.fieldDefaults.get(f); },
   formFacts: {},

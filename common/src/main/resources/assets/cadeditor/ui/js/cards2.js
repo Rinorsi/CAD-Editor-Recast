@@ -214,16 +214,35 @@ CARDS.reach = function () {
   return card;
 };
 
+function swingComponentIds() {
+  if (Reg.preview()) return ['swing_animation'];
+  return ['swing_animation','attack_animation','interact_animation'].filter(function (cid) {
+    var registered=Reg.entryState('data_component_type',Reg.full(cid));
+    return !!Reg.codecPaths[Reg.full(cid)] || registered===true || (registered!==false && Store.docs.length && Ctx.has(cid));
+  });
+}
 CARDS.swing = function () {
-  var card = kCard({ id: 'swing', icon: 'wand', title: I18n.t("cadeditor.ui.cards2.9bc059407e"), desc: I18n.t("cadeditor.ui.cards2.6305cf7a3d"), comps: ['swing_animation'] }, Ctx);
-  var v = Ctx.get('swing_animation') || {};
-  function put(k, val) { var o = Ctx.get('swing_animation') || {}; o[k] = val; Ctx.setSmart('swing_animation', o, { label: I18n.t("cadeditor.ui.cards2.9bc059407e") }); }
-  function swingOptions() { return Reg.codecOptions('swing_animation', 'type', [{ v: 'whack', label: I18n.t("cadeditor.ui.cards2.2968026e4a") }, { v: 'stab', label: I18n.t("cadeditor.ui.cards2.e37974ce48") }, { v: 'none', label: I18n.t("cadeditor.ui.cards2.dfacdacb7e") }]); }
-  var options = swingOptions(), seg = options.length ? kSeg(options, codecField(v, 'swing_animation', 'type', 'whack'), function (x) { put('type', x); }) : null;
-  var manual = combo({ options: swingOptions, value: codecField(v, 'swing_animation', 'type', 'whack'), free: true, placeholder: I18n.t("cadeditor.ui.cards2.57de41b828"), onPick: function (x) { put('type', x); } });
-  var dur = codecNumber(codecField(v, 'swing_animation', 'duration', 6), { min: 1, max: 2147483647, softMax: 40, step: 1, unit: I18n.t("cadeditor.ui.cards2.3ccf035260"), presets: [{ v: 6, label: '6' }, { v: 10, label: '10' }, { v: 20, label: I18n.t("cadeditor.ui.cards2.8c01b02296") }], onChange: function (n) { put('duration', n); } });
-  if (seg) card.body.appendChild(seg.el); card.body.appendChild(manual); card.body.appendChild(fieldRow(I18n.t("cadeditor.ui.cards2.d520eaa1e5"), dur.el, I18n.t("cadeditor.ui.cards2.8be6bf539e")));
-  card.live.push(function () { var o = Ctx.get('swing_animation'); if (o) { if (seg) seg.set(codecField(o, 'swing_animation', 'type', 'whack')); dur.set(codecField(o, 'swing_animation', 'duration', 6)); } });
+  var ids = swingComponentIds();
+  var card = kCard({ id:'swing',icon:'wand',title:I18n.t('cadeditor.ui.cards2.9bc059407e'),desc:I18n.t('cadeditor.ui.cards2.6305cf7a3d'),comps:ids },Ctx);
+  if (!ids.length) { card.body.appendChild(kHint(I18n.t('cadeditor.ui.common.loading'))); return card; }
+  ids.forEach(function (cid) {
+    var value = Ctx.get(cid) || {};
+    var title = cid === 'attack_animation' ? I18n.t('cadeditor.ui.animation.attack') : cid === 'interact_animation' ? I18n.t('cadeditor.ui.animation.interact') : I18n.t('cadeditor.ui.cards2.9bc059407e');
+    function put(key,v) { var next = Ctx.get(cid) || {}; next[key]=v; Ctx.setSmart(cid,next,{label:title}); }
+    function options() { return Reg.codecOptions(cid,'type',[
+      {v:'whack',label:I18n.t('cadeditor.ui.cards2.2968026e4a')},{v:'stab',label:I18n.t('cadeditor.ui.cards2.e37974ce48')},{v:'none',label:I18n.t('cadeditor.ui.cards2.dfacdacb7e')}
+    ]); }
+    if (ids.length > 1) card.body.appendChild(xSec('wand',title));
+    var choices=options(), quick=choices.length ? kSeg(choices,codecField(value,cid,'type','whack'),function (v) { put('type',v); }) : null;
+    if (quick) card.body.appendChild(quick.el);
+    var select = combo({options:options,value:codecField(value,cid,'type','whack'),free:true,placeholder:I18n.t('cadeditor.ui.cards2.57de41b828'),
+      emptyText:function () { var state=Reg.formStatus(cid); return state.pending ? I18n.t('cadeditor.ui.common.loading') : state.error ? I18n.t('cadeditor.ui.forms.6aa27f14bf') : I18n.t('cadeditor.ui.animation.no_candidates'); },onPick:function (v) { put('type',v); }});
+    var duration = codecNumber(codecField(value,cid,'duration',6),{min:Reg.codecFact(cid,['$.duration'],'min',1),max:Reg.codecFact(cid,['$.duration'],'max',2147483647),softMax:40,step:1,unit:I18n.t('cadeditor.ui.cards2.3ccf035260'),
+      presets:[{v:6,label:'6'},{v:10,label:'10'},{v:20,label:I18n.t('cadeditor.ui.cards2.8c01b02296')}],onChange:function (v) { put('duration',v); }});
+    card.body.appendChild(fieldRow(title,select));
+    card.body.appendChild(fieldRow(I18n.t('cadeditor.ui.cards2.d520eaa1e5'),duration.el,I18n.t('cadeditor.ui.cards2.8be6bf539e')));
+    card.live.push(function () { var current=Ctx.get(cid) || {}, type=codecField(current,cid,'type','whack');select.setValue(type);if (quick) quick.set(type); duration.set(codecField(current,cid,'duration',6)); });
+  });
   return card;
 };
 

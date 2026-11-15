@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
-/** Modal Editor layer over the exact inventory instance; the menu stays open. */
+/** Editor layer above the exact inventory instance: the menu stays open, the inventory page is not drawn. */
 public final class EditorLayerScreen extends OrielScreen {
     private static Screen suspending;
     private final AbstractContainerScreen<?> parent;
@@ -52,7 +52,7 @@ public final class EditorLayerScreen extends OrielScreen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        if (sameSession()) { parent.extractRenderState(g, -10000, -10000, a); g.nextStratum(); }
+        // The inventory page stays suspended (menu and slots remain bound) but is no longer drawn behind the Editor.
         super.extractRenderState(g, mouseX, mouseY, a);
     }
 

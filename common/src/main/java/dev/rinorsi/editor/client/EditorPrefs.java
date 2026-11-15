@@ -203,6 +203,9 @@ public final class EditorPrefs {
             return primitive.isString() && (primitive.getAsString().equals("mc") || primitive.getAsString().equals("smooth")) ? value : null;
         if (key.equals("heroView"))
             return primitive.isString() && (primitive.getAsString().equals("2d") || primitive.getAsString().equals("3d")) ? value : null;
+        // BEGIN optional-settings-layout
+        if (key.equals("experimentalSettingsLayout")) return primitive.isBoolean() ? value : null;
+        // END optional-settings-layout
         if (key.equals("windowMax") || key.equals("uiSound") || key.equals("uiAnimations") || key.equals("stageOpen") || key.equals("statsOpen") || key.equals("debug"))
             return primitive.isBoolean() ? value : null;
         int min, max;

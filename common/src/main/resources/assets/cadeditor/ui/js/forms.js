@@ -51,9 +51,10 @@ function combo(o) {
     pickFrom(btn, opts(), function (x) {
       if (!o.reset) { cur = String(x.v); paint(); }
       o.onPick(x.v, x.manual ? null : x);
-    }, { width: 260, placeholder: o.placeholder, manual: o.free ? { label: I18n.t("cadeditor.ui.forms.42f10f553c"), parse: function (t) { return t; } } : null });
+    }, { width: 260, placeholder: o.placeholder, emptyText:o.emptyText, manual: o.free ? { label: I18n.t("cadeditor.ui.forms.42f10f553c"), parse: function (t) { return t; } } : null });
   });
   paint();
+  btn.setValue = function (value) { cur = value === undefined || value === null ? '' : String(value); paint(); };
   return btn;
 }
 
