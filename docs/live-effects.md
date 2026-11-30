@@ -65,7 +65,7 @@ pwsh -NoProfile -File tools/live-test/effects.ps1 -Only attack-damage
 | map-color | map_color | 65280 服务端保存；无游戏效果可观察（本套仅验数据） |
 | glint | enchantment_glint_override | true 服务端保存；无游戏效果可观察（本套仅验数据） |
 | block-name | 方块名称表单 | block NBT 含 EffectsChest |
-| block-sign | 告示牌第一行输入框 | block NBT 含 EffectsSign |
+| block-sign | 告示牌正反面文字 | 服务端读回两面各四行和原颜色；重开后两面文本各自完整 |
 | entity-name | 生物常用设置 / 名字 | entities.customName=EffectsPig |
 | entity-health | 生物常用设置 / 生命值 | entities.health=6 |
 | player-health | 玩家状态 / 生命 | player.health=12 |

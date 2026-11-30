@@ -38,7 +38,7 @@ final class ClientWorldView {
             world.add("client_properties", properties);
         } else {
             var entity = mc.level.getEntity(target.get("id").getAsInt());
-            if (entity == null || !entity.getStringUUID().equals(target.get("uuid").getAsString()) || !mc.player.isWithinEntityInteractionRange(entity, 0))
+            if (entity == null || !entity.getStringUUID().equals(target.get("uuid").getAsString()) || !dev.rinorsi.editor.world.WorldAccess.canReachEntity(mc.player, entity))
                 throw new IllegalArgumentException(EditorI18n.tr("cadeditor.ui.worldedit.9594d28c09"));
             String id = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
             world.addProperty("type", id); world.addProperty("client_name", entity.getDisplayName().getString());

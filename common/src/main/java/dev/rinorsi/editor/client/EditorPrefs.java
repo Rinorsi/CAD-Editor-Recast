@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.function.LongSupplier;
 import java.util.concurrent.CompletableFuture;
@@ -190,8 +191,20 @@ public final class EditorPrefs {
     }
 
     private static JsonElement valid(String key, JsonElement value) {
+        if (key.equals("colorPresets")) return validColorPresets(value);
+        if (key.equals("recentColors")) return validRecentColors(value);
         if (key.equals("drafts")) return validDrafts(value);
         if (key.equals("itemHistory")) return validItemHistory(value);
+        if (key.equals("settingFavorites")) {
+            if (value == null || !value.isJsonArray() || value.getAsJsonArray().size() > 64) return null;
+            var seen = new HashSet<String>();
+            for (var entry : value.getAsJsonArray()) {
+                if (!entry.isJsonPrimitive() || !entry.getAsJsonPrimitive().isString()) return null;
+                String id = entry.getAsString();
+                if (!id.matches("[A-Za-z0-9_.:/-]{1,192}") || !seen.add(id)) return null;
+            }
+            return value;
+        }
         if (value == null || !value.isJsonPrimitive()) return null;
         var primitive = value.getAsJsonPrimitive();
         if (key.equals("windowMode"))
@@ -239,6 +252,123 @@ public final class EditorPrefs {
         }
         return value;
     }
+    public static final int MAX_COLOR_PRESETS = 64;
+    public static final int MAX_COLOR_PRESET_CHARS = 64 * 1024;
+    public static final int MAX_RECENT_COLORS = 16;
+    private static final java.util.regex.Pattern ARGB = java.util.regex.Pattern.compile("#[0-9A-F]{8}");
+    private static final java.util.regex.Pattern PRESET_ID = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,40}");
+    private static final java.util.regex.Pattern COLOR_NAME = java.util.regex.Pattern.compile("[a-z_]{1,32}");
+    private static final java.util.Set<String> STYLE_FLAGS =
+            java.util.Set.of("bold", "italic", "underlined", "strikethrough", "obfuscated");
+
+    private static JsonElement validRecentColors(JsonElement value) {
+        if (value == null || !value.isJsonArray() || value.getAsJsonArray().size() > MAX_RECENT_COLORS) return null;
+        for (var element : value.getAsJsonArray()) if (!argb(element)) return null;
+        return value;
+    }
+
+    private static JsonElement validColorPresets(JsonElement value) {
+        if (value == null || !value.isJsonObject() || value.toString().length() > MAX_COLOR_PRESET_CHARS) return null;
+        for (var kind : value.getAsJsonObject().entrySet()) {
+            if (!java.util.Set.of("color", "gradient", "shadow", "style").contains(kind.getKey())
+                    || !kind.getValue().isJsonArray()
+                    || kind.getValue().getAsJsonArray().size() > MAX_COLOR_PRESETS) return null;
+            for (var element : kind.getValue().getAsJsonArray()) {
+                if (!element.isJsonObject()) return null;
+                var entry = element.getAsJsonObject();
+                if (!(entry.get("id") instanceof com.google.gson.JsonPrimitive id)
+                        || !id.isString()
+                        || !PRESET_ID.matcher(id.getAsString()).matches()) return null;
+                if (!(entry.get("name") instanceof com.google.gson.JsonPrimitive name)
+                        || !name.isString()
+                        || name.getAsString().length() > 48
+                        || name.getAsString().chars().anyMatch(c -> c < 32 || c == 127)) return null;
+                boolean ok = switch (kind.getKey()) {
+                    case "color", "gradient", "shadow" -> {
+                        var layer = entry.deepCopy();
+                        layer.remove("id");
+                        layer.remove("name");
+                        yield validLayer(layer)
+                                && (!kind.getKey().equals("gradient") || layer.has("stops"))
+                                && (!kind.getKey().equals("color") || layer.has("c"));
+                    }
+                    case "style" -> validStyle(entry);
+                    default -> false;
+                };
+                if (!ok) return null;
+            }
+        }
+        return value;
+    }
+
+    private static boolean validStyle(JsonObject entry) {
+        int parts = 0;
+        for (var field : entry.entrySet())
+            switch (field.getKey()) {
+                case "id", "name" -> {}
+                case "text", "shadow" -> {
+                    if (!field.getValue().isJsonObject()
+                            || !validLayer(field.getValue().getAsJsonObject())) return false;
+                    parts++;
+                }
+                case "flags" -> {
+                    if (!field.getValue().isJsonObject()) return false;
+                    for (var flag : field.getValue().getAsJsonObject().entrySet())
+                        if (!STYLE_FLAGS.contains(flag.getKey())
+                                || !(flag.getValue() instanceof com.google.gson.JsonPrimitive bool)
+                                || !bool.isBoolean()) return false;
+                    parts++;
+                }
+                default -> {
+                    return false;
+                }
+            }
+        return parts > 0;
+    }
+
+    private static boolean validLayer(JsonObject layer) {
+        if (layer.has("c") == layer.has("stops")) return false;
+        for (var field : layer.entrySet())
+            switch (field.getKey()) {
+                case "c" -> {
+                    if (!argb(field.getValue())) return false;
+                }
+                case "n" -> {
+                    if (!(field.getValue() instanceof com.google.gson.JsonPrimitive name)
+                            || !name.isString()
+                            || !COLOR_NAME.matcher(name.getAsString()).matches()
+                            || !layer.has("c")) return false;
+                }
+                case "stops" -> {
+                    if (!field.getValue().isJsonArray()) return false;
+                    var stops = field.getValue().getAsJsonArray();
+                    if (stops.size() < 2 || stops.size() > 16) return false;
+                    for (var stop : stops) {
+                        if (!stop.isJsonObject() || stop.getAsJsonObject().size() != 2) return false;
+                        var at = stop.getAsJsonObject().get("p");
+                        if (!(at instanceof com.google.gson.JsonPrimitive p) || !p.isNumber()) return false;
+                        try {
+                            int position = p.getAsBigDecimal().intValueExact();
+                            if (position < 0 || position > 1000) return false;
+                        } catch (ArithmeticException | NumberFormatException notInteger) {
+                            return false;
+                        }
+                        if (!argb(stop.getAsJsonObject().get("c"))) return false;
+                    }
+                }
+                default -> {
+                    return false;
+                }
+            }
+        return true;
+    }
+
+    private static boolean argb(JsonElement element) {
+        return element instanceof com.google.gson.JsonPrimitive primitive
+                && primitive.isString()
+                && ARGB.matcher(primitive.getAsString()).matches();
+    }
+
     private static JsonElement validDrafts(JsonElement value) {
         if (value == null || !value.isJsonObject()) return null;
         JsonObject map = value.getAsJsonObject();

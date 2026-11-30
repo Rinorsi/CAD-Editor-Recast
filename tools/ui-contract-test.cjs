@@ -2,12 +2,12 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const H = require('./lib/ui-harness.cjs');
 const dir = path.resolve(__dirname, '../common/src/main/resources/assets/cadeditor/ui/js');
 const events = {}, domEvents = {}, sent = [], toasts = [];
-const context = vm.createContext({ console, setTimeout: () => 1, clearTimeout() {},
-  document: { addEventListener(k, fn) { domEvents[k] = fn; }, getElementById() { return null; } },
-  oriel: { data: {}, on(k, fn) { events[k] = fn; }, send(k, value) { sent.push({k, value}); return true; } } });
-for (const file of ['data.js', 'i18n-catalogs.js', 'i18n.js', 'core.js', 'labels.js', 'nbt.js', 'reg.js', 'screens.js', 'worldedit.js']) vm.runInContext(fs.readFileSync(path.join(dir,file),'utf8'),context);
+const { c: context } = H.create({ documentEvents: domEvents });
+context.oriel.on = (key, listener) => { events[key] = listener; };
+context.oriel.send = (key, value) => { sent.push({k: key, value}); return true; };
 const realDrawInventoryFooter = context.drawFooter;
 for (const name of ['rebuild','drawHero','drawTabbar','drawTopbar','drawFooter','drawTabBody']) context[name] = () => {};
 context.toast = (message, kind) => toasts.push({message, kind});
@@ -21,7 +21,7 @@ assert.equal(context.EditorInventoryCapability, capabilityText, 'editing and red
 {
   const saved = Object.fromEntries(['clear','h','activate','uiIcon','edFootChg','kHint','kPopover'].map(k => [k,context[k]]));
   const children = []; let popup;
-  context.clear = () => ({appendChild(child){children.push(child);}});
+  context.clear = () => ({classList: { remove() {} }, appendChild(child) { children.push(child); }});
   context.h = (tag,props,kids) => ({tag,props,kids,addEventListener(){}});
   context.activate = (el,fn) => {el.activate=fn;};
   context.uiIcon = () => ({}); context.edFootChg = () => ({});
@@ -54,10 +54,13 @@ assert.ok(context.diffDoc(context.Store.doc()).length,'edits after send remain d
 // Creative submission is a transport receipt, not server confirmation.
 context.applyToGame();
 const creativeRequest = sent.filter(x => x.k === 'apply').at(-1).value;
-const creativeDraft = JSON.stringify(context.Store.doc());
+const creativeDraft = context.snapOf(context.Store.doc());
+const creativeBaseline = context.Store.doc().base;
 events.data({result:{requestId:creativeRequest.requestId,status:'sent',confirmed:false,reason:'已提交，尚无服务器确认'}},'result');
 assert.equal(context.EditorBridge.pending,null,'creative send releases pending without waiting for optional vanilla echo');
-assert.equal(JSON.stringify(context.Store.doc()),creativeDraft,'unconfirmed creative send retains draft and old baseline');
+assert.equal(context.snapOf(context.Store.doc()),creativeDraft,'unconfirmed creative send retains draft contents');
+assert.equal(context.Store.doc().base,creativeBaseline,'unconfirmed creative send retains old baseline');
+assert.equal(context.Store.doc().draftUnknown,true,'unconfirmed creative send records the unknown result');
 assert.ok(context.diffDoc(context.Store.doc()).length,'unconfirmed creative send never clears dirty state');
 assert.equal(toasts.at(-1).kind,'warn','unconfirmed receipt does not claim success or failure');
 assert.equal(toasts.at(-1).message,'已提交，尚无服务器确认');
@@ -140,7 +143,7 @@ context.document.getElementById = id => id === 'modal' && modal ? {} : null;
 context.KPop = { el: {} };
 context.kPopClose = () => { popupClosed++; context.KPop.el = null; };
 context.closeModal = () => { modalClosed++; modal = false; };
-const escape = () => { prevented = false; domEvents.keydown({ key: 'Escape', preventDefault() { prevented = true; } }); };
+const escape = () => { prevented = false; domEvents.keydown.at(-1)({ key: 'Escape', preventDefault() { prevented = true; } }); };
 escape(); assert.equal(prevented, true); assert.equal(popupClosed, 1); assert.equal(modalClosed, 0);
 escape(); assert.equal(prevented, true); assert.equal(modalClosed, 1);
 escape(); assert.equal(prevented, false, 'Escape without a popup must still reach Minecraft');

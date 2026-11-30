@@ -60,16 +60,400 @@ function evStack(cur, onSet, o) {
 /* ---------- 盔甲架姿势 ---------- */
 var EV_PARTS = [['Head', I18n.t("cadeditor.ui.labels.5f64ab0089")], ['Body', I18n.t("cadeditor.ui.labels.4729deedde")], ['LeftArm', I18n.t("cadeditor.ui.worldentity.191a64ea93")], ['RightArm', I18n.t("cadeditor.ui.worldentity.219f589113")], ['LeftLeg', I18n.t("cadeditor.ui.worldentity.0a37897b0c")], ['RightLeg', I18n.t("cadeditor.ui.worldentity.e2b6076662")]];
 /* 编辑器自带的造型，依 EV_PARTS 排列；不是游戏注册表或原版默认值。 */
+function evPreset(key, label, angles) {
+  return { key: key, label: label, angles: angles };
+}
 var EV_POSE_PRESETS = [
-  { label: I18n.t("cadeditor.ui.worldentity.464fbc400e"), angles: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]] },
-  { label: I18n.t("cadeditor.ui.worldentity.9be36caed7"), angles: [[0, -15, 0], [0, 0, 0], [0, 0, -5], [-150, 0, 25], [0, 0, 0], [0, 0, 0]] },
-  { label: I18n.t("cadeditor.ui.worldentity.8a3639e900"), angles: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [-110, -15, 30], [0, 0, 0], [0, 0, 0]] },
-  { label: I18n.t("cadeditor.ui.worldentity.97b01328de"), angles: [[-15, 0, 0], [0, 0, 0], [-165, 0, -15], [-165, 0, 15], [0, 0, -5], [0, 0, 5]] },
-  { label: I18n.t("cadeditor.ui.worldentity.9f5a6eca33"), angles: [[0, 0, 0], [0, 0, 0], [-10, 0, -5], [-10, 0, 5], [-90, 0, 0], [-90, 0, 0]] },
-  { label: I18n.t("cadeditor.ui.worldentity.65b5d7cf74"), angles: [[0, 0, 0], [0, 0, 0], [-35, 0, 0], [35, 0, 0], [35, 0, 0], [-35, 0, 0]] },
-  { label: I18n.t("cadeditor.ui.worldentity.d26d64795f"), angles: [[10, 0, 0], [15, 0, 0], [-65, 0, -10], [65, 0, 10], [55, 0, 0], [-55, 0, 0]] },
-  { label: I18n.t("cadeditor.ui.worldentity.9dd94a11d9"), angles: [[30, 0, 0], [45, 0, 0], [0, 0, -5], [0, 0, 5], [0, 0, 0], [0, 0, 0]] }
+  evPreset('standing', I18n.t('cadeditor.ui.worldentity.standing'), [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0]
+  ]),
+  evPreset('waving', I18n.t('cadeditor.ui.worldentity.waving'), [
+    [0, -15, 0],
+    [0, 0, 0],
+    [0, 0, -5],
+    [-150, 0, 25],
+    [0, 0, 0],
+    [0, 0, 0]
+  ]),
+  evPreset('saluting', I18n.t('cadeditor.ui.worldentity.saluting'), [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [-110, -15, 30],
+    [0, 0, 0],
+    [0, 0, 0]
+  ]),
+  evPreset('cheering', I18n.t('cadeditor.ui.worldentity.cheering'), [
+    [-15, 0, 0],
+    [0, 0, 0],
+    [-165, 0, -15],
+    [-165, 0, 15],
+    [0, 0, -5],
+    [0, 0, 5]
+  ]),
+  evPreset('sitting', I18n.t('cadeditor.ui.worldentity.sitting'), [
+    [0, 0, 0],
+    [0, 0, 0],
+    [-10, 0, -5],
+    [-10, 0, 5],
+    [-90, 0, 0],
+    [-90, 0, 0]
+  ]),
+  evPreset('walking', I18n.t('cadeditor.ui.worldentity.walking'), [
+    [0, 0, 0],
+    [0, 0, 0],
+    [-35, 0, 0],
+    [35, 0, 0],
+    [35, 0, 0],
+    [-35, 0, 0]
+  ]),
+  evPreset('running', I18n.t('cadeditor.ui.worldentity.running'), [
+    [10, 0, 0],
+    [15, 0, 0],
+    [-65, 0, -10],
+    [65, 0, 10],
+    [55, 0, 0],
+    [-55, 0, 0]
+  ]),
+  evPreset('bowing', I18n.t('cadeditor.ui.worldentity.bowing'), [
+    [30, 0, 0],
+    [45, 0, 0],
+    [0, 0, -5],
+    [0, 0, 5],
+    [0, 0, 0],
+    [0, 0, 0]
+  ]),
+  evPreset('pointing', I18n.t('cadeditor.ui.worldentity.pose_pointing'), [
+    [0, -10, 0],
+    [0, 0, 0],
+    [5, 0, -5],
+    [-90, -12, 0],
+    [0, 0, 0],
+    [0, 0, 0]
+  ]),
+  evPreset('thinking', I18n.t('cadeditor.ui.worldentity.pose_thinking'), [
+    [12, 0, -8],
+    [0, 0, 0],
+    [-35, 25, 0],
+    [-125, 35, 0],
+    [0, 0, 0],
+    [0, 0, 0]
+  ]),
+  evPreset('arms_out', I18n.t('cadeditor.ui.worldentity.pose_arms_out'), [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, -90],
+    [0, 0, 90],
+    [0, 0, -4],
+    [0, 0, 4]
+  ]),
+  evPreset('zombie', I18n.t('cadeditor.ui.worldentity.pose_zombie'), [
+    [5, 0, 0],
+    [0, 0, 0],
+    [-90, 4, 0],
+    [-90, -4, 0],
+    [0, 0, 0],
+    [0, 0, 0]
+  ]),
+  evPreset('lunge', I18n.t('cadeditor.ui.worldentity.pose_lunge'), [
+    [0, 0, 0],
+    [5, 0, 0],
+    [-30, 0, -10],
+    [20, 0, 10],
+    [-45, 0, 0],
+    [30, 0, 0]
+  ]),
+  evPreset('dancing', I18n.t('cadeditor.ui.worldentity.pose_dancing'), [
+    [0, 20, 10],
+    [0, 0, 0],
+    [-140, 0, -30],
+    [20, 0, 40],
+    [0, 0, -15],
+    [-20, 0, 10]
+  ]),
+  evPreset('attacking', I18n.t('cadeditor.ui.worldentity.pose_attacking'), [
+    [0, 10, 0],
+    [0, 10, 0],
+    [-30, 0, -10],
+    [-100, 0, 20],
+    [-10, 0, 0],
+    [10, 0, 0]
+  ]),
+  evPreset('shielding', I18n.t('cadeditor.ui.worldentity.pose_shielding'), [
+    [0, -5, 0],
+    [0, 0, 0],
+    [-90, 40, 0],
+    [-50, 0, 10],
+    [0, 0, -3],
+    [0, 0, 3]
+  ]),
+  evPreset('archer', I18n.t('cadeditor.ui.worldentity.pose_archer'), [
+    [0, -30, 0],
+    [0, -5, 0],
+    [-90, 45, 0],
+    [-90, -5, 0],
+    [0, 0, -3],
+    [0, 0, 3]
+  ]),
+  evPreset('raise_hand', I18n.t('cadeditor.ui.worldentity.pose_raise_hand'), [
+    [-10, 0, 0],
+    [0, 0, 0],
+    [0, 0, -5],
+    [-170, 0, 5],
+    [0, 0, 0],
+    [0, 0, 0]
+  ]),
+  evPreset('sad', I18n.t('cadeditor.ui.worldentity.pose_sad'), [
+    [35, 0, 0],
+    [8, 0, 0],
+    [5, 0, -3],
+    [5, 0, 3],
+    [0, 0, 0],
+    [0, 0, 0]
+  ]),
+  evPreset('climbing', I18n.t('cadeditor.ui.worldentity.pose_climbing'), [
+    [-20, 0, 0],
+    [0, 0, 0],
+    [-160, 0, 0],
+    [-110, 0, 0],
+    [-40, 0, 0],
+    [10, 0, 0]
+  ])
 ];
+/* 预设按钮一行 + 「重置」。onPick(预设)，重置时 onPick(null) */
+function standPresetRow(onPick) {
+  var presets = EV_POSE_PRESETS.map(function (preset) {
+    var b = kBtn(
+      preset.label,
+      function () {
+        onPick(preset);
+      },
+      { title: I18n.t('cadeditor.ui.worldentity.apply_positions_display_arms', preset.label) }
+    );
+    b.setAttribute('data-preset', preset.key);
+    return b;
+  });
+  presets.push(
+    kBtn(
+      I18n.t('cadeditor.ui.common.reset'),
+      function () {
+        onPick(null);
+      },
+      { icon: 'undo', title: I18n.t('cadeditor.ui.worldentity.reset_all_body_parts_default') }
+    )
+  );
+  return h('div', { class: 'k-row wrap stand-presets' }, presets);
+}
+/* 六个部位的角度行（可展开改 X / Y / Z）。世界盔甲架和盔甲架物品共用。
+   io = { get(部位)→[x,y,z]|undefined, def(部位)→默认角度, set(部位, 角度), openKey 展开记忆前缀, redraw() } */
+function standPoseRows(body, io) {
+  EV_PARTS.forEach(function (pp) {
+    var key = pp[0],
+      def = io.def(key) || [0, 0, 0],
+      cur = io.get(key);
+    cur = (Array.isArray(cur) ? cur : def).slice(0, 3).map(function (n) {
+      n = nbtNumberValue(n);
+      return isFinite(n) ? n : 0;
+    });
+    var k = io.openKey + key,
+      open = !!UIOpen[k];
+    function setAxis(i, v) {
+      var n = io.get(key);
+      n = (Array.isArray(n) ? n : def).slice(0, 3).map(nbtNumberValue);
+      n[i] = v;
+      io.set(key, n);
+    }
+    body.appendChild(
+      xRow({
+        icon: false,
+        title: pp[1],
+        sub: 'X ' + fmtNum(cur[0]) + '°  Y ' + fmtNum(cur[1]) + '°  Z ' + fmtNum(cur[2]) + '°',
+        chevron: true,
+        open: open,
+        onHead: function () {
+          UIOpen[k] = !UIOpen[k];
+          io.redraw();
+        },
+        body: function () {
+          var rows = [
+            I18n.t('cadeditor.ui.worldentity.x_pitch'),
+            I18n.t('cadeditor.ui.worldentity.y_yaw'),
+            I18n.t('cadeditor.ui.worldentity.z_roll')
+          ].map(function (nm, i) {
+            var n = kNumber(cur[i], {
+              softMin: -180,
+              softMax: 180,
+              step: 1,
+              dec: 1,
+              unit: '°',
+              onChange: function (v) {
+                setAxis(i, v);
+              }
+            });
+            return xField(null, nm, n.el);
+          });
+          rows.push(
+            h('div', { class: 'x2f' }, [
+              h('div', { class: 'grow' }),
+              kBtn(
+                I18n.t('cadeditor.ui.common.reset'),
+                function () {
+                  io.set(key, def.slice());
+                  io.redraw();
+                },
+                { icon: 'undo' }
+              )
+            ])
+          );
+          return rows;
+        }
+      })
+    );
+  });
+}
+/* 槽位锁定（DisabledSlots）：每个槽三个位——锁定 / 禁止取出 / 禁止放入。位号来自游戏（schema 的 slots / offsets），
+   没有 schema 时才用离线回退表。不认识的位原样保留。世界盔甲架和盔甲架物品共用。 */
+var STAND_LOCK_FALLBACK = {
+  offsets: { lock: 0, take: 8, put: 16 },
+  slots: [
+    { slot: 'mainhand', bit: 0 },
+    { slot: 'feet', bit: 1 },
+    { slot: 'legs', bit: 2 },
+    { slot: 'chest', bit: 3 },
+    { slot: 'head', bit: 4 },
+    { slot: 'offhand', bit: 5 }
+  ]
+};
+var STAND_LOCK_ORDER = ['head', 'chest', 'legs', 'feet', 'mainhand', 'offhand'];
+function standLockInfo(field) {
+  var f = field && Array.isArray(field.slots) && field.slots.length && field.offsets ? field : STAND_LOCK_FALLBACK;
+  var slots = f.slots.slice().sort(function (a, b) {
+    var i = STAND_LOCK_ORDER.indexOf(a.slot),
+      j = STAND_LOCK_ORDER.indexOf(b.slot);
+    return (i < 0 ? 99 : i) - (j < 0 ? 99 : j);
+  });
+  return { slots: slots, offsets: f.offsets };
+}
+/* 这些槽位三个位合起来的掩码（全锁 / 全解只动这些位） */
+function standLockAll(info) {
+  var m = 0;
+  info.slots.forEach(function (s) {
+    ['lock', 'take', 'put'].forEach(function (k) {
+      m |= 1 << (s.bit + info.offsets[k]);
+    });
+  });
+  return m | 0;
+}
+/* o = { info, value()→整数, set(整数) }。一行数值 + 全锁 / 全解，每个槽一行三个开关 */
+function standLockEditor(o) {
+  var info = o.info,
+    box = h('div', { class: 'stand-locks' }),
+    all = standLockAll(info);
+  function val() {
+    var v = nbtNumberValue(o.value());
+    return isFinite(v) ? v | 0 : 0;
+  }
+  function put(n) {
+    o.set(n | 0);
+    draw();
+  }
+  function draw() {
+    clear(box);
+    var cur = val();
+    var num = xNumCtl(
+      cur,
+      {
+        min: -2147483648,
+        max: 2147483647,
+        step: 1,
+        noSlider: true,
+        onChange: function (v) {
+          put(Math.round(v));
+        }
+      },
+      true
+    );
+    box.appendChild(
+      xRow({
+        icon: false,
+        title: I18n.t('cadeditor.ui.worldentity.lock_value'),
+        tip: 'DisabledSlots',
+        right: h('div', { class: 'k-row' }, [
+          num.el,
+          kBtn(
+            I18n.t('cadeditor.ui.worldentity.lock_all'),
+            function () {
+              put(val() | all);
+            },
+            { icon: 'lock' }
+          ),
+          kBtn(
+            I18n.t('cadeditor.ui.worldentity.unlock_all'),
+            function () {
+              put(val() & ~all);
+            },
+            { icon: 'undo' }
+          )
+        ])
+      })
+    );
+    info.slots.forEach(function (s) {
+      var toggles = [
+        ['lock', I18n.t('cadeditor.ui.worldentity.lock_slot')],
+        ['take', I18n.t('cadeditor.ui.worldentity.lock_take')],
+        ['put', I18n.t('cadeditor.ui.worldentity.lock_put')]
+      ].map(function (t) {
+        var bit = 1 << (s.bit + info.offsets[t[0]]);
+        var tg = kToggle(
+          (cur & bit) !== 0,
+          function (on) {
+            put(on ? val() | bit : val() & ~bit);
+          },
+          t[1]
+        );
+        tg.el.setAttribute('data-lock', s.slot + ':' + t[0]);
+        return tg.el;
+      });
+      box.appendChild(
+        xRow({
+          icon: false,
+          title: (ES_SLOT[s.slot] || [humanId(s.slot)])[0],
+          tip: s.slot,
+          right: h('div', { class: 'k-row stand-lockrow' }, toggles)
+        })
+      );
+    });
+    box.appendChild(kHint(I18n.t('cadeditor.ui.worldentity.lock_hint')));
+  }
+  draw();
+  return box;
+}
+var FRAME_FACING_FALLBACK = [
+  { value: 0, name: 'down' },
+  { value: 1, name: 'up' },
+  { value: 2, name: 'north' },
+  { value: 3, name: 'south' },
+  { value: 4, name: 'west' },
+  { value: 5, name: 'east' }
+];
+function frameFacingOptions(field) {
+  var list = field && Array.isArray(field.options) && field.options.length ? field.options : FRAME_FACING_FALLBACK;
+  return list.map(function (o) {
+    return { v: o.value, label: Labels.blockVal[o.name] || humanId(o.name), name: o.name };
+  });
+}
+function frameFacingLabel(value, field) {
+  var n = nbtNumberValue(value),
+    hit = frameFacingOptions(field).filter(function (o) {
+      return o.v === n;
+    })[0];
+  return hit ? hit.label : String(n);
+}
 function evPosePreset(preset) {
   var F = evFields('pose'), orig = evVal('pose');
   EV_PARTS.forEach(function (pp, i) {
@@ -87,7 +471,7 @@ function evPoseTab(body) {
     return kBtn(preset.label, function () { evPosePreset(preset); }, { title: I18n.t("cadeditor.ui.worldentity.19a9424a51", (preset.label)) });
   });
   presets.push(kBtn(I18n.t("cadeditor.ui.common.reset"), function () { evPosePreset(null); }, { icon: 'undo', title: I18n.t("cadeditor.ui.worldentity.aebb0340c2") }));
-  body.appendChild(h('div', { class: 'k-row wrap' }, presets));
+  body.appendChild(h('div', { class: 'k-row wrap stand-presets' }, presets));
   body.appendChild(xSec('user', I18n.t("cadeditor.ui.worldedit.94049dba4d"), I18n.t("cadeditor.ui.worldentity.1de092dfa7")));
   EV_PARTS.forEach(function (pp) {
     var key = pp[0], cur = evGet('pose', key); if (!Array.isArray(cur)) cur = (F[key] && F[key].default) || [0, 0, 0];
@@ -111,12 +495,24 @@ function evPoseTab(body) {
     body.appendChild(evBool(f[1], evGet('pose', f[0]), f[2], function (on) { evSet('pose', f[0], on); }));
   });
   body.appendChild(kHint(I18n.t("cadeditor.ui.worldentity.acc013f371")));
+  if (F.DisabledSlots && 'DisabledSlots' in evVal('pose')) {
+    body.appendChild(xSec('lock', I18n.t('cadeditor.ui.worldentity.slot_locks')));
+    body.appendChild(standLockEditor({
+      info: standLockInfo(F.DisabledSlots),
+      value: function () { return evGet('pose', 'DisabledSlots'); },
+      set: function (value) { evSet('pose', 'DisabledSlots', value); }
+    }));
+  }
 }
 
 /* ---------- 展示框 / 荧光展示框 ---------- */
 function evFrameTab(body) {
   var F = evFields('item_frame'), v = evVal('item_frame');
   body.appendChild(xSec('image', I18n.t("cadeditor.ui.worldedit.69dee9b158")));
+  if (F.Facing && v.Facing !== undefined) body.appendChild(xRow({
+    icon: false, title: I18n.t('cadeditor.ui.worldentity.frame_facing'), tip: 'Facing',
+    right: h('span', { class: 'k-sub', text: frameFacingLabel(v.Facing, F.Facing) })
+  }));
   var cur = evGet('item_frame', 'item');
   body.appendChild(xRow({ icon: false, title: I18n.t("cadeditor.ui.worldentity.c423ab40ce"), right: evStack(cur, function (st) { evSet('item_frame', 'item', st); weRender(); }, { empty: { empty: true } }) }));
   var rotMax = F.ItemRotation && F.ItemRotation.max !== undefined ? F.ItemRotation.max : 7;
@@ -270,6 +666,7 @@ var EV_SIMPLE_TAB = {
     var ta = h('textarea', { class: 'ed-snbt we-cmd', spellcheck: 'false', placeholder: I18n.t("cadeditor.ui.worldentity.c9e2a31717") }); ta.value = String(evGet(g, 'Command') || '');
     ta.addEventListener('change', function () { evSet(g, 'Command', ta.value); });
     body.appendChild(xRow({ icon: false, title: I18n.t("cadeditor.ui.screens.928f87d450") })); body.appendChild(ta);
+    if (typeof cmdAssistAttach === 'function') cmdAssistAttach(ta, g, function (text) { evSet(g, 'Command', text); });
     var lo = own.LastOutput; body.appendChild(xRow({ icon: false, title: I18n.t("cadeditor.ui.worldentity.6312d40100"), sub: I18n.t("cadeditor.ui.worldentity.3b5ec3533b"), right: h('span', { class: 'k-sub', text: lo ? msgText(lo) : I18n.t("cadeditor.ui.worldentity.23ce821ecd") }) }));
   },
   boat_type: function (body) {
@@ -376,56 +773,284 @@ function evTradePreview(offer) {
     h('span', { class: 'trade-arrow', text: '→' }),
     h('div', { class: 'trade-summary-side' }, [h('span', { class: 'k-sub', text: I18n.t("cadeditor.ui.worldentity.a871df32a6") }), stack(offer.sell)])]);
 }
-function openTradeDraft(offer, index) {
-  var owner = WE.w, offers = WE.offers, priceOpen = false;
+function tradeEditModal(offer, index, env) {
+  var priceOpen = false;
+  var stackLabels = [];
   var host = h('div', { class: 'trade-edit-body' });
-  function valid() { return WE.w === owner && WE.offers === offers && offers.indexOf(offer) >= 0; }
-  function mark() { if (!valid()) { toast(I18n.t("cadeditor.ui.worldentity.ff71a6f6c3"), 'warn'); return false; } weMarkDirty(); return true; }
+  function valid() {
+    return env.valid();
+  }
+  function mark() {
+    if (!valid()) {
+      toast(I18n.t('cadeditor.ui.worldentity.trading_target_updated_open_again'), 'warn');
+      return false;
+    }
+    env.mark();
+    return true;
+  }
   function stackEditor(key, optional) {
-    var cur = offer[key], has = cur && cur.id;
+    var cur = offer[key],
+      has = cur && cur.id;
     function put(st) {
-      if (!valid()) { toast(I18n.t("cadeditor.ui.worldentity.ff71a6f6c3"), 'warn'); return; }
+      if (!valid()) {
+        toast(I18n.t('cadeditor.ui.worldentity.trading_target_updated_open_again'), 'warn');
+        return;
+      }
       if (!st) delete offer[key];
-      else { var next = clone(st); delete next.slot; delete next.label; if (cur && next.id !== cur.id) delete next.cost_predicate_snbt; offer[key] = next; }
+      else {
+        var next = clone(st);
+        delete next.slot;
+        delete next.label;
+        if (cur && next.id !== cur.id) delete next.cost_predicate_snbt;
+        offer[key] = next;
+      }
       mark();
     }
-    var label = key === 'sell' ? I18n.t("cadeditor.ui.worldentity.a871df32a6") : optional ? I18n.t("cadeditor.ui.worldentity.661dfbacfe") : I18n.t("cadeditor.ui.worldentity.af57c547f9");
-    if (!has && optional) { var addCost = kBtn(I18n.t("cadeditor.ui.worldentity.12ae2f2651"), function () { choose(addCost); }, { icon: 'plus', cls: 'trade-add-cost' }); return addCost; }
+    var label =
+      key === 'sell'
+        ? I18n.t('cadeditor.ui.worldentity.receive')
+        : optional
+          ? I18n.t('cadeditor.ui.worldentity.additional_payment')
+          : I18n.t('cadeditor.ui.worldentity.pay');
+    if (!has && optional) {
+      var addCost = kBtn(
+        I18n.t('cadeditor.ui.worldentity.add_second_cost'),
+        function () {
+          choose(addCost);
+        },
+        { icon: 'plus', cls: 'trade-add-cost' }
+      );
+      return addCost;
+    }
     var pick = kItemBtn(has ? cur : null, null);
-    function choose(anchor) { pickItem(anchor, function (id) { put({ id: fullId(id), count: (cur && cur.count) || 1, comps: {}, removed: {} }); paint(); }, { onStack: function (st) { put(st); paint(); } }); }
-    activate(pick, function () { choose(pick); });
+    if (has) stackLabels.push({ button: pick, stack: cur });
+    function choose(anchor) {
+      pickItem(
+        anchor,
+        function (id) {
+          put({ id: fullId(id), count: (cur && cur.count) || 1, comps: {}, removed: {} });
+          paint();
+        },
+        {
+          onStack: function (st) {
+            put(st);
+            paint();
+          }
+        }
+      );
+    }
+    activate(pick, function () {
+      choose(pick);
+    });
     var controls = [];
     if (has) {
-      var qty = kNumber(cur.count || 1, { min: 1, noSlider: true, step: 1, onChange: function (v) { if (valid()) { cur.count = v; var icon = pick.querySelector('item'); if (icon) icon.setAttribute('count', String(v)); mark(); } } });
-      var field = qty.el.querySelector('input'); if (field) field.setAttribute('aria-label', I18n.t("cadeditor.ui.worldentity.e490535d77", (label)));
-      controls.push(h('span', { class: 'k-sub', text: key === 'sell' ? I18n.t("cadeditor.ui.pages.5e29d121dd") : I18n.t("cadeditor.ui.worldentity.8d938061d3"), title: key === 'sell' ? I18n.t("cadeditor.ui.worldentity.96975c8730") : I18n.t("cadeditor.ui.worldentity.6ee4e7d0d9") }), qty.el, kBtn(I18n.t("cadeditor.ui.common.edit"), function () {
-        if (!valid()) { mark(); return; }
-        var parentValid = nestedDraftGuard();
-        openNestedItem(cur, { title: I18n.t("cadeditor.ui.worldentity.a5d92586c1", (label)), valid: function (session) { return valid() && parentValid(session); }, commit: put, render: paint });
-      }, { icon: 'edit', title: I18n.t("cadeditor.ui.worldentity.b0117b69a3") }));
-      if (optional) controls.push(kDelete(function () { put(null); paint(); }, I18n.t("cadeditor.ui.worldentity.01e58347f9")));
+      var qty = kNumber(cur.count || 1, {
+        min: 1,
+        noSlider: true,
+        step: 1,
+        onChange: function (v) {
+          if (valid()) {
+            cur.count = v;
+            var icon = pick.querySelector('item');
+            if (icon) icon.setAttribute('count', String(v));
+            mark();
+          }
+        }
+      });
+      var field = qty.el.querySelector('input');
+      if (field) field.setAttribute('aria-label', I18n.t('cadeditor.ui.worldentity.count', label));
+      controls.push(
+        h('span', {
+          class: 'k-sub',
+          text: key === 'sell' ? I18n.t('cadeditor.ui.pages.count') : I18n.t('cadeditor.ui.worldentity.base_count'),
+          title:
+            key === 'sell'
+              ? I18n.t('cadeditor.ui.worldentity.count_received')
+              : I18n.t('cadeditor.ui.worldentity.real_deal_also_influenced_price')
+        }),
+        qty.el,
+        kBtn(
+          I18n.t('cadeditor.ui.common.edit'),
+          function () {
+            if (!valid()) {
+              mark();
+              return;
+            }
+            var parentValid = nestedDraftGuard();
+            openNestedItem(cur, {
+              title: I18n.t('cadeditor.ui.worldentity.transaction', label),
+              valid: function (session) {
+                return valid() && parentValid(session);
+              },
+              commit: put,
+              render: paint
+            });
+          },
+          { icon: 'edit', title: I18n.t('cadeditor.ui.worldentity.edit_name_item_component_nbt') }
+        )
+      );
+      if (optional)
+        controls.push(
+          kDelete(function () {
+            put(null);
+            paint();
+          }, I18n.t('cadeditor.ui.worldentity.remove_second_cost'))
+        );
     }
-    return h('div', { class: 'trade-item-editor' }, [optional ? h('span', { class: 'k-sub', text: I18n.t("cadeditor.ui.worldentity.7d66b267a5") }) : null, pick, h('div', { class: 'trade-item-controls' }, controls)]);
+    return h('div', { class: 'trade-item-editor' }, [
+      optional ? h('span', { class: 'k-sub', text: I18n.t('cadeditor.ui.worldentity.additional_payment_2') }) : null,
+      pick,
+      h('div', { class: 'trade-item-controls' }, controls)
+    ]);
   }
   function num(label, key, options) {
     options = options || {};
-    var n = kNumber(typeof offer[key] === 'number' ? offer[key] : 0, { min: options.min, step: options.step || 1, dec: options.dec, noSlider: true, onChange: function (v) { if (valid()) { offer[key] = v; mark(); } } });
+    var n = kNumber(typeof offer[key] === 'number' ? offer[key] : 0, {
+      min: options.min,
+      step: options.step || 1,
+      dec: options.dec,
+      noSlider: true,
+      onChange: function (v) {
+        if (valid()) {
+          offer[key] = v;
+          mark();
+        }
+      }
+    });
     return xField(null, label, n.el);
   }
   function paint() {
     clear(host);
-    var pay = h('div', { class: 'trade-edit-side' }, [h('div', { class: 'trade-side-title', text: I18n.t("cadeditor.ui.worldentity.af57c547f9") }), stackEditor('buy', false), stackEditor('buyB', true)]);
-    var gain = h('div', { class: 'trade-edit-side' }, [h('div', { class: 'trade-side-title', text: I18n.t("cadeditor.ui.worldentity.a871df32a6") }), stackEditor('sell', false)]);
-    host.appendChild(h('div', { class: 'trade-edit-flow' }, [pay, h('div', { class: 'trade-arrow', text: '→' }), gain]));
-    host.appendChild(h('div', { class: 'trade-settings' }, [num(I18n.t("cadeditor.ui.worldentity.cb8181faed"), 'uses', { min: 0 }), num(I18n.t("cadeditor.ui.worldentity.84ad0ed83a"), 'maxUses', { min: 0 }), num(I18n.t("cadeditor.ui.worldentity.7ef2f1cc55"), 'xp', { min: 0 }),
-      xField(null, I18n.t("cadeditor.ui.worldentity.3032d87e0a"), kToggle(offer.rewardExp !== false, function (on) { if (valid()) { offer.rewardExp = on; mark(); } }).el)]));
-    host.appendChild(xRow({ icon: uiIcon('coins', 14), title: I18n.t("cadeditor.ui.worldentity.d0b7ca7e10"), sub: I18n.t("cadeditor.ui.worldentity.056be220aa"), chevron: true, open: priceOpen, onHead: function () { priceOpen = !priceOpen; paint(); }, body: function () {
-      return [num(I18n.t("cadeditor.ui.worldentity.2300b92775"), 'priceMultiplier', { step: 0.01, dec: 3 }), num(I18n.t("cadeditor.ui.worldentity.27b200c783"), 'demand'), num(I18n.t("cadeditor.ui.worldentity.f067cdb899"), 'specialPrice')];
-    } }));
+    stackLabels = [];
+    var rewardLabel = I18n.t('cadeditor.ui.worldentity.player_receives_xp');
+    var reward = kToggle(offer.rewardExp !== false, function (on) {
+      if (valid()) {
+        offer.rewardExp = on;
+        mark();
+      }
+    });
+    reward.el.setAttribute('aria-label', rewardLabel);
+    var rewardField = xField(null, rewardLabel, h('div', {}, [reward.el]));
+    setTip(rewardField, I18n.t('cadeditor.ui.worldentity.player_xp_vanilla'));
+    var pay = h('div', { class: 'trade-edit-side' }, [
+      h('div', { class: 'trade-side-title', text: I18n.t('cadeditor.ui.worldentity.pay') }),
+      stackEditor('buy', false),
+      stackEditor('buyB', true)
+    ]);
+    var gain = h('div', { class: 'trade-edit-side' }, [
+      h('div', { class: 'trade-side-title', text: I18n.t('cadeditor.ui.worldentity.receive') }),
+      stackEditor('sell', false)
+    ]);
+    host.appendChild(
+      h('div', { class: 'trade-edit-flow' }, [pay, h('div', { class: 'trade-arrow', text: '→' }), gain])
+    );
+    host.appendChild(
+      h('div', { class: 'trade-settings' }, [
+        num(I18n.t('cadeditor.ui.worldentity.uses'), 'uses', { min: 0 }),
+        num(I18n.t('cadeditor.ui.worldentity.max_uses'), 'maxUses', { min: 0 }),
+        num(I18n.t('cadeditor.ui.worldentity.villager_xp'), 'xp', { min: 0 }),
+        rewardField
+      ])
+    );
+    host.appendChild(
+      xRow({
+        icon: uiIcon('coins', 14),
+        title: I18n.t('cadeditor.ui.worldentity.special_price'),
+        sub: I18n.t('cadeditor.ui.worldentity.demand_discounts_price_multiplier'),
+        chevron: true,
+        open: priceOpen,
+        onHead: function () {
+          priceOpen = !priceOpen;
+          paint();
+        },
+        body: function () {
+          return [
+            num(I18n.t('cadeditor.ui.worldentity.price_multiplier'), 'priceMultiplier', { step: 0.01, dec: 3 }),
+            num(I18n.t('cadeditor.ui.worldentity.demand'), 'demand'),
+            num(I18n.t('cadeditor.ui.worldentity.special_price_adjustment'), 'specialPrice')
+          ];
+        }
+      })
+    );
   }
   paint();
-  var modal = openModal(modalShell(I18n.t("cadeditor.ui.worldentity.16ccd8504b", (index + 1)), I18n.t("cadeditor.ui.worldentity.b5f56907da"), [host], [h('div', { class: 'grow' }), kBtn(I18n.t("cadeditor.ui.common.done"), closeModal, { cls: 'pri' })], 'trade-editor'), true);
-  modal.onEditorClose = function () { if (valid() && !NestedItem) weRedrawBody(); };
+  var modal = openModal(
+    modalShell(
+      I18n.t('cadeditor.ui.worldentity.transaction_2', index + 1),
+      I18n.t('cadeditor.ui.worldentity.changes_saved_parent_draft'),
+      [host],
+      [h('div', { class: 'grow' }), kBtn(I18n.t('cadeditor.ui.common.done'), closeModal, { cls: 'pri' })],
+      'trade-editor'
+    ),
+    true
+  );
+  var stopNames = Reg.on(function (kind, kinds) {
+    if (!valid() || !(kinds || [kind]).some(function (entry) {
+      return entry === 'items' || entry === 'item_defaults_one' || entry === 'item_meta_one' || entry === 'lookup:item';
+    })) return;
+    stackLabels.forEach(function (entry) {
+      var current = entry.button.children[1];
+      var next = stackUiName(entry.stack);
+      if (current.textContent !== next.textContent) entry.button.replaceChild(next, current);
+    });
+  });
+  modal.onEditorClose = function () {
+    stopNames();
+    if (valid() && !NestedItem && env.closed) env.closed();
+  };
+  return modal;
+}
+function tradeTemplate() {
+  return { buy: { id: 'minecraft:emerald', count: 1, comps: {}, removed: {} },
+    sell: { id: 'minecraft:bread', count: 1, comps: {}, removed: {} },
+    uses: 0, maxUses: 12, rewardExp: true, xp: 1, priceMultiplier: 0.05, demand: 0, specialPrice: 0 };
+}
+function tradeListRows(body, o) {
+  var list = o.list,
+    max = o.max || 256;
+  list.forEach(function (offer, i) {
+    var row = xRow({
+      icon: false,
+      title: '',
+      sub: I18n.t('cadeditor.ui.worldentity.text', offer.uses || 0, offer.maxUses || 0),
+      right: kBtn(
+        I18n.t('cadeditor.ui.common.edit'),
+        function () {
+          o.open(offer, i);
+        },
+        { icon: 'edit' }
+      ),
+      onDelete: function () {
+        list.splice(i, 1);
+        o.mark();
+        o.redraw();
+      },
+      onHead: function () {
+        o.open(offer, i);
+      }
+    });
+    row.classList.add('trade-list-row');
+    row.querySelector('.z').appendChild(evTradePreview(offer));
+    body.appendChild(row);
+  });
+  if (list.length < max)
+    body.appendChild(
+      xAdd(I18n.t('cadeditor.ui.worldentity.add_trade'), function () {
+        var offer = o.create ? o.create() : tradeTemplate();
+        list.push(offer);
+        o.mark();
+        o.redraw();
+        o.open(offer, list.length - 1);
+      })
+    );
+}
+function openTradeDraft(offer, index) {
+  var owner = WE.w, offers = WE.offers;
+  return tradeEditModal(offer, index, {
+    valid: function () { return WE.w === owner && WE.offers === offers && offers.indexOf(offer) >= 0; },
+    mark: weMarkDirty,
+    closed: weRedrawBody
+  });
 }
 function evTradeTab(body) {
   var t = evGroup('trades');

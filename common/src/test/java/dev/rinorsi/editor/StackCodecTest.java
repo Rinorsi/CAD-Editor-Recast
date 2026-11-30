@@ -40,6 +40,19 @@ public final class StackCodecTest {
         var vanilla = ItemStack.CODEC.encodeStart(registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), renamed).getOrThrow();
         var reread = ItemStack.CODEC.parse(registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), vanilla).getOrThrow();
         check(reread.getHoverName().getString().equals("验收钻石剑"), "vanilla persistence round trip (not an uninstall game test)");
+        var styledEdit = json.deepCopy();
+        var styledFormats = new JsonObject();
+        styledFormats.addProperty("custom_name", "snbt");
+        styledEdit.add("component_formats", styledFormats);
+        styledEdit.getAsJsonObject("comps").addProperty("custom_name",
+                "{text:\"\",extra:[{text:\"Gold\",bold:true,italic:false},{text:\"1234\",underlined:true,strikethrough:true,obfuscated:false}]}");
+        var styled = StackCodec.decode(styledEdit, registries, original);
+        var parts = styled.getHoverName().getSiblings();
+        check(styled.getHoverName().getString().equals("Gold1234") && parts.get(0).getStyle().isBold()
+                && !parts.get(0).getStyle().isItalic() && parts.get(1).getStyle().isUnderlined()
+                && parts.get(1).getStyle().isStrikethrough() && !parts.get(1).getStyle().isObfuscated(),
+                "native item codec accepts edited boolean styles across multiple name runs");
+        check(styled.get(DataComponents.CUSTOM_DATA).copyTag().equals(tag), "styled name edit retains unrelated typed NBT");
         var special = (CompoundTag) ComponentValidation.parseSnbt("{nan:NaNf,pos:+Infinityf,neg:-Infinityd,values:[NaNf,Infinityf],quoted:\"NaNf\",Infinityf:1}");
         check(Float.isNaN(special.getFloat("nan").orElseThrow()), "explicit NaNf parsed as FloatTag");
         check(special.getFloat("pos").orElseThrow() == Float.POSITIVE_INFINITY, "explicit +Infinityf parsed as FloatTag");

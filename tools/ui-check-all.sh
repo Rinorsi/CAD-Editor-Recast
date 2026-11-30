@@ -18,6 +18,10 @@ node tools/ui-item-drafts-test.cjs >"$log_dir/ck-ui-item-drafts-test.log" 2>&1; 
 echo "ui-item-drafts-test exit=$rc $(tail -1 "$log_dir/ck-ui-item-drafts-test.log" | cut -c1-90)"
 node tools/ui-nbt-nested-routes-test.cjs >"$log_dir/ck-ui-nbt-nested-routes-test.log" 2>&1; rc=$?; [ $rc -ne 0 ] && bad=1
 echo "ui-nbt-nested-routes-test exit=$rc $(tail -1 "$log_dir/ck-ui-nbt-nested-routes-test.log" | cut -c1-90)"
+for t in ui-code-ide-test ui-code-undo-test ui-code-autocomplete-test ui-history-test ui-cmdassist-test ui-imageart-test ui-colorpicker-test ui-richtext-advanced-test ui-vault-pages-test ui-item-entitydata-test ui-pref-delivery-test; do
+  node "tools/$t.cjs" >"$log_dir/ck-$t.log" 2>&1; rc=$?; [ $rc -ne 0 ] && bad=1
+  echo "$t exit=$rc $(tail -1 "$log_dir/ck-$t.log" | cut -c1-90)"
+done
 : >"$log_dir/ck-ui-syntax.log"
 for f in common/src/main/resources/assets/cadeditor/ui/js/*.js; do node --check "$f" >>"$log_dir/ck-ui-syntax.log" 2>&1 || { echo "语法错误 $f"; bad=1; }; done
 exit $bad

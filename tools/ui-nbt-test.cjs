@@ -42,19 +42,25 @@ assert.equal(run('nbtHasTyped("{a:[I;1,2]}")'), true);
 assert.equal(run('nbtHasTyped("{a:\\"5s\\"}")'), false, '字符串里的 5s 不算');
 
 // 6) 提交：只有被编辑过的自由 NBT 组件才改用 SNBT
-run(`var d = makeDoc({ key: 'k', id: 'minecraft:stone', comps: { custom_data: { a: 1, b: 2 }, entity_data: { id: 'minecraft:pig' }, damage: 3 }, removed: {},
-  snbt: { custom_data: '{a:1b,b:2L}', entity_data: '{id:"minecraft:pig"}' } });`);
+run(`Store.open({ key: 'k', id: 'minecraft:stone', comps: { custom_data: { a: 1, b: 2 }, entity_data: { id: 'minecraft:pig' }, damage: 3 }, removed: {},
+  snbt: { custom_data: '{a:1b,b:2L}', entity_data: '{id:"minecraft:pig"}' } },true);var d=Store.doc();`);
 assert.equal(run('nbtApplyFormats(d).formats'), null, '没改过：全部走原 JSON 协议，交给宿主保留原值');
-run('d.comps.custom_data.b = 5; d.comps.damage = 4;');
+run('var custom=clone(d.comps.custom_data);custom.b=5;Store.set("custom_data",custom);Store.set("damage",4);');
 const r1 = run('nbtApplyFormats(d)');
 assert.deepEqual(JSON.parse(JSON.stringify(r1.formats)), { custom_data: 'snbt' });
 assert.equal(r1.comps.custom_data, '{a:1b,b:5L}');
 assert.equal(r1.comps.damage, 4, '普通组件仍是 JSON 值');
 assert.deepEqual(JSON.parse(JSON.stringify(r1.comps.entity_data)), { id: 'minecraft:pig' }, '没改的自由 NBT 组件不动');
-run('d.comps.entity_data.NoAI = 1;');
+run('Store.undo();');assert.equal(run('d.comps.damage'),3);
+assert.equal(run('nbtComponentText(d,"custom_data")'),'{a:1b,b:5L}');
+run('Store.undo();');assert.equal(run('nbtApplyFormats(d).formats'),null);
+assert.equal(run('nbtComponentText(d,"custom_data")'),'{a:1b,b:2L}');
+run('Store.redo();Store.redo();');assert.equal(run('nbtApplyFormats(d).comps.damage'),4);
+run('var entity=clone(d.comps.entity_data);entity.NoAI=1;Store.set("entity_data",entity);');
+assert.equal(run('nbtApplyFormats(d).comps.custom_data'),'{a:1b,b:5L}');
 assert.equal(run('nbtApplyFormats(d).comps.entity_data'), '{id:"minecraft:pig",NoAI:1}', '没有类型参照的新字段用普通写法');
 // 带 short/long 参照的普通组件被编辑时也改用 SNBT
-run(`var d2 = makeDoc({ key: 'k2', id: 'minecraft:stone', comps: { food: { nutrition: 4 } }, removed: {}, snbt: { food: '{nutrition:4,x:2s}' } }); d2.comps.food.nutrition = 5;`);
+run(`Store.open({ key: 'k2', id: 'minecraft:stone', comps: { food: { nutrition: 4 } }, removed: {}, snbt: { food: '{nutrition:4,x:2s}' } },true);var d2=Store.doc(),food=clone(d2.comps.food);food.nutrition=5;Store.set('food',food);`);
 assert.equal(run('nbtApplyFormats(d2).comps.food'), '{nutrition:5,x:2s}'.replace(',x:2s', ''));  // JSON 里没有 x，合并不会凭空生成
 
 // 7) 向游戏校验：请求 → 回执 → 当前内容对应的失败进入问题列表
@@ -140,9 +146,11 @@ assert.equal(run('nbtComponentText(nbtReadSnapshot(SPECIAL_SNAP), "custom_data")
 assert.equal(run('nbtComponentText({ comps: nbtHydrate({ custom_data: { value: null } }, { custom_data: "{value:-Infinityd}" }), snbt: {} }, "custom_data")'), '{value:-Infinityd}', 'wire null projection hydrates from component SNBT');
 assert.equal(run('nbtComponentText({ comps: nbtHydrate({ special_component: null }, { special_component: "NaNf" }), snbt: {} }, "special_component")'), 'NaNf', 'root typed component null projection hydrates too');
 assert.equal(run('nbtComponentText({ comps: nbtHydrate({ custom_data: { values: [null, 3, null] } }, { custom_data: "{values:[NaNf,3f,Infinityf]}" }), snbt: {} }, "custom_data")'), '{values:[NaNf,3f,Infinityf]}', 'list null projections retain positions and finite neighbor');
-run('var specialOut = []; validateValue({t:"num",nbtType:"f",allowNaN:true}, nbtSpecialScalar(NaN,"f"), "", specialOut, "x")');
+run('var specialOut = []; validateValue({t:"num",nbtType:"f",live:true,allowNaN:true}, nbtSpecialScalar(NaN,"f"), "", specialOut, "x")');
 assert.equal(run('specialOut.length'), 0, 'schema-approved NaN passes local validation');
-run('specialOut = []; validateValue({t:"num",nbtType:"f",min:0,max:3.4028235e38,allowPositiveInfinity:true}, nbtSpecialScalar(Infinity,"f"), "", specialOut, "x")');
+run('specialOut=[];validateValue({t:"num",nbtType:"f",allowNaN:true},nbtSpecialScalar(NaN,"f"),"",specialOut,"x");');
+assert.ok(run('specialOut.length')>0,'offline suggestion is not a Codec receipt');
+run('specialOut = []; validateValue({t:"num",nbtType:"f",live:true,min:0,max:3.4028235e38,allowPositiveInfinity:true}, nbtSpecialScalar(Infinity,"f"), "", specialOut, "x")');
 assert.equal(run('specialOut.length'), 0, 'actual Codec Infinity permission takes precedence over finite UI bounds');
 run('specialOut = []; validateValue({t:"num",allowNaN:true}, "invalid", "", specialOut, "x")');
 assert.equal(run('specialOut.length'), 1, 'NaN permission does not admit arbitrary strings');

@@ -21,7 +21,7 @@ public final class EntitySchemaTransportTest {
             // Gson Float primitives compare in binary precision against parsed decimals; compare exact wire JSON instead.
             if(!logical.getAsJsonArray("entries").get(0).toString().equals(schema.toString()))throw new AssertionError("schema wire data loss "+id);
             if(text.length()>0&&!logical.toString().equals(text.toString()))throw new AssertionError("wire text changed");
-            var record=new JsonObject();record.addProperty("id",id);record.add("schema",schema);record.add("logical",logical);record.addProperty("logicalText",logical.toString());record.add("frames",frames);captured.add(record);
+            var record=new JsonObject();record.addProperty("id",id);record.add("metadata",metadata);record.add("schema",schema);record.add("logical",logical);record.addProperty("logicalText",logical.toString());record.add("frames",frames);captured.add(record);
             System.out.println("PASS production EntitySchemaValidation.schema "+id+" chars="+schema.toString().length()+" frames="+frames.size()+" flags="+schema.getAsJsonArray("flags").size());
         }
         Files.writeString(Path.of(args[0]),captured.toString());System.out.println("PASS native schemas="+captured.size()+" fragmented="+fragmented+" maxWireChars="+max);

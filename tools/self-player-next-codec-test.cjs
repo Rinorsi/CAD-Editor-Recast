@@ -6,6 +6,7 @@ const helpers=['private static int quantizePoints(','private static float wrap('
 const probe=[
 'import java.util.*;import java.math.BigDecimal;',
 'class SelfPlayerNextCodecProbe {',helpers,
+'static class EditorI18n {static String tr(String key){return key;}}',
 'static class Value {Number n;Value(Number n){this.n=n;}double getAsDouble(){return n.doubleValue();}float getAsFloat(){return n.floatValue();}}',
 'static class JsonObject {Map<String,Value> map=new HashMap<>();void addProperty(String k,Number n){map.put(k,new Value(n));}Value get(String k){return map.get(k);}}',
 'static class ListTag extends ArrayList<Object>{Optional<Double> getDouble(int i){return get(i) instanceof Number n?Optional.of(n.doubleValue()):Optional.empty();}Optional<Float> getFloat(int i){return get(i) instanceof Number n?Optional.of(n.floatValue()):Optional.empty();}}',

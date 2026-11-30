@@ -101,29 +101,28 @@ public final class PlayerProfiles {
         var dimension=input.read("Dimension",ResourceKey.codec(Registries.DIMENSION)).orElse(Level.OVERWORLD);
         var level=server.getLevel(dimension);if(level==null)PlayerExtendedEditor.fail("unknown_dimension",EditorI18n.tr("cadeditor.message.playerprofiles.c7d26db8ca", (dimension.identifier())));
         UUID temporary;Path unused;var list=server.getPlayerList();
-        do{temporary=UUID.randomUUID();unused=server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(".cadeditor-read-"+temporary);}while(list.stats.containsKey(temporary)||list.advancements.containsKey(temporary)||list.getPlayer(temporary)!=null||Files.exists(unused,LinkOption.NOFOLLOW_LINKS));
+        do{temporary=UUID.randomUUID();unused=server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(".cadeditor-read-"+temporary);}while(list.getPlayer(temporary)!=null||Files.exists(unused,LinkOption.NOFOLLOW_LINKS));
+        var advancements = new net.minecraft.server.PlayerAdvancements(server.getFixerUpper(), list, emptyAdvancements(), unused, null);
+        var platform = dev.rinorsi.editor.platform.Platform.get();
+        ServerPlayer player = null;
         try {
-            ServerPlayer player;
             try {
             // Bypass locateStatsFile's legacy-name migration and automatic advancement rewards.
             // These native read-only instances have an absent path and an independent empty manager.
-            list.stats.put(temporary,new net.minecraft.stats.ServerStatsCounter(server,unused));
-            list.advancements.put(temporary,new net.minecraft.server.PlayerAdvancements(server.getFixerUpper(),list,emptyAdvancements(),unused,null));
-            player=new ServerPlayer(server,level,new GameProfile(temporary,"ArchiveReader"),ClientInformation.createDefault());
+            player=platform.detachedPlayer(server, level, new GameProfile(temporary,"ArchiveReader"),
+                    new net.minecraft.stats.ServerStatsCounter(server, unused), advancements);
             player.load(input);
             if(!problems.isEmpty())PlayerExtendedEditor.fail("invalid_nbt",EditorI18n.tr("cadeditor.message.playerprofiles.3cf8eebaa2", (problems.getReport())));
             }catch(EditorSessions.Failure e){throw e;}catch(RuntimeException e){throw new EditorSessions.Failure("invalid_nbt",EditorI18n.tr("cadeditor.message.offlineplayeredit.16c36a9f94", (e.getMessage())));}
             // Projection/validation errors retain their own protocol code; they are not load errors.
             return projection.apply(player);
         }finally {
-            list.stats.remove(temporary);var advancements=list.advancements.remove(temporary);
-            if(advancements!=null) {
-                //? if >=26.2 {
-                advancements.clearTriggers();
-                //?} else {
-                /*advancements.stopListening();
-                *///?}
-            }
+            if (player != null) platform.releaseDetachedPlayer(player);
+            //? if >=26.2 {
+            advancements.clearTriggers();
+            //?} else {
+            /*advancements.stopListening();
+            *///?}
         }
     }
 }

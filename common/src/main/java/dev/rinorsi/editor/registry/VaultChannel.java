@@ -12,6 +12,7 @@ import dev.rinorsi.editor.client.EditorToast;
 import dev.rinorsi.editor.client.ClientInventoryCommands;
 import dev.rinorsi.editor.client.HotbarCommandCodec;
 import dev.rinorsi.editor.client.HotbarCommandSession;
+import dev.rinorsi.editor.client.ServerLink;
 import dev.rinorsi.editor.registry.search.Pinyin;
 import dev.rinorsi.editor.vault.*;
 import java.util.*;
@@ -60,6 +61,7 @@ public final class VaultChannel {
     driver.onClose(
         () -> {
           STATES.remove(driver);
+          VaultHostOps.close(driver);
           flushNow();
         });
     if (!initialized) {
@@ -103,6 +105,7 @@ public final class VaultChannel {
 
   private static void reset(DocumentDriver d, State s) {
     if (s.document != d.document()) {
+      VaultHostOps.close(d);
       s.document = d.document();
       s.lists.clear();
       s.requests = 0;
@@ -110,6 +113,10 @@ public final class VaultChannel {
       s.uploadToken = null;
       s.giveReplies.clear();
     }
+  }
+
+  static boolean live(DocumentDriver driver) {
+    return STATES.containsKey(driver) && !driver.serverSession();
   }
 
   private static void accept(DocumentDriver driver, JsonElement message) {
@@ -189,6 +196,7 @@ public final class VaultChannel {
   }
 
   private static void tick() {
+    VaultHostOps.tick(store != null && store.isDone() && !store.isCompletedExceptionally() ? store.join() : null);
     validator();
     refreshReservations();
     for (var entry : new ArrayList<>(GIVES.entrySet())) {
@@ -247,7 +255,10 @@ public final class VaultChannel {
   private static void reply(DocumentDriver driver, JsonObject r, State s) {
     String op = VaultStore.text(r, "op", "", 32);
     JsonObject result;
-    if (op.equals("upload")) {
+    if (VaultHostOps.handles(op)) {
+      result = VaultHostOps.reply(driver, r, store.join());
+      if (result == null) return;
+    } else if (op.equals("upload")) {
       long now = System.currentTimeMillis();
       String token = VaultStore.text(r, "token", "", 36);
       String chunk = VaultStore.text(r, "text", "", 6000);
@@ -280,7 +291,7 @@ public final class VaultChannel {
         if (pending.driver == driver && pending.pageId.equals(pageId)) return;
         throw new VaultStore.Failure("request_pending", EditorI18n.tr("cadeditor.message.vaultchannel.70961da8d2"));
       }
-      result = give(driver, r);
+      result = give(driver, r, giveStack(r, s));
       if (result == null) return;
       remember(s, pageId, result);
     } else {
@@ -310,28 +321,48 @@ public final class VaultChannel {
           && VaultStore.text(r, "kind", "item", 16).equals("item")
           && Minecraft.getInstance().level == null)
         throw new VaultStore.Failure("UNAVAILABLE", EditorI18n.tr("cadeditor.message.vaultchannel.eefca0ae68"));
-      result = store.join().execute(r, validator());
+      result = store.join().execute(r, validator(), op.equals("upgrade") ? VaultHostOps.upgrader() : null);
     }
     var mc = Minecraft.getInstance();
     result.addProperty("giveCapability", mc.player != null && mc.player.isCreative() ? EditorI18n.tr("cadeditor.message.vaultchannel.7b0b726287")
-            : ClientPlatform.get().canSend(EditorPackets.Request.TYPE) ? EditorI18n.tr("cadeditor.message.vaultchannel.11f3dc9f62")
+            : ServerLink.connected() ? EditorI18n.tr("cadeditor.message.vaultchannel.11f3dc9f62")
             : EditorI18n.tr("cadeditor.message.vaultchannel.4f99cbd8d3", (ClientInventoryCommands.capabilityHint(mc))));
     driver.patchJson("vault.result", result.toString());
   }
 
-  private static JsonObject give(DocumentDriver driver, JsonObject r) {
-    store.join().stack(VaultStore.text(r, "id", "", 36)); // Reject entity kind before permission/connection checks.
+  private static JsonObject giveStack(JsonObject request, State state) {
+    int sources = (request.has("id") ? 1 : 0) + (request.has("stack") ? 1 : 0) + (request.has("uploadToken") ? 1 : 0);
+    if (sources != 1) throw new VaultStore.Failure("BAD_REQUEST", EditorI18n.tr("cadeditor.message.vaultchannel.9f3920e9ed"));
+    if (request.has("id")) return store.join().stack(VaultStore.text(request, "id", "", 36));
+    if (request.has("uploadToken")) {
+      String token = VaultStore.text(request, "uploadToken", "", 36);
+      if (!token.equals(state.uploadToken) || state.upload == null || System.currentTimeMillis() >= state.uploadUntil)
+        throw new VaultStore.Failure("UPLOAD_EXPIRED", EditorI18n.tr("cadeditor.message.vaultchannel.932f6e603e"));
+      JsonObject stack = VaultStore.parse(state.upload.toString());
+      state.upload = null;
+      state.uploadToken = null;
+      return stack;
+    }
+    if (!request.get("stack").isJsonObject())
+      throw new VaultStore.Failure("BAD_REQUEST", EditorI18n.tr("cadeditor.message.vaultchannel.9f3920e9ed"));
+    return request.getAsJsonObject("stack");
+  }
+
+  private static JsonObject give(DocumentDriver driver, JsonObject r, JsonObject wire) {
     var mc = Minecraft.getInstance();
     if (mc.player == null || mc.level == null || mc.getConnection() == null)
       throw new VaultStore.Failure("UNAVAILABLE", EditorI18n.tr("cadeditor.message.worldeditorclient.b889ddd197"));
-    if (InventoryWrites.givePath(mc.player.isCreative(), ClientPlatform.get().canSend(EditorPackets.Request.TYPE)) != InventoryWrites.GivePath.CREATIVE) {
-      if (!ClientPlatform.get().canSend(EditorPackets.Request.TYPE))
-        return commandGive(driver, r);
+    try { ServerLink.requireSettled(); }
+    catch (dev.rinorsi.editor.EditorSessions.Failure waiting) { throw new VaultStore.Failure(waiting.code, waiting.getMessage()); }
+    boolean serverInstalled = ServerLink.connected();
+    if (InventoryWrites.givePath(mc.player.isCreative(), serverInstalled) != InventoryWrites.GivePath.CREATIVE) {
+      if (!serverInstalled)
+        return commandGive(driver, r, wire);
       var request = new JsonObject();
       if (GIVES.size() >= 8) throw new VaultStore.Failure("request_pending", EditorI18n.tr("cadeditor.message.vaultchannel.a1e35f5d7c"));
       String networkId = "vault-give-" + UUID.randomUUID();
       request.addProperty("op", "vault_give"); request.addProperty("requestId", networkId);
-      request.add("stack", store.join().stack(VaultStore.text(r, "id", "", 36)));
+      request.add("stack", wire);
       request.addProperty("slot", VaultStore.text(r, "slot", "inventory", 16));
       if (r.has("inventoryIndex")) request.add("inventoryIndex", r.get("inventoryIndex").deepCopy());
       String json = request.toString();
@@ -350,10 +381,10 @@ public final class VaultChannel {
     // Never overwrite an item or write into a currently open container.
     if (mc.player.containerMenu != mc.player.inventoryMenu)
       throw new VaultStore.Failure("NOT_ALLOWED", EditorI18n.tr("cadeditor.message.vaultchannel.c40c191d3c"));
-    JsonObject wire = store.join().stack(VaultStore.text(r, "id", "", 36));
     net.minecraft.world.item.ItemStack stack;
     try {
       stack = StackCodec.decode(wire, mc.level.registryAccess());
+      dev.rinorsi.editor.registry.EntitySchemaValidation.validateStack(stack, mc.level);
     } catch (RuntimeException invalid) {
       throw new VaultStore.Failure("INVALID_STACK", VaultStore.reason(invalid));
     }
@@ -396,7 +427,7 @@ public final class VaultChannel {
     return out;
   }
 
-  private static JsonObject commandGive(DocumentDriver driver, JsonObject r) {
+  private static JsonObject commandGive(DocumentDriver driver, JsonObject r, JsonObject wire) {
     var mc = Minecraft.getInstance();
     ClientInventoryCommands.requireAvailable(mc);
     if (mc.player.containerMenu != mc.player.inventoryMenu)
@@ -404,7 +435,7 @@ public final class VaultChannel {
     String region = VaultStore.text(r, "slot", "inventory", 16);
     int requested = r.has("inventoryIndex") ? StackCodec.integer(r, "inventoryIndex", 0, 35) : -1;
     int index = HotbarCommandCodec.emptySlot(region, requested, i -> mc.player.getInventory().getItem(i).isEmpty());
-    var next = StackCodec.decode(store.join().stack(VaultStore.text(r, "id", "", 36)), mc.level.registryAccess());
+    var next = StackCodec.decode(wire, mc.level.registryAccess());
     dev.rinorsi.editor.registry.EntitySchemaValidation.validateStack(next, mc.level);
     var session = new HotbarCommandSession(index, ClientInventoryCommands.context(mc, index));
     String id = "vault-command-" + UUID.randomUUID();

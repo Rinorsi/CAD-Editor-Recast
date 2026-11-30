@@ -199,7 +199,11 @@ CARDS.eggLook = function () {
   var id = eggCur(), s = id ? Reg.entitySchema(id) : null;
   if (s && s.available && !(s.variants || []).length) return null;   // 这只生物没有可选的外观，不显示这张卡
   var card = eggCard('eggLook', 'palette', I18n.t("cadeditor.ui.eschema.86a63f23a0"), I18n.t("cadeditor.ui.spawn.219d7d13a3"));
-  var ok = esReady(id, card.body); if (ok) card.body.appendChild(esVariantList(ok, eggIo()));
+  var ok = esReady(id, card.body);
+  if (ok && itemTradeApplies(ok, eggData())) ok = Object.assign({}, ok, { variants: (ok.variants || []).filter(function (variant) {
+    return !/villager\/(profession|level)$/.test(String(variant.id));
+  }) });
+  if (ok) card.body.appendChild(esVariantList(ok, eggIo()));
   return card;
 };
 CARDS.eggFlags = function () {
@@ -231,6 +235,7 @@ CARDS.eggGear = function () {
 CARDS.eggData = function () {
   var id = eggCur(), card = eggCard('eggData', 'code', I18n.t("cadeditor.ui.spawn.e2b12d8f0a"), I18n.t("cadeditor.ui.spawn.eb9a61cc32"));
   var owned = esOwnedKeys(id ? Reg.entitySchema(id) : null), cur = eggData();
+  if (itemTradeApplies(id ? Reg.entitySchema(id) : null, cur)) { owned.Offers = 1; owned.Xp = 1; }
   var rest = {}; Object.keys(cur).forEach(function (k) { if (k !== 'id' && !Object.prototype.hasOwnProperty.call(owned, k)) nbtPut(rest, k, nbtTake(cur, k)); });
   var sug = kBtn(I18n.t("cadeditor.ui.spawn.e56195638e"), function () {
     suggestEntityFields(id, function (k) { return Object.prototype.hasOwnProperty.call(owned, k) || Object.prototype.hasOwnProperty.call(rest, k); }, function (k, val) { try { mapEl.addField(k, val); } catch (e) { toast(e.message || String(e), 'warn'); } }, sug);
@@ -321,7 +326,7 @@ function spPool(arr, onChange, emptyText) {
           esEntityHeader({ id: eid, empty: I18n.t("cadeditor.ui.banner.3c5045c728"), snbtText: function () { return nbtMerge(it.data.entity, null); },
             onPick: function (x) { it.data = it.data || {}; it.data.entity = it.data.entity || {}; it.data.entity.id = Reg.full(x); onChange(); xl.draw(); },
             onEntityNbt: function (snbt) { it.data = it.data || {}; it.data.entity = vaultEntityObj(snbt); NBT_FORCE.block_entity_data = true; onChange(); xl.draw(); } }),
-          eid ? esPanel({ type: Reg.full(eid), get: function () { return (it.data && it.data.entity) || { id: eid }; }, set: function (e) { it.data = it.data || {}; it.data.entity = e; onChange(); } }) : null,
+          eid ? esPanel({ type: Reg.full(eid), trades: it, get: function () { return (it.data && it.data.entity) || { id: eid }; }, set: function (e) { it.data = it.data || {}; it.data.entity = e; onChange(); } }) : null,
           eid ? spEquipTable(it, onChange, function () { xl.draw(); }) : null,
           kHint(I18n.t("cadeditor.ui.spawn.739b0c2276"))
         ];
@@ -364,7 +369,7 @@ function buildMobSpawner(body, obj, beId, put) {
       onEntityNbt: function (snbt) { obj.SpawnData = isObj(obj.SpawnData) ? obj.SpawnData : {}; obj.SpawnData.entity = vaultEntityObj(snbt); NBT_FORCE.block_entity_data = true; put(); paintEntity(); } }));
     if (eid) {
       entityRegion.appendChild(xSec('paw', I18n.t("cadeditor.ui.spawn.16091bd30a"), I18n.t("cadeditor.ui.spawn.fc546b809e")));
-      entityRegion.appendChild(esPanel({ type: Reg.full(eid), get: function () { return obj.SpawnData.entity; }, set: function (e) { obj.SpawnData.entity = e; put(); } }));
+      entityRegion.appendChild(esPanel({ type: Reg.full(eid), trades: obj, get: function () { return obj.SpawnData.entity; }, set: function (e) { obj.SpawnData.entity = e; put(); } }));
     }
   }
   paintEntity();

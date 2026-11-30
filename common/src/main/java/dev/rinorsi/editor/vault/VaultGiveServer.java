@@ -16,7 +16,7 @@ public final class VaultGiveServer {
     public static JsonObject give(ServerPlayer player, JsonObject request) {
         InventoryWrites.rateLimit(player.getUUID());
         // Never trust client abilities or a previous acknowledgement as permission.
-        if (!EditorPolicy.gameMaster(player)) EditorSessions.fail("permission_denied", EditorI18n.tr("cadeditor.message.vaultgiveserver.4aaf05b1ce"));
+        EditorPolicy.current().require(player, EditorPermission.VAULT_GIVE, "permission_denied");
         if (player.isCreative()) EditorSessions.fail("creative_path_required", EditorI18n.tr("cadeditor.message.vaultgiveserver.df3c77632e"));
         if (player.connection == null || !player.isAlive())
             EditorSessions.fail("not_connected", EditorI18n.tr("cadeditor.message.vaultgiveserver.6fac38444e"));
@@ -35,6 +35,7 @@ public final class VaultGiveServer {
         try { stack = StackCodec.decode(StackCodec.object(request, "stack"), player.registryAccess()); }
         catch (RuntimeException invalid) { throw new EditorSessions.Failure("invalid_stack", EditorI18n.tr("cadeditor.message.vaultgiveserver.1b69f35edc", (invalid.getMessage()))); }
         dev.rinorsi.editor.registry.EntitySchemaValidation.validateStack(stack, player.level());
+        ItemRules.check(player, net.minecraft.world.item.ItemStack.EMPTY, stack);
         int index = InventoryWrites.insert(player.getInventory(), stack, request);
         var reply = new JsonObject();
         reply.addProperty("op", "vault_give");

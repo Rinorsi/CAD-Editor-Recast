@@ -1,12 +1,12 @@
 # 发版清单
 
-当前版本：<!-- editor-version -->0.99.9<!-- /editor-version -->。唯一版本定义为根目录 `gradle.properties` 的 `version`；元数据 `${version}` 由 Gradle 展开。新的文档版本引用使用上述标记；历史版本、验收回执、已发布更新日志保持原样。
+当前版本：<!-- editor-version -->0.100.2<!-- /editor-version -->。唯一版本定义为根目录 `gradle.properties` 的 `version`；元数据 `${version}` 由 Gradle 展开。新的文档版本引用使用上述标记；历史版本、验收回执、已发布更新日志保持原样。
 
-0.99.9 包含界面偏好、磨砂、客户端只读与属性加成修订，玩家改动见[更新日志](../CHANGELOG.md)，验证入口与边界见[测试说明](TESTING.md)。本地交付包、选包说明及详细验收回执不随源码分发；尚未完成游戏服务器实测。源码同步不代表正式发布，下面的发版清单仍需在计划发布时按授权执行。
+当前版本的玩家改动见[更新日志](../CHANGELOG.md)，Paper 安装与权限迁移见[服务端配置](SERVER.md)。本地验收包不代表正式发布。
 
 1. 改版本：大批功能更新交付时推进版本；用户明确指定保持版本时优先遵守。当前修订见页首，原包原样补发无需升版。执行 `pwsh -File tools/bump-version.ps1 -Version <新版本> -DryRun`，审阅后去掉 `-DryRun`。同步 README、docs 当前版本标记、CHANGELOG 未发布章节、元数据模板。补全中文玩家更新日志，删掉开发中占位描述。
-2. 全部功能合并后统一验收：`pwsh -File tools/accept-all.ps1 -Full`；其余五目标运行 `tools/smoke-matrix.ps1`。保留失败、重试和最终证据。可选内存采样：`pwsh -File tools/live-test/run.ps1 -Driver memory -MemoryMinutes 3 -EvidenceRoot <新的独立目录>`。
-3. 打包：`pwsh -File tools/build-all.ps1`，等待共享 Gradle 锁，不结束别人的进程。输出 `../Oriel-UI-Workspace/dist/editor-<版本>-<日期>/`，六个目标 jar 平铺同一目录，附 CHANGELOG.md、README.md 与 SHA256SUMS.txt。
+2. 全部功能合并后统一验收：`pwsh -File tools/accept-all.ps1 -Full`（PowerShell 7）；六个客户端目标运行 `tools/smoke-matrix.ps1 -UiRetest`，默认列表不含 Fabric 26.1，显式传入该目标可补齐。按[服务端适配](SERVER.md)分别留存三个 Paper 版本的握手、保存和重开回读，另验命令权限允许与拒绝。保留失败、重试和最终证据；效果测试的 SKIP 不是通过。可选内存采样：`pwsh -File tools/live-test/run.ps1 -Driver memory -MemoryMinutes 3 -EvidenceRoot <新的独立目录>`。
+3. 打包：`pwsh -File tools/build-all.ps1`，等待共享 Gradle 锁，不结束别人的进程。构建开始时会打印本轮日志目录，可直接读 Gradle 的输出和错误；失败回执附原始退出码。输出 `../Oriel-UI-Workspace/dist/editor-<版本>-<日期>/`，六个目标 jar 平铺同一目录，附 CHANGELOG.md、README.md 与 SHA256SUMS.txt。
 4. 发行目录运行 `sha256sum -c SHA256SUMS.txt`（Git Bash / Linux），确认恰好六项全部通过；检查 metadata 版本、UI、平台 services 与测试代码隔离。图标/作者/链接元数据与 docs/branding 一致。
 5. 提交并审核，确认 CI 六目标 build/check（含 codecVerification）通过，玩家日志与已验收功能一致。
 6. 有发布授权的维护者创建并推送 `v<版本>` tag。tag 必须与 gradle.properties 一致；工作流从同一 tag 重建六个 jar，发布 GitHub Release 与 SHA256SUMS.txt。本地脚本不会主动 push。
@@ -19,6 +19,12 @@
 文末已有验收记录属于历史包，不代表新的提交已通过云端构建或已发布。
 
 CI 检出公开的 `Rinorsi/Oriel-UI` 并构建前置。仓库变量 `ORIEL_REPOSITORY`、`ORIEL_REF` 可指定维护者确认的来源；所选提交必须提供当前依赖的 0.15.0 API 和对应六目标瘦包。只有改用私有来源时才需要 `ORIEL_READ_TOKEN`（目标仓库只读权限）；外部 PR 无法读取 secret 时由维护者在可信环境复验。发行 JAR 内嵌 Oriel 解决的是玩家安装依赖，不能替代新 CI 运行器所需的构建输入。
+
+## GT 分支移植范围
+
+对照 `4ebfc74`，当前分支按功能移植基础属性读取重试、实时战斗分类、等待分类时的中性预览、偏好写入重试和独立诊断。跨版本的键位、图集和声音访问仍沿用现有平台适配，不切换成仅用于 Fabric 分支的访问方式。
+
+不采用默认 100% 不透明度与全屏特效，保留暗色、60% 与局部磨砂。未引入全局重发队列或 `diag_batch`：设置重试只保留用户最新值，其他回执、失败日志与首屏计时维持各自的发送和处理时序。Oriel 0.16 仍未验收，不放宽现有 `>=0.15.0 <0.16.0` 依赖范围。这些是移植取舍，不表示全部运行验收已通过。
 
 ## Modrinth 草稿上传
 
@@ -49,7 +55,7 @@ Oriel 默认已内嵌，不要求玩家另装或配置 Oriel 平台项目 ID。�
 
 ## Oriel 内嵌发行与开发热更新
 
-当前 <!-- editor-version -->0.99.9<!-- /editor-version --> 默认使用 Jar-in-Jar 内嵌未修改的 Oriel 0.15.0 瘦包。依赖范围为同 minor（低于0.16），保留库 mod id 及第三方声明。不内嵌完整版、模板、showcase 或开发探针。玩家无需另装 Oriel；Fabric API 仍需安装。
+当前 <!-- editor-version -->0.100.2<!-- /editor-version --> 默认使用 Jar-in-Jar 内嵌未修改的 Oriel 0.15.0 瘦包。依赖范围为同 minor（低于0.16），保留库 mod id 及第三方声明。不内嵌完整版、模板、showcase 或开发探针。玩家无需另装 Oriel；Fabric API 仍需安装。
 
 开发环境继续使用官方热更新：Gradle runClient 配置 oriel.sourceRoot 指向 common；直接运行发行 jar 做开发，使用实例自己的 config/oriel/dev-sources.properties。开发路径和配置不放进发行目录。Java 库更新仍需重启。
 

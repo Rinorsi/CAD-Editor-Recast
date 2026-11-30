@@ -67,15 +67,15 @@ public final class WorldTarget {
             entity = slot.has("player") ? null : slot.has("uuid") ? level.getEntityInAnyDimension(UUID.fromString(StackCodec.string(slot, "uuid")))
                     : level.getEntity(StackCodec.integer(slot,"id",0,Integer.MAX_VALUE));
             if(slot.has("player")) {
-                PlayerWorldEdit.requirePermission(player.permissions());
+                EditorPolicy.current().requirePlayerEdit(player);
                 String selector=StackCodec.string(slot,"player");
                 entity=selector.equals("self")?player:selector.equals("name")?level.getServer().getPlayerList().getPlayerByName(StackCodec.string(slot,"name")):slot.has("uuid")?level.getServer().getPlayerList().getPlayer(UUID.fromString(StackCodec.string(slot,"uuid"))):null;
                 PlayerWorldEdit.requireOnline(entity instanceof ServerPlayer);
             }
             if(entity instanceof Player && !(entity instanceof ServerPlayer))EditorSessions.fail("player_target",EditorI18n.tr("cadeditor.message.worldtarget.3a00e7cac4"));
-            if(entity instanceof ServerPlayer) { PlayerWorldEdit.requirePermission(player.permissions());PlayerWorldEdit.requireOnline(level.getServer().getPlayerList().getPlayer(entity.getUUID())==entity); }
+            if(entity instanceof ServerPlayer) { EditorPolicy.current().requirePlayerEdit(player);PlayerWorldEdit.requireOnline(level.getServer().getPlayerList().getPlayer(entity.getUUID())==entity); }
             if (entity == null || entity.level() != level || entity.isRemoved()) EditorSessions.fail("target_unavailable", EditorI18n.tr("cadeditor.message.worldtarget.25e6712a59"));
-            boolean inReach=entity==player || player.isWithinEntityInteractionRange(entity, 0);
+            boolean inReach=entity==player || WorldAccess.canReachEntity(player, entity);
             if (!inReach && openingPosition!=null && !(entity instanceof Player)) {
                 WorldAccess.reach(player.isWithinEntityInteractionRange(entity.getBoundingBox().move(openingPosition.subtract(entity.position())),0));
                 var origin=BlockPos.containing(openingPosition);
@@ -181,16 +181,21 @@ public final class WorldTarget {
             var old = save();
             if (!Objects.equals(old.get("front_text"),nbt.get("front_text")) || !Objects.equals(old.get("back_text"),nbt.get("back_text"))) {
                 var copy = (SignBlockEntity) copyBlock(sign,nbt,level.registryAccess());
-                // 26.3 sign text is addressed by SignTextSlot; preserve the command permission check.
                 //? if <26.3 {
                 /*if (copy.getFrontText().hasAnyClickCommands(player) || copy.getBackText().hasAnyClickCommands(player))
                 *///?} else {
-                if (copy.canExecuteClickCommands(net.minecraft.world.level.block.entity.SignTextSlot.FRONT, player) || copy.canExecuteClickCommands(net.minecraft.world.level.block.entity.SignTextSlot.BACK, player))
+                if (hasClickCommands(copy.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT))
+                        || hasClickCommands(copy.getText(net.minecraft.world.level.block.entity.SignTextSlot.BACK)))
                 //?}
                     EditorSessions.fail("not_allowed", EditorI18n.tr("cadeditor.message.worldtarget.59960e2429"));
             }
         }
     }
+    //? if >=26.3 {
+    private static boolean hasClickCommands(net.minecraft.world.level.block.entity.SignText text) {
+        return text.hasAnyClickCommands(false) || text.hasAnyClickCommands(true);
+    }
+    //?}
     public static void addViews(JsonObject out, BlockEntity block, RegistryAccess access, CompoundTag nbt) {
         var comps = new JsonObject(); var typed = new JsonObject();
         for (var component : block.collectComponents()) addComponent(comps, typed, component, access);

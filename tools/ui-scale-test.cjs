@@ -3,6 +3,13 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { create } = require('./lib/ui-harness.cjs');
 
+for (const [value, expected] of [[undefined, 'smooth'], ['mc', 'mc'], ['smooth', 'smooth']]) {
+  const { c, doc } = create();
+  c.Prefs.init({ prefs: { uiFont: value } });
+  c.applyUiFont(c.Prefs.get('uiFont', 'mc'));
+  assert.equal(doc.documentElement.getAttribute('data-ed-font'), expected, 'hot reload restores the live UI preference');
+}
+
 for (const value of [0, 1, 2, 3, 4]) {
   const h = create(), c = h.c;
   c.Prefs.init({ hostPrefs: true, prefs: { uiScale: value } });

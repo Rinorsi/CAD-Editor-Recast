@@ -83,9 +83,10 @@ export class Runner {
   async open() {
     await this.wait(5); await this.call('keybind', { name: 'key.cadeditor.edit', action: 'tap' });
     await this.call('waitFor', { condition: 'screen:OrielScreen', timeoutTicks: 80 });
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 80; i++) {
       const header = await this.probe.inspect(controls.apply);
-      if (header && !header.error && header.w > 0) {
+      const loading = await this.probe.inspect({ selector: '.ed-loading' });
+      if (header && !header.error && header.w > 0 && (loading?.matches === 0 || loading?.w === 0)) {
         // Each case starts from its own fixture, never a prior case's draft.
         const discard = { selector: '.k-narrow .k-btn', text: '丢弃' };
         const offered = await this.probe.inspect(discard);
@@ -97,7 +98,7 @@ export class Runner {
       }
       await this.wait(2);
     }
-    throw new Error('Editor header did not become ready');
+    throw new Error('Editor header or game-data loading overlay did not become ready; see page.jsonl');
   }
   async ready(locator) {
     await this.call('hover', { x: 4, y: 4 }); await this.wait(2);
@@ -116,14 +117,7 @@ export class Runner {
   }
   async control(key, value, expand = false) {
     return this.step(`${value !== undefined ? 'fill' : expand ? 'expand' : 'click'} ${key}`, async () => {
-      let l = controls[key];
-      if (key === 'advanced') {
-        const direct = await this.probe.inspect(l);
-        if (direct && !direct.error && direct.w === 0) {
-          await clickPage(this.mc, this.probe, controls.topMore); await this.wait(6);
-          l = controls.advancedMenu;
-        }
-      }
+      const l = controls[key];
       const ready = await this.ready(l);
       if (expand && !ready.collapsed) return;
       if (value !== undefined) await fillPage(this.mc, this.probe, l, value);
@@ -132,6 +126,22 @@ export class Runner {
     });
   }
   async fields(fields) { for (const f of fields) await this.step(`control ${f.control}`, () => this.control(f.control, f.value, f.expand)); }
+  async commandStatus(key) {
+    const locator = controls[key];
+    let status;
+    for (let i = 0; i < 60; i++) {
+      status = await this.probe.inspect(locator);
+      if (!status?.error && status?.w > 0 && status?.text?.trim()) return status.text;
+      await this.wait(2);
+    }
+    throw new Error('Command check did not reach ' + key + ': ' + JSON.stringify(status));
+  }
+  serverBlock(pos) { return this.call('block', { ...pos, source: 'server' }); }
+  async savedCommand() {
+    const block = await this.serverBlock({ x: 0, y: -60, z: 3 });
+    expect(block.id, 'minecraft:command_block', 'command block fixture');
+    return parseSnbt(block.blockEntity.nbt).Command ?? '';
+  }
   async apply(item = false) {
     await this.step('click 应用修改', () => this.control('apply'));
     if (item) await this.step('click 应用到游戏', () => this.control('confirm'));
@@ -167,19 +177,38 @@ export class Runner {
   async edit(c) {
     const e = c.edit;
     if (e.kind === 'stack') {
-      await this.control('advanced'); await this.control('itemData'); await this.control('snbt', e.stack);
-      await this.control('stage'); await this.call('key', { key: 'escape' }); await this.wait(2); await this.apply(true);
+      await this.control('itemData'); await this.control('snbtFormat'); await this.control('snbt', e.stack);
+      await this.apply(true);
     } else if (e.kind === 'world-data') {
       await this.control('data'); await this.control('fullData', undefined, true);
       const text = (await this.probe.inspect(controls.snbt)).value;
       await this.control('snbt', patchWorld(text, e)); await this.apply();
     } else if (e.kind === 'fields') { await this.fields(e.fields); await this.apply(); }
+    else if (e.kind === 'command') {
+      await this.control('commandCard', undefined, true);
+      await this.control('command', e.invalid);
+      await this.step('invalid command receives a syntax error', () => this.commandStatus('commandInvalid'));
+      await this.control('command', e.value);
+      await this.step('corrected command passes syntax check without executing or saving', async () => {
+        const text = await this.commandStatus('commandValid');
+        expect(await this.savedCommand(), '', 'checking must not save the command');
+        expect((await this.serverBlock(c.effect.marker)).id, 'minecraft:stone', 'checking must not execute the command');
+        return text;
+      });
+      await this.apply();
+    }
     else if (e.kind === 'vault') {
       await this.control('vault'); await this.control('saveItem'); await this.control('save');
       await this.wait(6); await this.control('give'); await this.wait(6); await this.close();
     } else throw new Error(`Unknown edit: ${e.kind}`);
   }
   async held() { return (await this.call('player')).inventory.find(i => i.slot === 0); }
+  async serverHeld() {
+    await this.command('setblock 2 -60 0 chest');
+    await this.command('item replace block 2 -60 0 container.0 from entity @s weapon.mainhand');
+    const block = await this.call('block', { x: 2, y: -60, z: 0, source: 'server' });
+    return parseSnbt(block.blockEntity?.nbt || '{}').Items?.find(stack => stack.Slot === 0);
+  }
   async effect(c) {
     const e = c.effect;
     if (e.kind === 'tooltip') includes(await this.call('tooltip', { slot: 0, advanced: true }), e.contains, 'tooltip');
@@ -197,12 +226,37 @@ export class Runner {
       await this.command('tp @s 0.5 -60 0.5 0 25'); await this.command('gamemode survival'); await this.wait(22);
       const before = (await this.call('entities', { type: 'minecraft:pig', radius: 6 })).entities;
       expect(before.length, 1, 'attack target count');
-      await this.call('keybind', { name: 'attack', action: 'tap' }); await this.wait(4);
-      const after = (await this.call('entities', { type: 'minecraft:pig', radius: 6 })).entities.find(x => x.id === before[0].id);
+      const target = before[0];
+      await this.step('aim at the exact attack fixture before swinging', async () => {
+        const aim = { ...target.pos, y: target.pos.y + 0.45 };
+        const deadline = Date.now() + 5500;
+        let hit;
+        do {
+          await this.call('lookAt', aim); await this.wait(2);
+          hit = (await this.call('player')).lookingAt;
+          if (hit?.entityId === target.id) return hit;
+        } while (Date.now() < deadline);
+        expect(hit?.entityId, target.id, 'crosshair did not reach pig: ' + JSON.stringify(hit));
+      });
+      await this.call('keybind', { name: 'attack', action: 'tap' });
+      const deadline = Date.now() + 2500;
+      let after;
+      do {
+        await this.wait(2);
+        after = (await this.call('entities', { type: 'minecraft:pig', radius: 6 })).entities.find(x => x.id === target.id);
+        if (after && after.health !== target.health) break;
+      } while (Date.now() < deadline);
       if (!after) throw new Error('Attack target disappeared; cannot assert exact damage');
-      expect(before[0].health - after.health, e.damage, 'attack health delta');
+      expect(target.health - after.health, e.damage, 'attack health delta after one swing');
       if (e.wear !== undefined) expect((await this.held()).damage, e.wear, 'attack durability');
     } else if (e.kind === 'mine') {
+      if (e.beforeDamage !== undefined) {
+        await this.step('server durability before mining', async () => {
+          const stack = await this.serverHeld();
+          expect(stack?.id, 'minecraft:' + c.base, 'server tool before mining');
+          expect(stack.components?.['minecraft:damage'] ?? 0, e.beforeDamage, 'server durability before mining');
+        });
+      }
       await this.command('setblock 0 -60 3 stone'); await this.command('tp @s 0.5 -60 0.5 0 20.5'); await this.command('gamemode survival');
       await this.wait(5);
       const aiming = await this.call('player');
@@ -224,10 +278,7 @@ export class Runner {
       await this.wait(4);
       // MCTest omits damage fields for unbreakable items. Read the actual server
       // stack instead; vanilla serialization omits the default damage of zero.
-      await this.command('setblock 2 -60 0 chest');
-      await this.command('item replace block 2 -60 0 container.0 from entity @s weapon.mainhand');
-      const stored = await this.call('block', { x: 2, y: -60, z: 0, source: 'server' });
-      const stack = parseSnbt(stored.blockEntity?.nbt || '{}').Items?.find(i => i.Slot === 0);
+      const stack = await this.serverHeld();
       expect(stack?.id, `minecraft:${c.base}`, 'server mining tool');
       expect(stack?.components?.['minecraft:damage'] ?? 0, e.damage, 'server mining durability');
       if (c.components.includes('unbreakable')) {
@@ -237,8 +288,14 @@ export class Runner {
     } else if (e.kind === 'eat' || e.kind === 'drink') {
       await this.command('gamemode survival'); await this.call('keybind', { name: 'use', action: 'hold', ticks: e.ticks || 36 }); await this.wait(3);
       const p = await this.call('player');
-      if (e.kind === 'eat') { expect(p.food, e.food, 'food after consuming'); if (e.remainder) expect(p.inventory.find(i => i.slot === 0)?.item, e.remainder, 'use remainder'); }
-      else { const effect = p.effects.find(x => x.id === e.effect); if (!effect) throw new Error(`Expected effect ${e.effect}; actual=${JSON.stringify(p.effects)}`); if (e.minDuration && !(effect.duration >= e.minDuration)) throw new Error(`Expected duration >=${e.minDuration}; actual=${JSON.stringify(effect)}`); }
+      if (e.kind === 'eat') expect(p.food, e.food, 'food after consuming');
+      if (e.remainder !== undefined) expect(p.inventory.find(i => i.slot === 0)?.item ?? null, e.remainder, 'use remainder');
+      if (e.effect) {
+        const effect = p.effects.find(x => x.id === e.effect);
+        if (!effect) throw new Error(`Expected effect ${e.effect}; actual=${JSON.stringify(p.effects)}`);
+        if (e.amplifier !== undefined) expect(effect.amplifier, e.amplifier, 'effect amplifier');
+        if (e.minDuration && !(effect.duration >= e.minDuration)) throw new Error(`Expected duration >=${e.minDuration}; actual=${JSON.stringify(effect)}`);
+      }
     } else if (e.kind === 'equip') {
       await this.call('keybind', { name: 'use', action: 'tap' }); await this.wait(4);
       expect((await this.call('player')).inventory.find(i => i.slot === e.slot)?.item, e.item, 'equipped item');
@@ -263,6 +320,36 @@ export class Runner {
       const b = await this.call('block', { x: 0, y: -60, z: 2, source: 'server' });
       const stack = parseSnbt(b.blockEntity?.nbt || '{}').Items?.find(i => i.Slot === 0);
       assertSubset(stack, { id: e.contains, count: e.count }, 'placed chest slot 0');
+    } else if (e.kind === 'block-command') {
+      await this.step('server saved the command without executing it', async () => {
+        expect(await this.savedCommand(), c.edit.value, 'server command');
+        expect((await this.serverBlock(e.marker)).id, 'minecraft:stone', 'saving must not execute the command');
+      });
+      await this.step('redstone makes the game execute the saved command', async () => {
+        await this.command(e.trigger);
+        await this.wait(10);
+        const marker = await this.serverBlock(e.marker);
+        expect(marker.id, e.expected, 'command effect on server');
+        return marker.id;
+      });
+    } else if (e.kind === 'sign') {
+      await this.step('server sign faces and colors', async () => {
+        const block = await this.serverBlock({ x: 0, y: -60, z: 3 });
+        expect(block.id, 'minecraft:oak_sign', 'server sign');
+        const sign = parseSnbt(block.blockEntity.nbt);
+        assertSubset(sign.front_text, e.front, 'server sign front');
+        assertSubset(sign.back_text, e.back, 'server sign back');
+        return { front: sign.front_text, back: sign.back_text };
+      });
+      await this.step('reopened sign shows both saved faces', async () => {
+        await this.open(); await this.control('signCard', undefined, true);
+        for (const [control, face] of [['signFront', e.front], ['signBack', e.back]]) {
+          await this.control(control);
+          const text = await this.ready(controls.sign);
+          expect(text.value, face.messages.join('\n'), control + ' reopened text');
+        }
+        await this.close();
+      });
     } else if (e.kind === 'block') includes(await this.call('block', { x: 0, y: -60, z: 3 }), e.contains, 'block entity NBT');
     else if (e.kind === 'entity') { const a = (await this.call('entities', { type: 'minecraft:pig', radius: 6 })).entities; expect(a.length, 1, 'entity count'); expect(a[0][e.field], e.expected, e.field); }
     else if (e.kind === 'player') expect((await this.call('player'))[e.field], e.expected, e.field);
@@ -271,8 +358,10 @@ export class Runner {
   }
 }
 function report(out, rows, meta) {
-  writeFileSync(join(out, 'report.json'), JSON.stringify({ ...meta, cases: rows }, null, 2));
+  const totals = Object.fromEntries(['PASS', 'FAIL', 'SKIP'].map(status => [status, rows.filter(row => row.status === status).length]));
+  writeFileSync(join(out, 'report.json'), JSON.stringify({ ...meta, totals, cases: rows }, null, 2));
   const lines = ['# 功能生效测试', '', `模式：${meta.mode}；${meta.tier}；时间：${meta.started}`, '', 'PASS 只表示该断言通过；SKIP 不计入覆盖。静态计划不是实机验收。', ''];
+  lines.push(`用例统计：${totals.PASS} PASS、${totals.FAIL} FAIL、${totals.SKIP} SKIP。`, '');
   if (meta.error) lines.push(`运行错误：${meta.error}`, '');
   for (const r of rows) {
     lines.push(`## ${r.name} — ${r.status}`, '', `页面：${r.page}；组件：${r.components.join(', ') || '—'}；耗时：${r.ms || 0}ms`, '', `断言：\`${JSON.stringify(r.effect || r.skip)}\``, '');

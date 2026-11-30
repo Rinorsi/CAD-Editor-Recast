@@ -24,6 +24,7 @@ final class EditorPageHost {
         if (initialized) return;
         initialized = true;
         dev.rinorsi.editor.platform.ClientPlatform.get().onTick(mc -> {
+            dev.rinorsi.editor.vault.VaultFileDialog.poll();
             for (var entry : java.util.List.copyOf(audioPages.entrySet())) entry.getValue().tick(mc.gui.screen() == entry.getKey());
         });
         dev.rinorsi.editor.platform.ClientPlatform.get().onDisconnect(mc -> {
@@ -91,6 +92,10 @@ final class EditorPageHost {
             EditorToast.refreshScale();
         });
         RegistryBridge.attach(screen.driver());
+        dev.rinorsi.editor.registry.CodeAssistChannel.attach(screen.driver());
+        dev.rinorsi.editor.registry.CommandChannel.attach(screen.driver());
+        dev.rinorsi.editor.registry.ImageArtChannel.attach(screen.driver());
+        HistoryClient.attach(screen.driver());
     }
 
     static int uiScalePreference() {
@@ -109,6 +114,10 @@ final class EditorPageHost {
     }
 
     private static void declare(JsonObject data) {
+        var hello = ServerLink.info();
+        if (ServerLink.connected() && hello != null && hello.get("capabilities") instanceof JsonObject capabilities) {
+            data.add("serverCaps", capabilities);
+        }
         data.addProperty("uiLocale", Minecraft.getInstance().options.languageCode);
         var translations = new JsonObject();
         var language = net.minecraft.locale.Language.getInstance();

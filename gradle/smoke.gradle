@@ -21,16 +21,24 @@ def smokeJar = tasks.register('smokeJar', Jar) {
 }
 if (providers.gradleProperty('editorSmokeRun').isPresent()) {
     def runDir=file(providers.gradleProperty('editorSmokeRun').get())
+    def paperPort = providers.gradleProperty('editorSmokePaperPort').orNull
+    def paperEdit = paperPort != null && providers.gradleProperty('editorSmokePaperEdit').isPresent()
+    def quickPlay = paperPort == null ? ['--quickPlaySingleplayer', 'MatrixSmoke'] : ['--quickPlayMultiplayer', '127.0.0.1:' + paperPort]
     // This is a unique smoke directory, never the user's config. Disable NeoForge's pre-game window too.
     new File(runDir, 'config').mkdirs()
     new File(runDir, 'config/fml.toml').text='earlyWindowControl = false\n'
+    if (paperPort != null && !new File(runDir, 'options.txt').exists()) {
+        new File(runDir, 'options.txt').text = 'onboardAccessibility:false\n'
+    }
     if (project.parent.name == 'fabric') {
         loom.runs.named('client') {
             runDirectory.set(runDir.absolutePath)
             vmArg('-Deditor.autotest=matrix-smoke')
             vmArg('-Dcadeditor.vault.dir=' + new File(runDir, 'test-vault').absolutePath)
             programArg('--username'); programArg('MatrixSmoke')
-            programArg('--quickPlaySingleplayer'); programArg('MatrixSmoke')
+            if (paperPort != null) vmArg('-Deditor.smoke.paper=true')
+            if (paperEdit) vmArg('-Deditor.smoke.paperEdit=true')
+            quickPlay.each { programArg(it) }
         }
         def prepare=tasks.register('prepareMatrixSmoke',Copy) {
             dependsOn smokeJar
@@ -46,7 +54,9 @@ if (providers.gradleProperty('editorSmokeRun').isPresent()) {
             systemProperty('editor.autotest','matrix-smoke')
             systemProperty('cadeditor.vault.dir', new File(runDir, 'test-vault').absolutePath)
             systemProperty('java.awt.headless','true')
-            programArguments.addAll('--username','MatrixSmoke','--quickPlaySingleplayer','MatrixSmoke')
+            if (paperPort != null) systemProperty('editor.smoke.paper', 'true')
+            if (paperEdit) systemProperty('editor.smoke.paperEdit', 'true')
+            programArguments.addAll(['--username', 'MatrixSmoke'] + quickPlay)
         }
         tasks.named('runClient') { dependsOn('smokeClasses') }
     }

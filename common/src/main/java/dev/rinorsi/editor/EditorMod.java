@@ -3,6 +3,10 @@ package dev.rinorsi.editor;
 import dev.rinorsi.editor.platform.Platform;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.rinorsi.editor.history.EditorHistory;
+import dev.rinorsi.editor.history.HistoryChannel;
+import dev.rinorsi.editor.history.HistoryCommand;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -16,7 +20,9 @@ public final class EditorMod  {
     private static final EditorSessions SESSIONS = new EditorSessions();
     private static final java.util.Map<UUID,EditorWire.Receiver> TRANSFERS = new java.util.HashMap<>();
     private static final Logger LOG = LoggerFactory.getLogger("EditorSessions");
-    private static EditorPolicy policy;
+    static final Set<String> FORGED_KEYS = Set.of("actor", "actorId", "actorName", "actorUuid", "player_uuid",
+            "gamemaster", "gameMaster", "admin", "isAdmin", "isOp", "operator", "opLevel", "permissionLevel",
+            "permissions", "permission", "trusted", "bypass", "sudo");
 
     public void onInitialize() {
         Platform.get().onServerStarting(server -> TRANSFERS.clear());
@@ -25,23 +31,41 @@ public final class EditorMod  {
         Platform.get().onServerStopped(server -> dev.rinorsi.editor.vault.VaultGiveServer.clear());
         Platform.get().onDataReload(() -> dev.rinorsi.editor.registry.EntitySchemaValidation.invalidate());
         dev.rinorsi.editor.world.WorldEditor.initialize();
-        TestKitCommand.register(() -> policy);
-        Platform.get().onServerStarting(server -> { policy = EditorPolicy.load(); SESSIONS.clear(); dev.rinorsi.editor.vault.InventoryWrites.clear(); LOG.info("Editor session cache reset: server starting"); });
-        Platform.get().onServerStopped(server -> { SESSIONS.clear(); dev.rinorsi.editor.vault.InventoryWrites.clear(); LOG.info("Editor session cache reset: server stopped"); });
+        TestKitCommand.register(EditorPolicy::current);
+        HistoryCommand.register();
+        Platform.get().onServerStarting(server -> {
+            var policy = EditorPolicy.load();
+            SESSIONS.clear();
+            dev.rinorsi.editor.vault.InventoryWrites.clear();
+            EditorHandshake.clear();
+            EditorHistory.start(server, policy.history());
+            LOG.info("CAD Editor ready: protocol {}", EditorHandshake.PROTOCOL);
+        });
+        Platform.get().onServerStopped(server -> {
+            SESSIONS.clear();
+            dev.rinorsi.editor.vault.InventoryWrites.clear();
+            EditorHandshake.clear();
+            HistoryChannel.clear();
+            EditorHistory.stop();
+        });
         Platform.get().onDisconnect(player -> {
             TRANSFERS.remove(player.getUUID());
-            SESSIONS.remove(player.getUUID()); LOG.info("Editor session removed: disconnect {}", player.getUUID());
+            SESSIONS.remove(player.getUUID());
+            EditorHandshake.forget(player.getUUID());
+            HistoryChannel.forget(player.getUUID());
             dev.rinorsi.editor.vault.InventoryWrites.remove(player.getUUID());
             dev.rinorsi.editor.vault.VaultGiveServer.remove(player.getUUID());
         });
         Platform.get().receive((player, packet) -> {
-            try (var language = EditorI18n.forLanguage(player.clientInformation().language())) {
-                handle(player, packet.json());
+            try (var language = EditorI18n.forLanguage(player.clientInformation().language());
+                    var actor = ItemRules.enter(player);
+                    var audit = EditorHistory.begin(player, packet.json().length())) {
+                handle(player, packet.json(), audit);
             }
         });
     }
 
-    private static void handle(ServerPlayer player, String json) {
+    private static void handle(ServerPlayer player, String json, EditorHistory.Scope audit) {
         String requestId = "";
         boolean vaultGive = false;
         try {
@@ -50,13 +74,29 @@ public final class EditorMod  {
             if(json==null)return;
             JsonObject request = JsonParser.parseString(json).getAsJsonObject();
             request = dev.rinorsi.editor.world.WorldWire.decode(request);
+            audit.request(request);
+            audit.payload(json.length());
+            var forged = request.keySet().stream().filter(FORGED_KEYS::contains).sorted().toList();
+            if (!forged.isEmpty()) {
+                audit.forged();
+                if (request.has("requestId") && request.get("requestId").isJsonPrimitive()) {
+                    var suppliedId = request.get("requestId").getAsString();
+                    if (suppliedId.length() <= 80) requestId = suppliedId;
+                }
+                EditorSessions.fail("forged_privilege", EditorI18n.tr("cadeditor.message.permission.forged", String.join(", ", forged)));
+            }
+            if (EditorHandshake.route(player, request, reply -> send(player, reply))) return;
+            if (HistoryChannel.route(player, request, reply -> send(player, reply))) return;
             vaultGive = request.has("op") && request.get("op").getAsString().equals("vault_give");
             if (vaultGive) {
                 requestId = StackCodec.string(request, "requestId");
                 if (requestId.isEmpty() || requestId.length() > 80) EditorSessions.fail("invalid_request", EditorI18n.tr("cadeditor.message.editormod.10c33b396f"));
                 send(player, dev.rinorsi.editor.vault.VaultGiveServer.give(player, request)); return;
             }
-            if (dev.rinorsi.editor.world.WorldEditor.route(player, request, () -> policy)) return;
+            if (dev.rinorsi.editor.world.WorldEditor.route(player, request, EditorPolicy::current, reply -> {
+                EditorHistory.observe(reply);
+                Platform.get().send(player, new EditorPackets.Reply(dev.rinorsi.editor.world.WorldWire.encode(reply)));
+            })) return;
             requestId = StackCodec.string(request, "requestId");
             if (requestId.length() > 80) StackCodec.fail(EditorI18n.tr("cadeditor.message.editormod.149064e062"));
             dev.rinorsi.editor.vault.InventoryWrites.rateLimit(player.getUUID());
@@ -70,8 +110,11 @@ public final class EditorMod  {
             catch (RuntimeException e) { EditorSessions.fail("slot_invalid", EditorI18n.tr("cadeditor.message.editormod.afc1cd076c")); return; }
             if (operation.equals("close")) {
                 SESSIONS.close(player.getUUID(), slot);
-                LOG.info("Editor close received: {}", player.getUUID()); return;
+                return;
             }
+            var policy = EditorPolicy.current();
+            policy.require(player, EditorPermission.USE, "permission_denied");
+            if (!operation.equals("open")) policy.require(player);
             Target target = target(player, slot, operation.equals("open"));
             if (operation.equals("open")) {
                 JsonObject canonical = new JsonObject();
@@ -82,11 +125,11 @@ public final class EditorMod  {
                 var session = SESSIONS.open(player.getUUID(), canonical, target.current(player));
                 var reply = result("opened", requestId);
                 reply.add("item", target.snapshot(session.original, player, session.slot));
-                LOG.info("Editor session opened/replaced: {} {}", player.getUUID(), canonical);
                 send(player, reply); return;
             }
             if (!operation.equals("apply") && !operation.equals("confirm")) StackCodec.fail(EditorI18n.tr("cadeditor.message.editormod.3d6f5afdc1", (operation)));
-            policy.require(player);
+            boolean direct = policy.allowed(player, EditorPermission.ITEM_EDIT);
+            if (target.menuSlot != null && !direct) policy.require(player, EditorPermission.ITEM_EDIT, "permission_denied");
             EditorWriteLog.event("server.permission.allowed", requestId, "op=" + operation
                     + " inventory_index=" + target.inventoryIndex);
             var current = target.current(player);
@@ -104,11 +147,12 @@ public final class EditorMod  {
             if (missing) LOG.info("Editor apply recovered from unchanged baseline: {}", player.getUUID());
             ItemStack next = StackCodec.decode(request, player.registryAccess(), session.original);
             dev.rinorsi.editor.registry.EntitySchemaValidation.validateStack(next, player.level());
+            ItemRules.check(player, current, next);
             if (target.menuSlot != null && !target.menuSlot.mayPlace(next))
                 EditorSessions.fail("slot_invalid", EditorI18n.tr("cadeditor.message.editormod.285f2deaf8"));
             if (target.menuSlot != null && next.getCount() > target.menuSlot.getMaxStackSize(next))
                 EditorSessions.fail("slot_invalid", EditorI18n.tr("cadeditor.message.editormod.a85dd78a0c"));
-            if (player.isCreative() && !EditorPolicy.gameMaster(player) && target.inventoryIndex >= 0) {
+            if (!direct && target.inventoryIndex >= 0) {
                 session.prepared = next; session.preparedRequest = requestId;
                 var reply = result("commit", requestId);
                 reply.add("item", target.snapshot(next, player, session.slot));
@@ -124,6 +168,7 @@ public final class EditorMod  {
             }
         } catch (RuntimeException e) {
             if (!(e instanceof IllegalArgumentException)) EditorDiagnostics.failure("item.request", "request=" + requestId, e);
+            if (!(e instanceof IllegalArgumentException)) EditorDiagnostics.failure("item.request", "request=" + requestId, e);
             var reply = result("rejected", requestId);
             String code = e instanceof EditorSessions.Failure failure ? failure.code : "invalid_request";
             if (code.equals("item_changed")) code = "slot_changed";
@@ -131,7 +176,8 @@ public final class EditorMod  {
             reply.addProperty("code", code);
             String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             reply.addProperty("reason", reason.length() > 1500 ? reason.substring(0, 1500) : reason);
-            LOG.warn("Editor request rejected: player={} request={} code={} reason={}", player.getUUID(), requestId, code, reason);
+            if (EditorWriteLog.verbose())
+                EditorWriteLog.warning("server.request.rejected", requestId, "player=" + player.getUUID() + " code=" + code + " reason=" + reason);
             send(player, reply);
         }
     }
@@ -179,6 +225,7 @@ public final class EditorMod  {
         return result;
     }
     private static void send(ServerPlayer player, JsonObject json) {
+        EditorHistory.observe(json);
         String text = json.toString();
         String status = json.get("status").getAsString();
         if (text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > EditorWire.MAX_JSON_BYTES) {

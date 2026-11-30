@@ -91,6 +91,108 @@ function wvItem(cur, onSet) {
 }
 
 /* ---------- 告示牌 / 悬挂告示牌 ---------- */
+function signFaceEditor(body, o) {
+  var face = o.face === 'back' ? 'back_text' : 'front_text',
+    n = o.lines || 4;
+  body.appendChild(
+    xSec(
+      'edit',
+      I18n.t('cadeditor.ui.cards4.text'),
+      undefined,
+      kSeg(
+        [
+          { v: 'front', label: I18n.t('cadeditor.ui.picker.positive') },
+          { v: 'back', label: I18n.t('cadeditor.ui.world.back') }
+        ],
+        o.face === 'back' ? 'back' : 'front',
+        o.onFace
+      ).el
+    )
+  );
+  function cur() {
+    var x = o.get(face);
+    return clone(isObj(x) ? x : { messages: [] });
+  }
+  function setFace(fn, text) {
+    var x = cur();
+    if (!Array.isArray(x.messages)) x.messages = [];
+    while (x.messages.length < n) x.messages.push('');
+    fn(x);
+    o.put(face, x, !!text);
+  }
+  var msgs = cur().messages || [];
+  /* 和名称、说明文字同一个文本编辑器：选中文字直接改颜色、粗体、精灵图；每行独立保存 */
+  var padded = [];
+  for (var k = 0; k < n; k++) padded.push(msgs[k] === undefined ? '' : msgs[k]);
+  var last = null;
+  var doc = kRichDoc(padded, {
+    lines: n,
+    preview: false,
+    height: n * 16 + 12,
+    placeholder: I18n.t('cadeditor.ui.worldview.up_line_about_15_word', n),
+    onChange: function (v) {
+      if (!last) return;
+      var lines = [];
+      for (var j = 0; j < n; j++) if (JSON.stringify(v[j]) !== JSON.stringify(last[j])) lines.push(j);
+      last = v.slice();
+      if (!lines.length) return;
+      setFace(function (x) {
+        lines.forEach(function (j) {
+          x.messages[j] = v[j];
+        });
+      }, true);
+    }
+  });
+  last = doc
+    ? doc.lineRuns().map(function (r) {
+        return tcBuild({}, r);
+      })
+    : [];
+  while (last.length < n) last.push('');
+  if (doc) body.appendChild(h('div', { class: 'we-signdoc' }, [doc.el]));
+  else
+    for (var i = 0; i < n; i++)
+      (function (i) {
+        var inp = kInput(msgText(msgs[i]), function () {}, { placeholder: I18n.t('cadeditor.ui.cards1.line', i + 1) });
+        inp.classList.add('we-line');
+        inp.addEventListener('change', function () {
+          setFace(function (x) {
+            x.messages[i] = textMsg(inp.value);
+          }, true);
+        });
+        body.appendChild(
+          h('div', { class: 'x2r' }, [h('span', { class: 'x2l' }, [h('span', { text: String(i + 1) })]), inp])
+        );
+      })(i);
+  var now = cur();
+  body.appendChild(
+    xRow({
+      icon: false,
+      title: I18n.t('cadeditor.ui.worldview.sign_color'),
+      tip: 'color',
+      right: dyeButton(now.color || 'black', function (c) {
+        setFace(function (x) {
+          x.color = c;
+        });
+        if (o.redraw) o.redraw();
+      })
+    })
+  );
+  body.appendChild(
+    xToggle({
+      title: I18n.t('cadeditor.ui.worldview.glowing_text'),
+      sub: I18n.t('cadeditor.ui.worldview.glow_ink_sac_effect'),
+      tip: 'has_glowing_text',
+      value: isFlagOn(now.has_glowing_text),
+      onChange: function (on) {
+        setFace(function (x) {
+          x.has_glowing_text = on;
+        });
+      }
+    })
+  );
+  return doc;
+}
 WEV.sign = function (body, g) {
   var face = WE.face === 'back' ? 'back_text' : 'front_text', fs = weViewField(g, face), n = fs.messages_length || 4;
   body.appendChild(xSec('edit', I18n.t("cadeditor.ui.cards4.14b69bd6ee"), undefined, kSeg([{ v: 'front', label: I18n.t("cadeditor.ui.picker.740f5e8102") }, { v: 'back', label: I18n.t("cadeditor.ui.world.2d270b6ce4") }], WE.face, function (v) { WE.face = v; weRender(); }).el));
@@ -124,6 +226,14 @@ WEV.sign = function (body, g) {
     body.appendChild(h('div', { class: 'x2r' }, [h('span', { class: 'x2l' }, [h('span', { text: String(i + 1) })]), inp]));
   })(i);
   var o = cur();
+  if (fs.colors && fs.colors.length) {
+    body.appendChild(xRow({ icon: false, title: I18n.t('cadeditor.ui.worldview.sign_color'), tip: 'color',
+      right: dyeButton(o.color || 'black', function (color) {
+        if (fs.colors.indexOf(color) < 0 || color === (cur().color || 'black')) return;
+        setFace(function (side) { side.color = color; });
+        weRedrawBody();
+      }) }));
+  }
   body.appendChild(xToggle({ title: I18n.t("cadeditor.ui.worldview.b36f71618a"), sub: I18n.t("cadeditor.ui.worldview.67069e0920"), value: o.has_glowing_text, onChange: function (on) { setFace(function (x) { x.has_glowing_text = on; }); } }));
   body.appendChild(xSec('lock', I18n.t("cadeditor.ui.worldview.f0f0d19b6a")));
   body.appendChild(wvToggle(g, 'is_waxed', I18n.t("cadeditor.ui.worldview.f0f0d19b6a"), I18n.t("cadeditor.ui.worldview.7e6afe7199")));
@@ -223,6 +333,7 @@ WEV.command_block = function (body, g) {
   var ta = h('textarea', { class: 'ed-snbt we-cmd', spellcheck: 'false', placeholder: I18n.t("cadeditor.ui.worldview.1e3ddf36fc") }); ta.value = weVal(g, 'Command') || '';
   ta.addEventListener('change', function () { weSetV(g, 'Command', ta.value); });
   body.appendChild(ta);
+  if (typeof cmdAssistAttach === 'function') cmdAssistAttach(ta, g, function (text) { weSetV(g, 'Command', text); });
   body.appendChild(wvToggle(g, 'auto', I18n.t("cadeditor.ui.worldview.212d05d17f"), I18n.t("cadeditor.ui.worldview.ad372941a1")));
   body.appendChild(wvToggle(g, 'TrackOutput', I18n.t("cadeditor.ui.worldview.1f8f023019"), I18n.t("cadeditor.ui.worldview.b2b98d3032")));
   body.appendChild(wvToggle(g, 'powered', I18n.t("cadeditor.ui.worldview.9980b18ec5"), I18n.t("cadeditor.ui.worldview.3820ad2ac9")));

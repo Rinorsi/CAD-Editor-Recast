@@ -4,6 +4,10 @@ div.k-modal.k-pal
     input.k-input [placeholder="输入命令、分页、设置名…" type="text"]
   div.k-pall
     div.k-pr.on
+      img.o-ico [src="oriel:textures/icons/plus.png" style="height:16px;width:16px"]
+      span "新建物品"
+      span.sb "选一个物品，从它的默认栈开始编辑"
+    div.k-pr
       img.o-ico [src="oriel:textures/icons/undo.png" style="height:16px;width:16px"]
       span "撤销"
       span.sb "回到上一步"
@@ -84,10 +88,6 @@ div.k-modal.k-pal
       img.o-ico [src="oriel:textures/icons/tag.png" style="height:16px;width:16px"]
       span "卡片：外观借用"
       span.sb "当前页"
-    div.k-pr
-      img.o-ico [src="oriel:textures/icons/sun.png" style="height:16px;width:16px"]
-      span "切换亮 / 暗主题"
-      span.sb
     div.k-pr
       img.o-ico [src="oriel:textures/icons/palette.png" style="height:16px;width:16px"]
       span "切换界面风格"

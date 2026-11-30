@@ -17,9 +17,10 @@ class Element {
   appendChild(x){if(x.parentNode)x.remove();this.children.push(x);x.parentNode=this;return x;}
   insertBefore(x,ref){if(x.parentNode)x.remove();const i=ref?this.children.indexOf(ref):-1;if(i<0)this.children.push(x);else this.children.splice(i,0,x);x.parentNode=this;return x;}
   removeChild(x){this.children.splice(this.children.indexOf(x),1);x.parentNode=null;return x;}
+  replaceChild(next, current){this.insertBefore(next,current);return this.removeChild(current);}
   remove(){if(this.parentNode)this.parentNode.removeChild(this);}
   addEventListener(k,fn){(this.events[k]??=[]).push(fn);}
-  fire(k){for(const fn of this.events[k]||[])fn({target:this,key:'',preventDefault(){},stopPropagation(){}});}
+  fire(k,extra){for(const fn of this.events[k]||[])fn(Object.assign({target:this,key:'',preventDefault(){},stopPropagation(){}},extra));}
   focus(){doc.activeElement=this;}
   getBoundingClientRect(){return {left:0,top:0,width:400,height:300,right:400,bottom:300};}
   matches(s){return s[0]==='.'?this.classList.contains(s.slice(1)):s[0]==='#'?this.id===s.slice(1):this.tagName.toLowerCase()===s;}
@@ -28,9 +29,9 @@ class Element {
 }
 const root=new Element('body'),overlays=new Element('div');overlays.id='overlays';root.appendChild(overlays);
 const doc={body:root,activeElement:null,addEventListener(){},createElement(tag){return new Element(tag);},createTextNode(t){const el=new Element('text');el.textContent=t;return el;},getElementById(id){return root.querySelector('#'+id);}};
-const c=vm.createContext({document:doc,window:{innerWidth:760,innerHeight:560},console,setTimeout(){},clearTimeout(){},oriel:{data:{},send(){return true;}}});
+const c=vm.createContext({document:doc,window:{innerWidth:760,innerHeight:560},console,setTimeout(){},clearTimeout(){},setInterval(){return 1;},clearInterval(){},oriel:{data:{},send(){return true;}}});
 const dir=path.resolve(__dirname,'../common/src/main/resources/assets/cadeditor/ui/js');
-for(const f of ['data','i18n-catalogs','i18n','core','labels','pinyin-data','search','forms','kit','kit2','nbt','code','xlist','slots','reg','hostsearch','picker','cards1','cards2','cards3','cards5','world','rules','spawn','eschema','toastkit','screens','worldedit','worldview','worldentity','worldplayer','worldplayerx','vault'])vm.runInContext(fs.readFileSync(path.join(dir,f+'.js'),'utf8'),c);
+for(const f of ['data','i18n-catalogs','i18n','core','labels','pinyin-data','search','forms','kit','kit2','colorpicker','richtext','nbt','code','xlist','slots','reg','hostsearch','picker','cards1','cards2','cards3','cards5','world','rules','spawn','itemspecial','eschema','toastkit','screens','worldedit','worldview','worldentity','worldplayer','worldplayerx','vaultpages','vault'])vm.runInContext(fs.readFileSync(path.join(dir,f+'.js'),'utf8'),c,{filename:f+'.js'});
 c.uiIcon=()=>new Element('i');c.itemIcon=()=>new Element('i');c.uiClick=()=>{};c.snd=()=>{};c.toast=()=>{};
 c.window.EDITOR_PREVIEW=true; // Legacy offline form examples explicitly use preview defaults.
 let saved,disabled=0,writes=0;
@@ -727,7 +728,7 @@ console.log('PASS entity attributes, scale, tags.');
   c.Store.docs.length = 0; c.Store.docs.push(mk(100000)); c.Store.cur = 0;
   const d = c.Store.docs[0];
   for (let i = 0; i < 200; i++) { d.comps.custom_data.blob = 'y'.repeat(100000 - i); c.Store.set('custom_data', d.comps.custom_data, { structural: false, key: 'k' + i }); }
-  const total = d.hist.reduce((s, x) => s + x.snap.length, 0);
+  const total = d.hist.reduce((sum, entry) => sum + c.historySize(entry), 0);
   assert.ok(d.hist.length <= 200 && d.hist.length >= 20, '至少留 20 步: ' + d.hist.length);
   assert.ok(total <= 3200000, '总体积有上限: ' + total);
   c.Store.docs.length = 0;
@@ -787,8 +788,8 @@ console.log('PASS live component ranges override hand-written ones.');
   assert.equal(c.weTabs()[0].id, 'view'); assert.equal(c.weTabs()[1].id, 'state'); assert.equal(c.weDirty(), false);
   c.WE.tab = 'view'; c.weRender();
   // 涂蜡的牌子改字：同一笔取消涂蜡
-  const ins = c.$('screen').querySelectorAll('input'); assert.ok(ins.length >= 4);
-  ins[1].value = '你好'; ins[1].fire('change');
+  const signText = c.$('screen').querySelector('.k-rdta'); assert.ok(signText);
+  signText.value = ['a', '你好', '', ''].join(String.fromCharCode(10)); signText.fire('input');
   assert.equal(c.weDirty(), true);
   c.WE.bstate.waterlogged = 'true';
   c.WE.pending = null; c.WE.lastSendAt = 0; c.weApply(); const ap = sent.filter(x => x[0] === 'apply').pop()[1];
@@ -851,6 +852,25 @@ console.log('PASS block views, block state, command block mode, volatile-friendl
   // 交易
   const vi = mk('minecraft:villager', { trades: { available: true, offers: [{ buy: { id: 'minecraft:emerald', count: 2, comps: {}, removed: {}, cost_predicate_snbt: '{}' }, sell: { id: 'minecraft:bread', count: 3, comps: {}, removed: {} }, uses: 3, maxUses: 12, rewardExp: true, xp: 5, priceMultiplier: 0.05, demand: 0, specialPrice: 0 }] }, riding });
   c.weOpen(vi); c.WE.tab = 'trades'; c.weRender(); assert.equal(c.weDirty(), false, '只是看不算改');
+  c.Reg.defs['minecraft:emerald'] = { comps: { item_name: { translate: 'item.minecraft.emerald' } } };
+  const originalItemName = c.Reg.itemName;
+  let translatedName = '绿宝石';
+  c.Reg.itemName = function (id) { return id === 'minecraft:emerald' ? translatedName : originalItemName.call(this, id); };
+  const tradeModal = c.openTradeDraft(c.evOffers()[0], 0);
+  const picker = tradeModal.querySelector('.trade-item-editor').querySelector('.k-btn');
+  assert.equal(picker.children[1].textContent, '绿宝石');
+  translatedName = '测试绿宝石译名';
+  c.Reg.pendingKinds.push('lookup:item'); c.Reg.flush();
+  assert.equal(picker.children[1].textContent, translatedName, 'update the current item label without rebuilding the trade form');
+  const rewardToggle = tradeModal.querySelector('.trade-settings').querySelector('.k-toggle');
+  assert.equal(rewardToggle.getAttribute('aria-checked'), 'true');
+  assert.equal(rewardToggle.parentNode.parentNode.classList.contains('x2r'), true, 'shared field width must not override the switch');
+  rewardToggle.fire('click');
+  assert.equal(c.evOffers()[0].rewardExp, false);
+  assert.equal(c.evOffers()[0].xp, 5, 'player XP toggle does not modify the villager XP amount');
+  c.closeModal();
+  c.Reg.itemName = originalItemName;
+  delete c.Reg.defs['minecraft:emerald'];
   c.evOffers()[0].uses = 0; assert.equal(c.weDirty(), true);
   c.WE.pending = null; c.WE.lastSendAt = 0; c.weApply(); const ao = last().entity.offers; assert.equal(ao.length, 1); assert.equal(ao[0].uses, 0); assert.equal(ao[0].buy.cost_predicate_snbt, '{}', '谓词旁路原样带回');
   const noSrv = mk('minecraft:villager', { trades: { available: false, reason: '没有服务器' }, riding }); c.weOpen(noSrv); c.WE.tab = 'trades'; c.weRender();
@@ -937,7 +957,7 @@ console.log('PASS world player: inventory, ender chest, status, abilities, attri
 }
 console.log('PASS player inventory shows every slot.');
 
-// 玩家背包的原版式操作：拖动对换、双击拿起再点放下
+// 玩家背包的格子操作：拖动移动或对换
 {
   const slots = []; for (let i = 0; i < 43; i++) slots.push({ slot: i, stack: i === 0 ? { id: 'minecraft:stick', count: 3, comps: {} } : i === 1 ? { id: 'minecraft:apple', count: 2, comps: {} } : { empty: true } });
   const w = { kind: 'entity', type: 'minecraft:player', slot: { kind: 'entity', dim: 'minecraft:overworld', player: 'self', token: 't' }, revision: 'r', canUndo: false, snbt: '{}', nbt: {}, player: { self: true, name: 'P', uuid: 'u' },
@@ -955,11 +975,13 @@ console.log('PASS player inventory shows every slot.');
   c.weRender(); const apple = cellOf(1), stick = c.WE_DND.cells.find(x => x.ref.get() && x.ref.get().id === 'minecraft:stick');
   c.weDndMove(apple, stick);
   assert.equal(c.WE.pslots.container[1].id, 'minecraft:stick'); assert.equal(c.WE.pslots.container[moved].id, 'minecraft:apple');
-  // 双击拿起 → 点另一格放下
+  // 鼠标拖动后尾随的 click 不打开编辑窗
   c.WE.pslots = { container: {}, ender: {} }; c.weRender();
   const s1 = cellOf(0).el, dst = emptyCells()[7].el;
-  s1.fire('click'); s1.fire('click'); assert.ok(c.WE_DND.carry, '双击后拿起');
-  dst.fire('click'); assert.equal(c.WE_DND.carry, null); assert.equal(c.WE.pslots.container[0].empty, true);
+  const drag=require('./lib/slot-drag.cjs')(c,doc);
+  assert.ok(drag(s1,dst));assert.equal(c.WE.pslots.container[0].empty,true);
+  const movedStack=Object.values(c.WE.pslots.container).find(stack=>stack.id==='minecraft:stick');
+  assert.equal(movedStack.count,3);assert.equal(root.querySelector('.k-stackpop'),null);
   c.WE.w = null;
 }
-console.log('PASS inventory drag / double-click move.');
+console.log('PASS inventory slot drag, swap and trailing-click suppression.');

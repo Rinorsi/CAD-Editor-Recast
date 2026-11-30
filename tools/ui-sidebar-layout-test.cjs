@@ -24,4 +24,27 @@ for(const block of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
  if(block[1].includes('.hthin')&&/display:\s*none/.test(block[2]))
   assert(!/\.ed-stats|\.ed-stagehead|\.ed-tiphead|\.k-scrollbox|\.ed-tip\b/.test(block[1]),'compact styling cannot remove sidebar content');
 }
-console.log('PASS sidebar layout: first-open stale geometry, resize both ways, custom widths and compact content preservation');
+const {create}=require('./lib/ui-harness.cjs');
+const fixture=create({defaultLayout:true}), editor=fixture.c;
+editor.Prefs.init({prefs:{heroWidth:180}});
+editor.Store.open({id:'minecraft:netherite_sword',count:1,comps:{},removed:{}},true);
+editor.rebuild();
+const mounted=()=>fixture.root.querySelector('.ed-split-toggle');
+const savedBody=fixture.doc.getElementById('edbody'), savedDraft=editor.snapOf(editor.Store.doc());
+const toggle=mounted(), sidebar=fixture.doc.getElementById('hero');
+assert.equal(toggle.getAttribute('aria-expanded'),'true');
+toggle.click();
+assert.ok(sidebar.classList.contains('sidebar-collapsed'));
+assert.equal(toggle.getAttribute('aria-expanded'),'false');
+assert.equal(editor.UI.heroW,180);
+assert.equal(fixture.doc.getElementById('edbody'),savedBody,'collapse leaves the active page mounted');
+toggle.fire('keydown',{key:'Enter'});
+assert.ok(!sidebar.classList.contains('sidebar-collapsed'));
+assert.equal(toggle.getAttribute('aria-expanded'),'true');
+assert.equal(editor.snapOf(editor.Store.doc()),savedDraft);
+toggle.click();
+editor.rebuild();
+assert.ok(fixture.doc.getElementById('hero').classList.contains('sidebar-collapsed'),'view redraw preserves collapsed state');
+mounted().click();
+assert.equal(editor.UI.heroW,180,'expand restores the remembered width');
+console.log('PASS sidebar layout: first-open geometry, resize, collapse/expand without remounting the page, and width/draft preservation');

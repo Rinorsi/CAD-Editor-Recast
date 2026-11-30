@@ -31,6 +31,7 @@ public final class EditorPageController implements PageControllers.Controller {
         Shell.setup(doc); // Also attaches Motion and Widgets. Never repeat for dynamic content.
         doc.documentElement().setAttribute("data-editor-controller", "ready");
         doc.documentElement().setAttribute("data-editor-code-indent", "ready");
+        CodeEdits.install(doc);
         doc.addEventListener("ed:code-indent", event -> guarded(() -> {
             if (!(event.target() instanceof Element field) || !field.hasAttribute("data-code-indent")) return;
             boolean outdent = "out".equals(field.getAttribute("data-code-indent"));

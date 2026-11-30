@@ -34,6 +34,23 @@ sourceSets {
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
 }
+dependencies {
+    codecVerificationImplementation('org.junit.jupiter:junit-jupiter:6.1.3')
+    codecVerificationRuntimeOnly('org.junit.platform:junit-platform-launcher:6.1.3')
+}
+tasks.register('serverPolicyTest', Test) {
+    dependsOn 'codecVerificationClasses'
+    testClassesDirs = sourceSets.codecVerification.output.classesDirs
+    classpath = sourceSets.codecVerification.runtimeClasspath
+    useJUnitPlatform()
+}
+tasks.named('check') { dependsOn('serverPolicyTest') }
+tasks.register('imageArtTest', JavaExec) {
+    dependsOn 'codecVerificationClasses'
+    classpath = sourceSets.codecVerification.runtimeClasspath
+    mainClass = 'dev.rinorsi.editor.registry.ImageArtTest'
+}
+tasks.named('check') { dependsOn('imageArtTest') }
 tasks.register('codecTest', JavaExec) {
     dependsOn codecVerificationClasses
     classpath = sourceSets.codecVerification.runtimeClasspath
@@ -178,6 +195,19 @@ tasks.register('vaultTest', JavaExec) {
     maxHeapSize = '2G'
 }
 tasks.named('check') { dependsOn('vaultTest') }
+
+['VaultOrganizeTest', 'VaultPersistenceTest', 'VaultImportsTest'].each { suite ->
+    def taskName = suite[0].toLowerCase() + suite.substring(1)
+    tasks.register(taskName, JavaExec) {
+        dependsOn codecVerificationClasses
+        classpath = sourceSets.codecVerification.runtimeClasspath
+        mainClass = 'dev.rinorsi.editor.vault.' + suite
+        workingDir = rootProject.projectDir
+        maxHeapSize = '2G'
+        jvmArgs '-Djava.awt.headless=true'
+    }
+    tasks.named('check') { dependsOn(taskName) }
+}
 
 // Portable block/player templates use native NBT/item codecs and isolated persistence files.
 tasks.register('vaultTemplateTest', JavaExec) {

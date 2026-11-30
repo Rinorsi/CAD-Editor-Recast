@@ -65,6 +65,7 @@ function kindFromFacts(id, dc, meta) {
   if (id === 'written_book' || id === 'writable_book' || has('written_book_content') || has('writable_book_content')) return 'book';
   if (meta.ranged_weapon) return 'ranged';
   if (has('blocks_attacks')) return 'shield';
+  if (meta.creative_combat && (meta.weapon || meta.tool)) return 'melee';
   /* 镐 / 铲 / 锄 也带 weapon 组件，所以“武器”要排除普通工具；斧头能让盾失效，算近战 */
   if (meta.weapon && (!meta.tool || (isObj(dc.weapon) && dc.weapon.disable_blocking_for_seconds > 0))) return 'melee';
   if (meta.tool) return 'tool';
@@ -84,6 +85,8 @@ function liveKind(id) {
   if (typeof Reg === 'undefined' || !Reg.live()) return null;
   var full = fullId(id), dc = Reg.defaultsOf(full), meta = Reg.itemMeta(full);
   if (!dc || meta === null) return null;
+  var special = typeof itemSpecialKind === 'function' && itemSpecialKind(meta);
+  if (special) return special;
   return kindFromFacts(shortId(id), dc, meta || {});
 }
 function kindOfItem(id) { var s = shortId(id), live = liveKind(id); if (!Reg.preview()) return live || 'generic'; return live || (s === 'spawner' || s === 'trial_spawner' ? 'spawner' : EDATA.ikind[s]) || 'generic'; }
@@ -249,6 +252,7 @@ function pickItem(anchor, onPick, o) {
    o.manual = { label, parse(text)→值（不合法抛错） }：搜索框兼做手动输入，按回车时没有完全匹配的条目就把输入的值写入 */
 function pickFrom(anchor, entries, onPick, o) {
   o = o || {};
+  function options() { return typeof entries === 'function' ? entries() : entries; }
   var q = h('input', { class: 'k-input', type: 'text', placeholder: o.placeholder || (o.manual ? I18n.t("cadeditor.ui.kit.8bc781e64f") : I18n.t("cadeditor.ui.kit.a249f60ce7")), spellcheck: 'false' });
   var list = h('div', { class: 'k-plist' }), err = h('div', { class: 'k-numerr' });
   function pick(e) { kPopClose(); onPick(e); }
@@ -260,18 +264,21 @@ function pickFrom(anchor, entries, onPick, o) {
       mr.addEventListener('mousedown', function (ev) { ev.preventDefault(); manual(); });
       list.appendChild(mr);
     }
-    entries.forEach(function (e) {
+    options().forEach(function (e) {
       if (s && !kMatch(e.label + ' ' + (e.sub || '') + ' ' + e.v, s)) return;
       n++;
       var row = h('div', { class: 'k-prow' }, [e.icon ? e.icon() : null, h('div', { class: 'tx' }, [h('div', { class: 'z', text: e.label }), e.sub ? h('div', { class: 's', text: e.sub }) : null])]);
       row.addEventListener('mousedown', function (ev) { ev.preventDefault(); pick(e); });
       list.appendChild(row);
     });
-    if (!n && !(o.manual && s)) list.appendChild(h('div', { class: 'k-phint', text: (!s && (typeof o.emptyText === 'function' ? o.emptyText() : o.emptyText)) || I18n.t("cadeditor.ui.kit.8151e8704a") }));
+    if (!n) {
+      var hint = typeof o.emptyText === 'function' ? o.emptyText(s) : !s && o.emptyText;
+      if (hint || !(o.manual && s)) list.appendChild(h('div', { class: 'k-phint', text: hint || I18n.t("cadeditor.ui.kit.8151e8704a") }));
+    }
   }
   function manual() {
     var t = q.value.trim(); if (!t) return;
-    var lo = t.toLowerCase(), hit = entries.filter(function (e) { return String(e.v).toLowerCase() === lo || String(e.label).toLowerCase() === lo; })[0];
+    var lo = t.toLowerCase(), hit = options().filter(function (e) { return String(e.v).toLowerCase() === lo || String(e.label).toLowerCase() === lo; })[0];
     if (hit) { pick(hit); return; }
     var v; try { v = o.manual.parse(t); } catch (x) { err.textContent = x.message || String(x); return; }
     kPopClose(); onPick({ v: v, label: t, manual: true });
@@ -284,8 +291,12 @@ function pickFrom(anchor, entries, onPick, o) {
     top = h('div', { class: 'k-ptop' }, [q, err]);
   } else top = h('div', { class: 'k-ptop' }, [kSearchBox(q, paint).el]);
   onKey(q, { Escape: function () { kPopClose(); } });
-  var showTop = o.manual || entries.length > 8;
-  var box = kPopover(anchor, h('div', { class: 'k-pickbox' }, [showTop ? top : null, list]), { width: o.width || 260, maxHeight: o.maxHeight || 320 });
+  var showTop = o.manual || typeof entries === 'function' || entries.length > 8, off;
+  var box = kPopover(anchor, h('div', { class: 'k-pickbox' }, [showTop ? top : null, list]), { width: o.width || 260, maxHeight: o.maxHeight || 320, onClose: function () { if (off) off(); } });
+  if (o.watch) off = o.watch(function () {
+    if (!inDocument(anchor)) { kPopClose(); return; }
+    paint();
+  });
   paint(); kPopPin(box, list); if (showTop) q.focus();
 }
 /* 弹出层里只让列表滚动，搜索框等头部固定在上方（引擎不支持 sticky，按弹出层的最大高度算出列表能占多高） */
@@ -482,32 +493,107 @@ function hex6(n) { var s = (n & 0xFFFFFF).toString(16).toUpperCase(); while (s.l
 /* 点开一个带取色器的小窗。o = { width（默认 270）, maxHeight, cls（小窗内容的类名，默认 k-pickbox）, extra:[元素…]（放在取色器下面，如「删除这个颜色」） }。返回 kColor 控件 */
 function kColorPop(anchor, value, onChange, o) {
   o = o || {};
-  var cc = kColor(value, onChange), box = h('div', { class: o.cls || 'k-pickbox' }, [cc.el].concat(o.extra || []));
+  var cc = kColor(value, onChange, { hsv: true }), box = h('div', { class: o.cls || 'k-pickbox' }, [cc.el].concat(o.extra || []));
   var po = { width: o.width || 270 }; if (o.maxHeight) po.maxHeight = o.maxHeight;
   kPopover(anchor, box, po);
   return cc;
 }
 function kColor(value, onChange, o) {
   o = o || {};
-  var cur = typeof value === 'number' ? (value & 0xFFFFFF) : null;
-  var wrap = h('div', { class: 'k-color' }), chip = h('div', { class: 'k-colorchip' });
+  var cur = typeof value === 'number' ? value & 0xffffff : null;
+  var wrap = h('div', { class: 'k-color' }),
+    chip = h('div', { class: 'k-colorchip' });
   var input = h('input', { class: 'k-input k-hex', type: 'text', maxlength: '7', placeholder: '#RRGGBB' });
   var pal = h('div', { class: 'k-swatches' });
+  var hsvOpen = !!o.hsv,
+    hsvEd = null,
+    panel = h('div', { class: 'cp-inline' });
   function paint() {
-    chip.setAttribute('style', cur === null ? '' : 'background:' + hex6(cur)); chip.classList.toggle('none', cur === null);
+    chip.setAttribute('style', cur === null ? '' : 'background:' + hex6(cur));
+    chip.classList.toggle('none', cur === null);
     input.value = cur === null ? '' : hex6(cur);
-    var ch = pal.children; for (var i = 0; i < ch.length; i++) ch[i].classList.toggle('on', cur !== null && ch[i].getAttribute('data-c') === String(cur));
+    var ch = pal.children;
+    for (var i = 0; i < ch.length; i++)
+      ch[i].classList.toggle('on', cur !== null && ch[i].getAttribute('data-c') === String(cur));
   }
-  function set(v, silent) { cur = v; paint(); if (!silent) onChange(cur); }
+  function set(v, silent) {
+    cur = v;
+    paint();
+    if (hsvEd) hsvEd.refresh();
+    if (!silent) onChange(cur);
+  }
   Object.keys(DYE_RGB).forEach(function (k) {
-    var s = h('div', { class: 'k-sw', title: (EDATA.L.color[k] || k), 'data-c': String(DYE_RGB[k]), style: 'background:' + hex6(DYE_RGB[k]) });
-    activate(s, function () { set(DYE_RGB[k]); }); pal.appendChild(s);
+    var s = h('div', {
+      class: 'k-sw',
+      title: EDATA.L.color[k] || k,
+      'data-c': String(DYE_RGB[k]),
+      style: 'background:' + hex6(DYE_RGB[k])
+    });
+    activate(s, function () {
+      set(DYE_RGB[k]);
+    });
+    pal.appendChild(s);
   });
-  input.addEventListener('change', function () { var t = input.value.trim(); if (/^#?[0-9a-fA-F]{6}$/.test(t)) set(parseInt(t.replace('#', ''), 16)); else if (t === '' && o.allowNone) set(null); else paint(); });
-  wrap.appendChild(h('div', { class: 'k-colorrow' }, [chip, input, o.allowNone ? (function () { var b = h('div', { class: 'k-mini', text: I18n.t("cadeditor.ui.common.none") }); activate(b, function () { set(null); }); return b; })() : null]));
+  input.addEventListener('change', function () {
+    var t = input.value.trim();
+    if (/^#?[0-9a-fA-F]{6}$/.test(t)) set(parseInt(t.replace('#', ''), 16));
+    else if (t === '' && o.allowNone) set(null);
+    else paint();
+  });
+  function syncHsv() {
+    panel.style.display = hsvOpen ? 'flex' : 'none';
+    more.classList.toggle('on', hsvOpen);
+    if (hsvOpen && !hsvEd && typeof cpHsvEditor === 'function') {
+      hsvEd = cpHsvEditor({
+        get: function () {
+          return { a: 255, rgb: cur === null ? 0xffffff : cur };
+        },
+        set: function (c, final) {
+          cur = c.rgb;
+          paint();
+          if (!final) return;
+          if (typeof CP !== 'undefined') CP.pushRecent(255, cur);
+          onChange(cur);
+        }
+      });
+      panel.appendChild(hsvEd.el);
+    }
+  }
+  var more = h('div', { class: 'k-mini cp-more', title: I18n.t('cadeditor.ui.colorpicker.more_colors') }, [
+    uiIcon('pipette', 8)
+  ]);
+  activate(more, function () {
+    hsvOpen = !hsvOpen;
+    syncHsv();
+  });
+  wrap.appendChild(
+    h('div', { class: 'k-colorrow' }, [
+      chip,
+      input,
+      o.allowNone
+        ? (function () {
+            var b = h('div', { class: 'k-mini', text: I18n.t('cadeditor.ui.common.none') });
+            activate(b, function () {
+              set(null);
+            });
+            return b;
+          })()
+        : null,
+      more
+    ])
+  );
   wrap.appendChild(pal);
+  wrap.appendChild(panel);
   paint();
-  return { el: wrap, set: function (v) { cur = typeof v === 'number' ? (v & 0xFFFFFF) : null; paint(); } };
+  syncHsv();
+  return {
+    el: wrap,
+    set: function (v) {
+      cur = typeof v === 'number' ? v & 0xffffff : null;
+      paint();
+      if (hsvEd) hsvEd.refresh();
+    }
+  };
 }
 
 /* 说明句：随值变化的"效果"提示 */
@@ -626,3 +712,4 @@ function uiClick(el) {
   if (c.contains('pri') || c.contains('k-apply')) { snd('minecraft:ui.button.click', 0.6, 0.9); return; }
   snd('minecraft:ui.button.click', 0.5, 1.1);
 }
+function kLoadingRow(text) { return h('div', { class: 'ed-loadrow' }, [h('div', { class: 'ed-load-dots' }, [h('i'), h('i'), h('i')]), h('span', { text: text || I18n.t("cadeditor.ui.app.86b6d0d630") })]); }

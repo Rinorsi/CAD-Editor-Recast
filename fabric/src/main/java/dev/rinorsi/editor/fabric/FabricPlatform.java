@@ -2,8 +2,14 @@ package dev.rinorsi.editor.fabric;
 
 import com.mojang.brigadier.CommandDispatcher;
 import dev.rinorsi.editor.EditorPackets;
-import dev.rinorsi.editor.platform.Platform;
+import dev.rinorsi.editor.platform.ModPlatform;
 import java.nio.file.Path;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.LoggerFactory;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -17,7 +23,37 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 
-public final class FabricPlatform implements Platform {
+public final class FabricPlatform implements ModPlatform {
+    private static final @Nullable MethodHandle PERMISSIONS_CHECK = permissionsApi();
+    @Override
+    public boolean hasPermission(ServerPlayer player, String node, boolean fallback) {
+        if (PERMISSIONS_CHECK == null) return fallback;
+        try {
+            return (boolean) PERMISSIONS_CHECK.invokeExact((Entity) player, node, fallback);
+        } catch (Throwable e) {
+            // A broken permission provider must not open the editor up: fall back to the editor's own default.
+            LoggerFactory.getLogger("cadeditor")
+                    .warn("[CAD-Editor] permission provider failed for {}; using the default", node, e);
+            return fallback;
+        }
+    }
+
+    private static @Nullable MethodHandle permissionsApi() {
+        if (!FabricLoader.getInstance().isModLoaded("fabric-permissions-api-v0")) return null;
+        try {
+            Class<?> api = Class.forName("me.lucko.fabric.api.permissions.v0.Permissions");
+            return MethodHandles.publicLookup()
+                    .findStatic(
+                            api,
+                            "check",
+                            MethodType.methodType(boolean.class, Entity.class, String.class, boolean.class));
+        } catch (ReflectiveOperationException | LinkageError e) {
+            LoggerFactory.getLogger("cadeditor")
+                    .warn("[CAD-Editor] fabric-permissions-api is installed but not usable; using operator levels", e);
+            return null;
+        }
+    }
+
     public Path configDir() { return FabricLoader.getInstance().getConfigDir(); }
     public List<String> modIds() { return FabricLoader.getInstance().getAllMods().stream().map(m -> m.getMetadata().getId()).toList(); }
     public String modVersion(String id) { return FabricLoader.getInstance().getModContainer(id).map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("unknown"); }

@@ -35,11 +35,12 @@ public final class PlayerExtendedEditor {
             var server=actor.level().getServer();
             if(!server.isSameThread())fail("invalid_request",EditorI18n.tr("cadeditor.message.playerextendededitor.2f1ac905d9"));
             id=StackCodec.string(request,"requestId");if(id.length()>80)fail("invalid_request",EditorI18n.tr("cadeditor.message.playerextendededitor.7a2ee1fdbd"));
-            policy.get().requirePlayerEdit(actor);
+            policy.get().requireAny(actor, "player_forbidden", dev.rinorsi.editor.EditorPermission.PLAYER_EDIT, dev.rinorsi.editor.EditorPermission.PLAYER_OFFLINE);
             keys(request,Set.of("op","requestId","action","target","view","offset","limit","query","displayed","revision","patch","sections"));
             action=StackCodec.string(request,"action");view=request.has("view")?StackCodec.string(request,"view"):"";
             long now=System.nanoTime();Long last=LAST.get(actor.getUUID());if(last!=null&&now-last<500_000_000L)fail("rate_limited",EditorI18n.tr("cadeditor.message.playerextendededitor.7e5ab4a158"));LAST.put(actor.getUUID(),now);
             if(view.equals("players")) {
+                policy.get().require(actor, dev.rinorsi.editor.EditorPermission.PLAYER_OFFLINE, "player_forbidden");
                 keys(request,Set.of("op","requestId","action","target","view","offset","limit","query"));
                 if(!action.equals("read"))fail("invalid_request",EditorI18n.tr("cadeditor.message.playerextendededitor.801cd287f3"));
                 var schema=new JsonObject();schema.addProperty("source","PlayerList / playerdata / singleplayer owner / local profile cache");schema.addProperty("readOnly",true);schema.addProperty("manualId",true);
@@ -48,6 +49,8 @@ public final class PlayerExtendedEditor {
             }
             var target=request.has("target")?StackCodec.object(request,"target"):new JsonObject();keys(target,Set.of("uuid","offline"));
             boolean offline=target.has("offline")&&bool(target,"offline");
+            var node = offline ? dev.rinorsi.editor.EditorPermission.PLAYER_OFFLINE : dev.rinorsi.editor.EditorPermission.PLAYER_EDIT;
+            policy.get().require(actor, node, "player_forbidden");
             uuid=target.has("uuid")?UUID.fromString(StackCodec.string(target,"uuid")):actor.getUUID();
             if(action.equals("export_preset")) {
                 keys(request,Set.of("op","requestId","action","target","sections"));
@@ -80,7 +83,7 @@ public final class PlayerExtendedEditor {
                 else if(!state.fingerprint.equals(before))fail("target_changed",EditorI18n.tr("cadeditor.message.playerextendededitor.c784b754f6"));
                 envelope(uuid,offline,view,value,schema(server,view,file),request,"preview");
                 Runnable write=offline?OfflinePlayerEdit.prepare(server,uuid,file,patch):prepare(p,view,patch);
-                policy.get().requirePlayerEdit(actor);
+                policy.get().require(actor, node, "player_forbidden");
                 if(!offline && (server.getPlayerList().getPlayer(uuid)!=p || !before.equals(hash(value(p,view).toString()))))
                     fail("target_changed",EditorI18n.tr("cadeditor.message.playerextendededitor.045a3589c4"));
                 writing=true;write.run();committed=true;

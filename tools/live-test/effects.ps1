@@ -52,6 +52,7 @@ function Release-OwnedLock {
     }
 }
 $Failed=$false
+$Incomplete=$false
 try {
     $Deadline=(Get-Date).AddMinutes(20)
     while(!$Held){
@@ -78,10 +79,16 @@ try {
     while(!$Process.WaitForExit(1000)){
         if($Held -and (Test-Path ($Out+'/mctest-ready.json'))){Release-OwnedLock;Write-Output 'Released build lock after client readiness'}
         if((Get-Date)-gt $Deadline){throw 'Owned effects client timed out'}
-        if($Node.HasExited -and $Node.ExitCode -ne 0){throw 'Effects driver failed; see report.md'}
+        if($Node.HasExited -and $Node.ExitCode -notin 0,2){throw "Effects driver exit $($Node.ExitCode); see report.md"}
     }
     if(!$Node.WaitForExit(15000)){throw 'Client exited before effects driver completed'}
-    if($Process.ExitCode -ne 0 -or $Node.ExitCode -ne 0){throw 'Client/driver returned a failure'}
+    if($Process.ExitCode -ne 0 -or $Node.ExitCode -notin 0,2){throw "Effects client exit $($Process.ExitCode), driver exit $($Node.ExitCode); see report.md and runClient.log"}
+    if($Node.ExitCode -eq 2){
+        $Totals=(Get-Content -LiteralPath (Join-Path $Out 'report.json') -Raw | ConvertFrom-Json).totals
+        if(!$Totals -or $Totals.FAIL -ne 0 -or $Totals.SKIP -lt 1){throw 'Invalid incomplete effects report; see report.json'}
+        Write-Output "INCOMPLETE: $($Totals.PASS) PASS, $($Totals.FAIL) FAIL, $($Totals.SKIP) SKIP (no live assertion)"
+        $Incomplete=$true
+    }
 } catch {
     $Failed=$true
     $_ | Out-String | Set-Content -LiteralPath ($Out+'/launcher-error.txt')
@@ -107,4 +114,5 @@ try {
 }
 Write-Output ('Report: '+$Out+'/report.md')
 if($Failed){exit 1}
+if($Incomplete){exit 3}
 exit 0

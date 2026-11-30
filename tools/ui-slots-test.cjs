@@ -1,4 +1,4 @@
-// 物品页容器 / 收纳袋卡片的格子交互：双击拿起 + 点别格放下、拖动对换、右键菜单、数量弹窗。
+// 物品页容器 / 收纳袋卡片的格子交互：拖动对换、右键菜单、数量弹窗。
 const assert = require('node:assert/strict');
 const H = require('./lib/ui-harness.cjs');
 const t = H.create(), c = t.c;
@@ -18,35 +18,35 @@ function openCard(id, comps, cardName) {
   return { d, card: { body: el } };
 }
 const cellsOf = card => card.body.querySelectorAll('.slot').filter(x => !x.classList.contains('addslot'));
-const dblclick = el => { el.fire('click'); el.fire('click'); };
-const flushTimers = () => { while (t.timers.length) t.timers.shift().fn(); };
+const drag = require('./lib/slot-drag.cjs')(c,t.doc);
 
-// ---------- 容器：双击拿起，点另一格放下 = 移动 ----------
+// ---------- 容器：拖到空格移动，拖到已有物品对换 ----------
 {
   const { d, card } = openCard('minecraft:shulker_box', { container: [{ slot: 0, item: { id: 'minecraft:diamond', count: 5 } }, { slot: 3, item: { id: 'minecraft:stick', count: 1, components: { custom_name: 'x' } } }] }, 'container');
   let cells = cellsOf(card); assert.equal(cells.length, 27);
-  assert.equal(cells[0].getAttribute('data-tip'), '钻石 × 5'.replace('钻石', c.nameOfItem('minecraft:diamond')));
+  const diamond=cells[0].querySelector('item');
+  assert.equal(diamond.getAttribute('count'),'5');assert.equal(diamond.getAttribute('tooltip'),'');
+  assert.equal(diamond.getAttribute('components'),'{}');assert.equal(cells[0].getAttribute('data-tip'),null);
+  const icon=c.stackUiIcon, fallback=c.h('div');
+  try { c.stackUiIcon=()=>c.h('span');c.kSlotPaint(fallback,{id:'minecraft:diamond',count:5},''); }
+  finally { c.stackUiIcon=icon; }
+  assert.equal(fallback.getAttribute('data-tip'),c.nameOfItem('minecraft:diamond')+' × 5');
   assert.equal(cells[3].querySelectorAll('.mk').length, 1, '带组件的格子有小黄点');
-  dblclick(cells[0]); assert.ok(c.WE_DND.carry, '双击后拿起'); assert.ok(cells[0].classList.contains('carried'));
-  cells[7].fire('click');
-  assert.equal(c.WE_DND.carry, null, '放下后不再拿着');
+  assert.equal(drag(cells[0],cells[7],5),false,'threshold is strictly greater than five');
+  assert.ok(drag(cells[0],cells[7]));assert.equal(c.KPop.el,null,'drag does not open the editor');
   const list = JSON.parse(JSON.stringify(c.Ctx.get('container'))).sort((a, b) => a.slot - b.slot);
   assert.deepEqual(list.map(e => e.slot), [3, 7], '钻石从 0 号格移到 7 号格');
   assert.equal(list[1].item.id, 'minecraft:diamond'); assert.equal(list[1].item.count, 5);
   assert.equal(list[0].item.components.custom_name, 'x', '没动的格子里的组件原样保留');
   // 对换：3 ↔ 7
-  cells = cellsOf(card); dblclick(cells[3]); cells[7].fire('click');
+  cells = cellsOf(card); assert.ok(drag(cells[3],cells[7]));
   const l2 = JSON.parse(JSON.stringify(c.Ctx.get('container'))).sort((a, b) => a.slot - b.slot);
   assert.equal(l2[0].slot, 3); assert.equal(l2[0].item.id, 'minecraft:diamond'); assert.equal(l2[1].slot, 7); assert.equal(l2[1].item.id, 'minecraft:stick');
   assert.equal(l2[1].item.components.custom_name, 'x', '对换时组件跟着物品走');
-  // 点回原格 = 取消
-  cells = cellsOf(card); dblclick(cells[3]); assert.ok(c.WE_DND.carry); cells[3].fire('click'); assert.equal(c.WE_DND.carry, null);
-  assert.equal(JSON.parse(JSON.stringify(c.Ctx.get('container'))).length, 2, '取消不改内容');
-  // 拿起的格子是空格：什么也不会发生
-  dblclick(cellsOf(card)[20]); assert.equal(c.WE_DND.carry, null, '空格拿不起来');
-  // 单击：300ms 内等不到第二下就打开小窗（计时器触发）
-  c.WE_DND.last = null; flushTimers();
-  cellsOf(card)[0].fire('click'); flushTimers();
+  cells = cellsOf(card); const before=c.snapOf(d);
+  assert.ok(drag(cells[3],cells[3]));assert.equal(c.snapOf(d),before);
+  assert.equal(drag(cells[20],cells[3]),false);assert.equal(c.snapOf(d),before);
+  cellsOf(card)[2].fire('click');
   assert.ok(t.doc.getElementById('overlays').querySelector('.k-pickbox'), '单击后弹出物品小窗');
   c.kPopClose();
   // 右键菜单项齐全
@@ -64,7 +64,8 @@ const flushTimers = () => { while (t.timers.length) t.timers.shift().fn(); };
 {
   const { card } = openCard('minecraft:bundle', { bundle_contents: [{ id: 'minecraft:apple', count: 3 }, { id: 'minecraft:stick', count: 12 }] }, 'bundle');
   let cells = cellsOf(card); assert.equal(cells.length, 2);
-  dblclick(cells[0]); cells[1].fire('click');
+  assert.deepEqual(cells.map(cell=>cell.querySelector('item').getAttribute('count')),['3','12']);
+  assert.ok(drag(cells[0],cells[1]));
   const l = JSON.parse(JSON.stringify(c.Ctx.get('bundle_contents')));
   assert.deepEqual(l.map(x => x.id), ['minecraft:stick', 'minecraft:apple'], '拿起放下 = 调换顺序');
   assert.equal(l[1].count, 3);
@@ -72,4 +73,4 @@ const flushTimers = () => { while (t.timers.length) t.timers.shift().fn(); };
   assert.equal(cellsOf(card).length, 2);
   c.Store.docs.length = 0;
 }
-console.log('PASS slots: container / bundle carry, swap, cancel, context menu, count popup.');
+console.log('PASS slots: native counts, fallback tooltip, drag threshold, swap, cancel, context menu and immediate popup.');

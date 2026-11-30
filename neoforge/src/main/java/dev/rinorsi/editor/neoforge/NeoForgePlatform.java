@@ -2,7 +2,7 @@ package dev.rinorsi.editor.neoforge;
 
 import com.mojang.brigadier.CommandDispatcher;
 import dev.rinorsi.editor.EditorPackets;
-import dev.rinorsi.editor.platform.Platform;
+import dev.rinorsi.editor.platform.ModPlatform;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-public final class NeoForgePlatform implements Platform {
+public final class NeoForgePlatform implements ModPlatform {
     private BiConsumer<ServerPlayer, EditorPackets.Request> receiver;
     public Path configDir() { return FMLPaths.CONFIGDIR.get(); }
     public List<String> modIds() { return ModList.get().getMods().stream().map(m -> m.getModId()).toList(); }

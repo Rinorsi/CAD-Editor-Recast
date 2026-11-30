@@ -11,6 +11,33 @@ function open(c, comps = {}, id = 'minecraft:diamond_sword') { c.Store.open({ ke
 function button(root, label) { const b = root.querySelectorAll('.k-btn').find(b => b.textContent === label); assert.ok(b, label); return b; }
 test('host-before-meta has no preview facts', () => { const {c} = H.create(); assert.equal(c.Reg.preview(), false); assert.equal(c.Reg.enchants().length, 0); assert.equal(c.Reg.effects().length, 0); assert.equal(c.Reg.sounds().length, 0); assert.equal(Object.keys(c.protoOf('diamond_sword')).length, 0); assert.equal(c.kindOfItem('diamond_sword'), 'generic'); });
 test('explicit preview retains sample entry points', () => { const {c} = H.create(); c.window.EDITOR_PREVIEW = true; assert.ok(c.Reg.enchants().length > 30); assert.ok(c.protoOf('diamond_sword').max_damage); assert.equal(c.kindOfItem('diamond_sword'), 'melee'); assert.ok(c.EDATA.comps.length > 80); });
+for (const defaultLayout of [false, true]) test('late item category recolors the window without detaching edited input, organized=' + defaultLayout, () => {
+  const {c, doc} = H.create({skip: [], defaultLayout});
+  c.Reg.meta = {generation: 'live-1'};
+  const id = 'minecraft:diamond_sword';
+  open(c, {}, id);
+  c.drawEdit();
+  const windowEl = c.$('win'), body = c.$('edbody'), input = doc.createElement('textarea');
+  body.appendChild(input);
+  input.value = 'unfinished input';
+  input.focus();
+  assert.ok(windowEl.classList.contains('cat-pending'));
+  assert.match(windowEl.getAttribute('style'), /^--cat:#8c8d90;/);
+  c.Reg.ingestDef({entries:[{id,comps:{}}]});
+  c.redrawRegistryPage(['item_defaults_one']);
+  assert.ok(windowEl.classList.contains('cat-pending'), 'defaults alone do not resolve category');
+  body.appendChild(input);
+  input.focus();
+  c.Reg.ingestIM('item_meta_one', {entries:[{id,weapon:true,tool:true,creative_combat:true}]});
+  c.redrawRegistryPage(['item_meta_one']);
+  assert.equal(c.kindOfItem(id), 'melee');
+  assert.equal(windowEl.classList.contains('cat-pending'), false);
+  assert.ok(windowEl.classList.contains('cat-in'));
+  assert.ok(windowEl.getAttribute('style').startsWith('--cat:' + c.KIND_INFO.melee.color + ';'));
+  assert.equal(input.parentNode, body);
+  assert.equal(doc.activeElement, input);
+  assert.equal(input.value, 'unfinished input');
+});
 test('live natural max button writes 9', () => { const {c} = host(); ench(c, [en()]); open(c, { enchantments: { 'minecraft:sharpness': 1 } }); button(c.CARDS.enchants('enchantments').el, '升到自然最高').fire('click'); assert.equal(c.Store.doc().comps.enchantments['minecraft:sharpness'], 9); });
 test('live max supports mod namespace and preserves unknown ID', () => { const {c} = host(); ench(c, [en('custom:sharpness', 12)]); open(c, { enchantments: { 'custom:sharpness': 2, 'other:unloaded': 7 } }); button(c.CARDS.enchants('enchantments').el, '升到自然最高').fire('click'); assert.equal(c.Store.doc().comps.enchantments['custom:sharpness'], 12); assert.equal(c.Store.doc().comps.enchantments['other:unloaded'], 7); });
 test('loading cannot write static max 5', () => { const {c} = host(); open(c, { enchantments: { 'minecraft:sharpness': 2 } }); const card = c.CARDS.enchants('enchantments'); assert.match(card.el.textContent, /正在读取/); button(card.el, '升到自然最高').fire('click'); assert.equal(c.Store.doc().comps.enchantments['minecraft:sharpness'], 2); });
@@ -32,6 +59,21 @@ test('loading defaults cannot inherit sample prototype', () => { const {c} = hos
 test('inherit uses live default instead of bundled value', () => { const {c} = host(); c.Reg.ingestDef({entries:[{id:'minecraft:diamond_sword',comps:{max_damage:9000}}]}); open(c,{max_damage:1561}); c.Ctx.setSmart('max_damage',9000); assert.equal(c.intentOf(c.Store.doc(),'max_damage'),'inherit'); assert.equal(c.effectiveComps(c.Store.doc()).max_damage,9000); });
 test('empty runtime prototype stays empty', () => { const {c} = host(); c.Reg.ingestDef({entries:[{id:'minecraft:diamond_sword',comps:{}}]}); assert.equal(Object.keys(c.protoOf('diamond_sword')).length,0); });
 test('mod item category follows runtime facts', () => { const {c} = host(); c.Reg.ingestDef({entries:[{id:'custom:wand',comps:{weapon:{}}}]}); c.Reg.ingestIM('item_meta_one',{entries:[{id:'custom:wand',weapon:true}]}); assert.equal(c.kindOfItem('custom:wand'),'melee'); });
+test('creative combat membership wins for dual weapon and tool items', () => {
+  const {c} = host();
+  for (const [id, facts, category] of [
+    ['minecraft:diamond_sword', {weapon:true, tool:true, creative_combat:true}, 'melee'],
+    ['minecraft:diamond_pickaxe', {weapon:true, tool:true}, 'tool'],
+    ['custom:combat_tool', {tool:true, creative_combat:true}, 'melee'],
+    ['custom:uncategorized_tool', {tool:true, weapon:true}, 'tool'],
+    ['minecraft:bow', {ranged_weapon:true, weapon:true, creative_combat:true}, 'ranged'],
+    ['minecraft:golden_apple', {food:true, creative_combat:true}, 'food']
+  ]) {
+    c.Reg.ingestDef({entries:[{id,comps:{weapon:{}}}]});
+    c.Reg.ingestIM('item_meta_one',{entries:[{id,...facts}]});
+    assert.equal(c.kindOfItem(id), category, id);
+  }
+});
 test('runtime vanilla category override beats sample map', () => { const {c} = host(); c.Reg.ingestDef({entries:[{id:'minecraft:diamond_sword',comps:{food:{nutrition:9}}}]}); c.Reg.ingestIM('item_meta_one',{entries:[{id:'minecraft:diamond_sword',food:true}]}); assert.equal(c.kindOfItem('diamond_sword'),'food'); });
 test('new generation clears former prototypes and metadata', () => { const {c} = host(); c.Reg.defs['minecraft:diamond_sword']={comps:{max_damage:9000}}; c.Reg.imeta['minecraft:diamond_sword']={weapon:true}; ench(c,[en()]); c.Reg.ingest('registry.meta',{generation:'live-2'}); assert.equal(Object.keys(c.protoOf('diamond_sword')).length,0); assert.equal(c.kindOfItem('diamond_sword'),'generic'); assert.equal(c.Reg.enchants().length,0); });
 test('mod component entry survives missing registries', () => { const {c} = host(); const before=c.EDATA.comps.length; c.registerLiveComps([{id:'custom:free_data'}]); assert.ok(c.CIDX['custom:free_data']); assert.equal(c.EDATA.comps.length,before+1); c.Reg.ingest('registry.meta',{generation:'live-2'}); assert.ok(c.CIDX['custom:free_data']); });

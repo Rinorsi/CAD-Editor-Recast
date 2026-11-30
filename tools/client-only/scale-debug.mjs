@@ -22,29 +22,57 @@ export async function runScaleDebug({out,config,request,delay}) {
   finally{writeFileSync(join(out,'scale-scenarios.json'),JSON.stringify(results,null,2));}
  }
  async function choose(group,label){
-  await js('(function(){var old=document.getElementById("scale-native-choice");if(old)old.removeAttribute("id");var xs=document.querySelector('+JSON.stringify(group)+').querySelectorAll(".k-segi");for(var i=0;i<xs.length;i++)if(xs[i].textContent==='+JSON.stringify(label)+'){xs[i].id="scale-native-choice";if(xs[i].scrollIntoView)xs[i].scrollIntoView({block:"nearest"});return true;}throw Error("找不到设置选项");})()');
-  const receipt=await pointer('#scale-native-choice');assert(receipt.pressed,'Screen没有处理原生点击');await delay(500);return receipt;
+  await js('(function(){var old=document.getElementById("scale-native-choice");if(old)old.removeAttribute("id");var xs=document.querySelector('+JSON.stringify(group)+').querySelectorAll(".k-segi");for(var i=0;i<xs.length;i++)if(xs[i].textContent==='+JSON.stringify(label)+'){var target=xs[i];target.id="scale-native-choice";window.__scaleChoiceEvents=[];["mousedown","mouseup","click"].forEach(function(type){target.addEventListener(type,function(event){window.__scaleChoiceEvents.push({type:type,x:event.clientX,y:event.clientY});});});if(target.scrollIntoView)target.scrollIntoView({block:"nearest"});return true;}throw Error("找不到设置选项");})()');
+  const bounds=await rect('#scale-native-choice');
+  const receipt=await pointer('#scale-native-choice');await delay(500);
+  const diagnostic={group,label,bounds,pointer:{pressed:receipt.pressed,fromX:receipt.fromX,fromY:receipt.fromY,pageScaleX:receipt.pageScaleX,pageScaleY:receipt.pageScaleY},events:await js('window.__scaleChoiceEvents'),after:await state()};
+  writeFileSync(join(out,'scale-last-choice.json'),JSON.stringify(diagnostic,null,2));
+  if(!receipt.pressed||!diagnostic.events.some(event=>event.type==='click')){
+   await request('host','screenshot',{name:'scale-choice-failed.png'});
+   throw Error('原生输入未命中设置选项 '+group+' / '+label+'；见 scale-last-choice.json');
+  }
+  return receipt;
  }
  async function settings(){await js('closeModal();openSettings();true');await delay(500);}
  async function modalBounds(label){
   const geometry=await js('(function(){var out=[];var selectors=[".k-modal",".k-mh",".k-mf",".addbody",".addcats",".addmain",".addtop",".k-sbox",".k-sbox .k-input",".advbody",".advnav",".advmain",".adv",".adv-l",".adv-r",".advbar"];function b(e,s){var r=e.getBoundingClientRect();if(r.width&&r.height)out.push({selector:s,x:r.left,y:r.top,width:r.width,height:r.height});}for(var i=0;i<selectors.length;i++){var e=document.querySelector("#modal "+selectors[i]);if(e)b(e,selectors[i]);}var bars=document.querySelectorAll("#modal .k-mh,#modal .k-mf");for(var j=0;j<bars.length;j++){var p=bars[j].getBoundingClientRect();for(var k=0;k<bars[j].children.length;k++){var c=bars[j].children[k],r=c.getBoundingClientRect();if(r.width&&r.height)out.push({selector:"bar-child",x:r.left,y:r.top,width:r.width,height:r.height,parent:{x:p.left,y:p.top,width:p.width,height:p.height}});}}return {viewport:{width:window.innerWidth,height:window.innerHeight},boxes:out};})()');
   for(const b of geometry.boxes){
-   assert(b.x>=-.6&&b.x+b.width<=geometry.viewport.width+.6,label+' 横向越屏：'+b.selector);
-   assert(b.y>=-.6&&b.y+b.height<=geometry.viewport.height+.6,label+' 纵向越屏：'+b.selector);
-   if(b.selector==='.k-sbox .k-input')assert(b.width>=40,label+' 搜索输入框过窄');
+   const detail=label+' '+b.selector+' '+JSON.stringify({box:b,viewport:geometry.viewport});
+   assert(b.x>=-.6&&b.x+b.width<=geometry.viewport.width+.6,detail+' 横向越屏');
+   assert(b.y>=-.6&&b.y+b.height<=geometry.viewport.height+.6,detail+' 纵向越屏');
+   if(b.selector==='.k-sbox .k-input')assert(b.width>=40,detail+' 搜索输入框过窄');
    if(b.parent)assert(b.x>=b.parent.x-.6&&b.x+b.width<=b.parent.x+b.parent.width+.6&&b.y>=b.parent.y-.6&&b.y+b.height<=b.parent.y+b.parent.height+.6,label+' 标题/底栏内容越过父栏');
   }
   return geometry;
  }
  async function reopen(){
   await request('host','close');await delay(400);await request('host','open');
-  await until(()=>js('typeof Store!=="undefined"&&!!Store.doc()&&!!document.getElementById("win")'),'重新打开物品页');await delay(900);
+  await until(()=>js('typeof Store!=="undefined"&&!!Store.doc()&&!!document.getElementById("win")'),'重新打开物品页');
  }
  const initial=await request('host','state');
  await request('host','operator',{name:'LanHost',grant:true});
  await request('host','serverCommand',{command:'gamemode creative LanHost'});
  await request('host','serverCommand',{command:'item replace entity LanHost hotbar.0 with minecraft:paper 1'});
  await request('host','select',{slot:0});await reopen();
+
+ await test('native-scale-pref-retries-on-refusal',async()=>{
+  const diskScale=()=>JSON.parse(readFileSync(join(out,'host','config','cadeditor-ui.json'),'utf8')).uiScale;
+  await settings();await choose('#editor-scale','1');
+  await until(()=>diskScale()===1,'隔离配置写入基准倍率');
+  await js('(function(){var original=oriel.send, attempts=[];window.__scalePrefProbe={original:original,attempts:attempts};oriel.send=function(channel,payload){if(channel!=="prefs"||!payload||payload.key!=="uiScale")return original.apply(this,arguments);var accepted=attempts.length>0&&original.apply(this,arguments)!==false;attempts.push({value:payload.value,accepted:accepted});return accepted;};return true;})()');
+  let attempts;
+  try{
+   await choose('#editor-scale','2');
+   await until(()=>diskScale()===2,'首次拒收后重新发送并写入宿主配置');
+   attempts=await js('window.__scalePrefProbe.attempts');
+   assert.deepEqual(attempts,[{value:2,accepted:false},{value:2,accepted:true}]);
+   assert.equal((await state()).scale,2);
+  }finally{
+   await js('oriel.send=window.__scalePrefProbe.original;delete window.__scalePrefProbe;true');
+  }
+  await reopen();assert.equal((await state()).scale,2);
+  return {attempts,diskScale:diskScale(),reopened:(await state()).scale};
+ });
 
  await test('native-scale-auto-1-2-3-4-and-search',async()=>{
   const cases=[];
@@ -55,7 +83,9 @@ export async function runScaleDebug({out,config,request,delay}) {
    const s=await state();assert.equal(s.scale,value);
    assert(await js('window.__scaleDoc===Store.doc()&&window.__scaleHistory===Store.doc().hist'),'缩放替换了草稿或历史');
    await js('closeModal();openEffectPicker({present:{},onConfirm:function(){throw Error("验收不得写入物品");}});true');await delay(650);
-   const boxes=await js('(function(){function b(e){var r=e.getBoundingClientRect();return {x:r.left,y:r.top,width:r.width,height:r.height};}var q=document.querySelector(".k-sbox"),i=q.querySelector("input"),a=q.querySelector(".k-sbtn");i.id="scale-search-input";a.id="scale-search-button";window.__scaleSearchHits=0;a.addEventListener("click",function(){window.__scaleSearchHits++;});return {box:b(q),input:b(i),button:b(a),icon:b(a.firstChild),label:b(a.lastChild),hint:i.getAttribute("placeholder"),title:i.getAttribute("data-tip")||i.getAttribute("title")};})()');
+   const boxes=await js('(function(){function b(e){var r=e.getBoundingClientRect();return {x:r.left,y:r.top,width:r.width,height:r.height};}var q=document.querySelector("#modal .addtop .k-sbox");if(!q)throw Error("找不到效果选择窗的搜索框");var i=q.querySelector("input"),a=q.querySelector(".k-sbtn");i.id="scale-search-input";a.id="scale-search-button";window.__scaleSearchHits=0;a.addEventListener("click",function(){window.__scaleSearchHits++;});return {box:b(q),input:b(i),button:b(a),icon:b(a.firstChild),label:b(a.lastChild),hint:i.getAttribute("placeholder"),title:i.getAttribute("data-tip")||i.getAttribute("title")};})()');
+   writeFileSync(join(out,'scale-last-search.json'),JSON.stringify({value,state:s,boxes},null,2));
+   assert(boxes.button.width>0&&boxes.button.height>0,'效果选择窗的搜索按钮不可见');
    assert(boxes.input.width>40,'搜索输入框被挤掉');
    assert(boxes.input.x+boxes.input.width<=boxes.button.x+1,'搜索框与按钮重叠');
    assert(boxes.button.x+boxes.button.width<=boxes.box.x+boxes.box.width+1,'搜索按钮被裁切');
@@ -114,6 +144,35 @@ export async function runScaleDebug({out,config,request,delay}) {
   await request('host','screenshot',{name:'scale-hover-divider.png'});await js('closeModal();true');return {before,samples};
  });
 
+ await test('native-window-aspect-ratios',async()=>{
+  const cases=[];
+  await settings();await choose('#editor-scale','自动');await js('closeModal();true');
+  for(const {width,height} of [{width:1024,height:768},{width:1280,height:720},{width:1600,height:720}]){
+   const label=width+'x'+height;
+   try{
+    const resize=await request('host','resizeWindow',{width,height});await delay(1200);
+    const current=await state();
+    assert(Math.abs(current.viewport.width/current.viewport.height-width/height)<0.02,label+' 未应用测试宽高比');
+    await js('openEffectPicker({present:{},onConfirm:function(){throw Error("验收不得写入物品");}});true');await delay(500);
+    const effect=await modalBounds(label+' 效果选择窗');
+    const focus=await pointer('#modal .addtop .k-sbox input');
+    assert(focus.pressed&&await js('document.activeElement===document.querySelector("#modal .addtop .k-sbox input")'),label+' 原生点击未聚焦搜索框');
+    await request('host','pageType',{text:'minecraft:speed'});
+    assert.equal(await js('document.activeElement.value'),'minecraft:speed');
+    await js('closeModal();openAddSetting();true');await delay(500);
+    const add=await modalBounds(label+' 添加设置窗');
+    await js('closeModal();openAdvanced("all");true');await delay(500);
+    const advanced=await modalBounds(label+' 高级双栏窗');
+    await request('host','screenshot',{name:'scale-aspect-'+label+'.png'});
+    await js('closeModal();true');cases.push({label,resize,viewport:current.viewport,effect,add,advanced});
+   }catch(error){
+    await request('host','screenshot',{name:'scale-aspect-'+label+'-failed.png'}).catch(()=>{});
+    throw new Error(label+' 游戏窗口验收失败：'+error.message,{cause:error});
+   }
+  }
+  return cases;
+ });
+
  await test('native-window-resize-and-opening-modes-persist',async()=>{
   await request('host','resizeWindow',{width:1280,height:800});await delay(1200);
   await settings();await choose('#editor-scale','1');await choose('#editor-window-mode','窗口化');await reopen();
@@ -143,6 +202,13 @@ export async function runScaleDebug({out,config,request,delay}) {
 
 export async function checkScaleRestart({out,config,request,delay}){
  const receipt=JSON.parse(readFileSync(join(out,'scale-restart-expected.json'),'utf8'));assert.equal(receipt.sha256,config.sha256);
+ let ready;
+ for(let attempt=0;attempt<100;attempt++){
+  ready=await request('host','state');
+  if(ready.connected&&ready.integrated&&!ready.screen)break;
+  await delay(250);
+ }
+ assert(ready?.connected&&ready.integrated&&!ready.screen,'重启后仍未进入可操作世界：'+(ready?.screen||'未连接'));
  await request('host','open');let actual;
  for(let n=0;n<100;n++){await delay(150);try{actual=(await request('host','eval',{js:'({scale:UI.uiScale,maxed:!!UI.maxed,mode:UI.windowMode,winW:UI.winW,winH:UI.winH})'})).value;if(actual)break;}catch(e){if(n===99)throw e;}}
  assert(actual,'重启后未打开编辑器');

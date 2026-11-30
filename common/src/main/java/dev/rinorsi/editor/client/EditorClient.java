@@ -16,6 +16,7 @@ import java.util.UUID;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -68,8 +69,11 @@ public final class EditorClient  {
                 })));
         ClientPlatform.get().onScreenKey((current, event) -> {
             if (!(current instanceof AbstractContainerScreen<?>) || !key.matches(event)) return true;
+            if (current.children().stream().anyMatch(widget -> widget instanceof EditBox input && input.canConsumeInput())) return true;
             open(); return false;
         });
+        ServerLink.initialize();
+        HistoryClient.initialize();
         ClientPlatform.get().onTick(client -> {
             if (closeNextTick != null) {
                 var closing = closeNextTick; closeNextTick = null;
@@ -99,6 +103,10 @@ public final class EditorClient  {
     private void open() {
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || screen != null || opening != null || WorldEditorClient.active() || mc.gui.screen() instanceof OrielScreen) return;
+        if (ServerLink.state() == ServerLink.State.PROBING) {
+            openNextTick = true;
+            return;
+        }
         boolean hasHoveredItem=mc.gui.screen() instanceof AbstractContainerScreen<?> container&&container.hoveredSlot!=null&&container.hoveredSlot.hasItem();
         boolean shift=mc.options.keyShift.isDown()||com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)||com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
         var action=EditDispatch.decide(hasHoveredItem,shift,WorldEditorClient.hit(),mc.player.getMainHandItem().isEmpty());
@@ -136,7 +144,7 @@ public final class EditorClient  {
                 target.addProperty("index", inventoryIndex);
             }
             if (stack.isEmpty()) StackCodec.fail(EditorI18n.tr("cadeditor.message.editorclient.27e79c77fa"));
-            connected = ClientPlatform.get().canSend(EditorPackets.Request.TYPE);
+            connected = ServerLink.connected();
             EditorWriteLog.event("client.open.target", "-", traceContext() + " target=" + target + " " + stackSummary(stack));
             original = stack.copy();
             openingFrom = mc.gui.screen();
@@ -181,7 +189,7 @@ public final class EditorClient  {
         })).onClose(() -> {
             if (pending != null) EditorWriteLog.warning("client.page.close.pending", pending, traceContext() + " outcome=unknown no_automatic_retry=true");
             EditorPrefs.flush();
-            if (connected && slot != null && Minecraft.getInstance().getConnection() != null) {
+            if (connected && slot != null && ServerLink.connected()) {
                 var close = request("close", "close-" + UUID.randomUUID());
                 close.add("slot", slot);
                 send(close);
@@ -206,6 +214,9 @@ public final class EditorClient  {
             if (mc.player == null || mc.level == null) EditorSessions.fail("not_allowed", EditorI18n.tr("cadeditor.message.editorclient.2d78653181"));
             JsonObject edit = value.getAsJsonObject();
             requestId = StackCodec.string(edit, "requestId");
+            ServerLink.requireSettled();
+            if (connected != ServerLink.connected())
+                EditorSessions.fail("session_stale", EditorI18n.tr("cadeditor.message.editorclient.a6546a27ec"));
             EditorWriteLog.event(stage, requestId, traceContext());
             if (commandSession != null && !commandDocumentCurrent())
                 EditorSessions.fail("session_stale", EditorI18n.tr("cadeditor.message.editorclient.a6546a27ec"));
@@ -298,6 +309,8 @@ public final class EditorClient  {
         if (mc.player == null || mc.level == null) return;
         JsonObject result = JsonParser.parseString(json).getAsJsonObject();
         result = dev.rinorsi.editor.world.WorldWire.decode(result);
+        if (ServerLink.receive(result)) return;
+        if (HistoryClient.receive(result)) return;
         if (dev.rinorsi.editor.registry.VaultChannel.receive(result)) return;
         if (WorldEditorClient.receive(result)) return;
         String id = StackCodec.string(result, "requestId");

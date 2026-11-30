@@ -5,13 +5,20 @@ function test(name, fn) { fn(); console.log('PASS ' + name); count++; }
 const keys = ['entity_info','entity_info:custom:one','entity_schema','entity_schema:custom:one','entity_base_attributes','equipment_slot_groups','spawner_info'];
 const meta = generation => ({generation,entity_world_scope:true});
 const packet = (key, worldGeneration, entries=[{id:'custom:one',available:true,attributes:{'custom:energy':7}}]) => ({name:key,generation:key.startsWith('entity_schema')?'entity-schema-17':'entity-51',worldGeneration,id:'custom:one',offset:0,total:entries.length,entries,done:true});
+function replayRoot(fixture, data) {
+ const before=fixture.timers.length;
+ fixture.c.oriel.data=data;fixture.c.Reg.attach();
+ const replay=fixture.timers.slice(before).filter(timer=>timer.ms===20);
+ assert.equal(replay.length,1,'the retained fact is queued after metadata');
+ replay[0].fn();
+}
 test('legacy root-bag counterexample remains reproducible without scope capability',()=>{
- const {c}=H.create();c.oriel.data={'registry.entity_schema':{generation:'entity-schema-1',entries:[{id:'custom:old',available:true}],done:true},'registry.meta':{generation:'2'}};c.Reg.attach();
+ const fixture=H.create(),{c}=fixture;replayRoot(fixture,{'registry.entity_schema':{generation:'entity-schema-1',entries:[{id:'custom:old',available:true}],done:true},'registry.meta':{generation:'2'}});
  assert(c.Reg.eschema['custom:old'],'control must preserve the old protocol counterexample, not relabel it safe');
 });
 test('modern root meta precedes retained scoped and missing-scope entity facts',()=>{
- for(const scoped of [false,true]){const {c}=H.create(),p=packet('entity_schema','1');if(!scoped)delete p.worldGeneration;
-  c.oriel.data={'registry.entity_schema':p,'registry.meta':meta('2')};c.Reg.attach();assert.equal(c.Reg.eschema['custom:one'],undefined);assert.equal(c.Reg.meta.generation,'2');
+ for(const scoped of [false,true]){const fixture=H.create(),{c}=fixture,p=packet('entity_schema','1');if(!scoped)delete p.worldGeneration;
+  replayRoot(fixture,{'registry.entity_schema':p,'registry.meta':meta('2')});assert.equal(c.Reg.eschema['custom:one'],undefined);assert.equal(c.Reg.meta.generation,'2');
  }
 });
 test('all seven response names reject missing/stale scopes including errors',()=>{

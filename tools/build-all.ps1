@@ -26,17 +26,16 @@ Push-Location -LiteralPath $Root
 try {
     $Arguments = @('build', '--console=plain', '--max-workers=2', '-PmcTest=false', '--no-problems-report')
     if ($Offline) { $Arguments += '--offline' }
-    $Info = [Diagnostics.ProcessStartInfo]::new()
-    $Info.FileName=$env:ComSpec
-    $Info.Arguments='/d /s /c ""'+(Join-Path $Root 'gradlew.bat')+'" '+($Arguments -join ' ')+'"'
-    $Info.WorkingDirectory=$Root; $Info.UseShellExecute=$false; $Info.CreateNoWindow=$true; $Info.WindowStyle='Hidden'
-    $Info.RedirectStandardOutput=$true; $Info.RedirectStandardError=$true
-    $Process=[Diagnostics.Process]::Start($Info)
-    $Stdout=$Process.StandardOutput.ReadToEndAsync(); $Stderr=$Process.StandardError.ReadToEndAsync()
-    $Process.WaitForExit()
-    [IO.File]::WriteAllText((Join-Path $Logs 'build-all.log'),$Stdout.Result+[Environment]::NewLine+$Stderr.Result)
+    $RunLogs = Join-Path $Logs ('build-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '-' + $Owner.Substring(0,8))
+    New-Item -ItemType Directory $RunLogs | Out-Null
+    $Stdout = Join-Path $RunLogs 'gradle.stdout.log'
+    $Stderr = Join-Path $RunLogs 'gradle.stderr.log'
+    Write-Output ('Gradle build/check logs: ' + $RunLogs)
+    $Command='/d /s /c ""'+(Join-Path $Root 'gradlew.bat')+'" '+($Arguments -join ' ')+'"'
+    $Process=Start-Process -FilePath $env:ComSpec -ArgumentList $Command -WorkingDirectory $Root -WindowStyle Hidden -RedirectStandardOutput $Stdout -RedirectStandardError $Stderr -Wait -PassThru
     $Code=$Process.ExitCode; $Process.Dispose()
-    if ($Code) { throw ('Matrix build failed; see ' + (Join-Path $Logs 'build-all.log')) }
+    [IO.File]::WriteAllText((Join-Path $Logs 'build-all.log'),[IO.File]::ReadAllText($Stdout)+[Environment]::NewLine+[IO.File]::ReadAllText($Stderr))
+    if ($Code) { throw ('Matrix build failed (exit ' + $Code + '); see ' + $Stdout + ' and ' + $Stderr) }
     $Jars = foreach ($Loader in @('fabric','neoforge')) {
         foreach ($MC in @('26.1.2','26.2','26.3')) {
             $Name = 'cadeditor-' + $Loader + '-' + $MC + '-' + $Version + '.jar'

@@ -319,7 +319,7 @@ public final class RegistryBridge {
                 var mc = Minecraft.getInstance();
                 if (mc.level == null) throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.componentschemachannel.380c513b2e"));
                 Identifier only = raw.equals("item_meta_one") ? Identifier.parse(dev.rinorsi.editor.StackCodec.string(request, "id")) : null;
-                var entries = ItemMetadata.entries(mc.level.registryAccess(), only);
+                var entries = ItemMetadata.entries(mc.level.registryAccess(), only, CreativeCombatItems.current(mc));
                 queuePages(driver, "registry." + raw, RegistryPages.split(raw, Long.toString(GENERATION.get()), entries, context).stream().map(Object::toString).toList(), context);
             } catch (RuntimeException e) {
                 var error = RegistryPages.split(raw, Long.toString(GENERATION.get()), new JsonArray(), context).getFirst();

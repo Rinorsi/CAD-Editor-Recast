@@ -16,6 +16,7 @@ New-Item -ItemType Directory -Force ($Work+'/main'),($Work+'/test') | Out-Null
 Copy-Item ($Classes+'/main/dev') ($Work+'/main/dev') -Recurse
 Copy-Item ($Classes+'/codecVerification/dev') ($Work+'/test/dev') -Recurse
 $Kinds=@{revision='merge2';merge='merge';permission='permission';player='player';entity='entity'}
+$Failures=[Collections.Generic.List[string]]::new()
 foreach($Kind in @('revision','merge','permission','player','entity')){
     $Log=Join-Path $Out $Kind
     New-Item -ItemType Directory -Force $Log | Out-Null
@@ -35,6 +36,13 @@ foreach($Kind in @('revision','merge','permission','player','entity')){
     $Script=$Script.Replace(('$Work=Join-Path $Root ''.world-'+$Kinds[$Kind]+''''),('$Work='''+$Work+''''))
     $Script=$Script.Replace(('$Log=Join-Path $Root ''logs/world-'+$Kinds[$Kind]+''''),('$Log='''+$Log+''''))
     [IO.File]::WriteAllText(($Log+'/probe.ps1'),$Script)
-    & ($Log+'/probe.ps1') 2>&1 | Tee-Object ($Log+'/gate.log')
-    if($LASTEXITCODE){throw ($Kind+' server probe failed')}
+    try {
+        & ($Log+'/probe.ps1') 2>&1 | Tee-Object ($Log+'/gate.log')
+        if($LASTEXITCODE){throw ('Server launcher exit '+$LASTEXITCODE)}
+    } catch {
+        $Failure="$Kind server probe failed: $($_.Exception.Message); current log: $Log/server-probe.log; receipt: $Log/captured-server.json"
+        $Failures.Add($Failure)
+        Write-Output $Failure
+    }
 }
+if($Failures.Count){throw ($Failures -join [Environment]::NewLine)}

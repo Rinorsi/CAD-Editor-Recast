@@ -1,0 +1,14 @@
+.cma { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin-top: 2px; }
+.cma-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.cma-st { flex: 1; min-width: 0; min-height: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cma-st.ok { color: var(--acc2); }
+.cma-st.bad { color: var(--bad); cursor: pointer; }
+.cma-btn { flex: none; width: 22px; padding: 0; }
+.cma-pop { max-height: 120px; overflow-y: auto; scrollbar-width: thin; padding: 1px 0; border: 1px solid var(--ln2); background: var(--well2); animation: ore-drop 120ms var(--o-ease-out) both; }
+.cma-i, .cma-ask { display: flex; gap: 8px; padding: 0 4px; line-height: 15px; white-space: nowrap; cursor: pointer; color: var(--tx2); }
+.cma-i:hover, .cma-ask:hover { background: var(--hi); }
+.cma-i.on { background: var(--s2); color: var(--tx); }
+.cma-v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cma-d { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; color: var(--tx3); }
+.cma-ask { color: var(--warn); }
+.cma-empty { padding: 0 6px; line-height: 15px; color: var(--tx3); }

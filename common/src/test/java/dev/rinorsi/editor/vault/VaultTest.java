@@ -254,6 +254,14 @@ public final class VaultTest {
       JsonObject filtered = req("list");
       filtered.add("tags", tags);
       check(run(store, filtered).get("total").getAsInt() == 1, "AND tag filter");
+      JsonObject fields = req("list");
+      fields.addProperty("query", "item:diamond_* tag:武器 -note:discard size:>0b saved:<7d");
+      fields.addProperty("sort", "size");
+      var found = run(store, fields).getAsJsonArray("entries");
+      check(found.size() == 1 && found.get(0).getAsJsonObject().get("id").getAsString().equals(target), "combined filters match only the tagged sword");
+      check(found.get(0).getAsJsonObject().get("bytes").getAsInt() > 0, "search sizes are exposed to the list");
+      fields.addProperty("query", "count:<0");
+      check(run(store, fields).get("total").getAsInt() == 0, "zero lower bound is exclusive");
       JsonObject del = run(store, idsReq("delete", target));
       check(
           run(store, idsReq("get", target)).getAsJsonArray("entries").isEmpty(), "delete removes");

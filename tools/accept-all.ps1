@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 param(
     [switch]$Quick,
     [switch]$Full,
@@ -23,23 +24,26 @@ $Stages = @(
     @{id='pages'; seconds=1800; game=$true}
 )
 function Get-UiScripts {
-    Get-ChildItem (Join-Path $Root 'tools/ui-*.cjs') | Sort-Object @{Expression={ if ($_.BaseName -eq 'ui-lint') { 2 } elseif ($_.BaseName -eq 'ui-snapshot') { 1 } else { 0 } }}, Name
+    Get-ChildItem (Join-Path $Root 'tools/ui-*.cjs') | Where-Object BaseName -ne 'ui-registry-fragments-test' | Sort-Object @{Expression={ if ($_.BaseName -eq 'ui-lint') { 2 } elseif ($_.BaseName -eq 'ui-snapshot') { 1 } else { 0 } }}, Name
+    Get-Item -LiteralPath (Join-Path $Root 'tools/live-test/effects.selftest.mjs')
 }
 function Get-Commands([string]$Id) {
     switch ($Id) {
         ui {
-            Get-UiScripts | ForEach-Object { 'node tools/' + $_.Name }
+            Get-UiScripts | ForEach-Object { 'node ' + [IO.Path]::GetRelativePath($Root, $_.FullName).Replace('\','/') }
             Get-ChildItem (Join-Path $Root 'common/src/main/resources/assets/cadeditor/ui/js/*.js') | Sort-Object Name | ForEach-Object { 'node --check "' + $_.FullName + '"' }
         }
         java {
             'gradlew.bat --console=plain --max-workers=2 -PmcTest=false :fabric:26.1:build'
             'gradlew.bat --console=plain --max-workers=2 -PmcTest=false :fabric:26.1:check --rerun-tasks :fabric:26.1:autotestClasses :fabric:26.1:exportAutotestClasspath'
+            'gradlew.bat --console=plain --max-workers=2 -PmcTest=false :fabric:26.2:entitySchemaTransportTest :fabric:26.3:entitySchemaTransportTest'
+            'node tools/ui-registry-fragments-test.cjs <native reports from 26.1.2, 26.2 and 26.3>'
             'Inspect current release jar: gradle.properties version; no test/probe/evidence entries (including nested jars)'
         }
         world { 'pwsh -NoProfile -File tools/live-test/world-gates.ps1 -EvidenceRoot "' + $Out + '/world" -BuildDirectory "' + $Build + '"' }
         accept { 'pwsh -NoProfile -File tools/accept/run.ps1 -EvidenceRoot "' + $Out + '/accept"' }
         smoke { 'pwsh -NoProfile -File tools/live-test/run.ps1 -EvidenceRoot "' + $Out + '/smoke"' }
-        effects { 'pwsh -NoProfile -File tools/live-test/effects.ps1 -Tier quick -EvidenceRoot "' + $Out + '/effects"' }
+        effects { 'pwsh -NoProfile -File tools/live-test/effects.ps1 -Tier ' + $Tier + ' -EvidenceRoot "' + $Out + '/effects"' }
         pages { 'pwsh -NoProfile -File tools/live-test/pages.ps1 -EvidenceRoot "' + $Out + '/pages"' }
     }
 }
@@ -153,6 +157,12 @@ function Invoke-JavaStage([string]$Evidence) {
             $Tasks = if ($Task -eq 'build') { ':fabric:26.1:build' } else { ':fabric:26.1:check --rerun-tasks :fabric:26.1:autotestClasses :fabric:26.1:exportAutotestClasspath' }
             Invoke-CommandLog $env:ComSpec @('/d','/s','/c', ('""' + (Join-Path $Root 'gradlew.bat') + '" --console=plain --max-workers=2 -PmcTest=false ' + $Tasks + '"')) (Join-Path $Evidence ($Task + '.log'))
         }
+        $SchemaTasks=':fabric:26.2:entitySchemaTransportTest :fabric:26.3:entitySchemaTransportTest'
+        Invoke-CommandLog $env:ComSpec @('/d','/s','/c', ('""' + (Join-Path $Root 'gradlew.bat') + '" --console=plain --max-workers=2 -PmcTest=false ' + $SchemaTasks + '"')) (Join-Path $Evidence 'native-registry-fixtures.log')
+        $SchemaReports=foreach ($Version in '26.1.2','26.2','26.3') {
+            Join-Path (Split-Path $Build -Parent) ('fabric-' + $Version + '/reports/entity-schema-transport.json')
+        }
+        Invoke-CommandLog 'node' (@('tools/ui-registry-fragments-test.cjs') + $SchemaReports) (Join-Path $Evidence 'ui-registry-fragments-test.log')
         $VersionLine = Get-Content (Join-Path $Root 'gradle.properties') | Where-Object { $_ -match '^version\s*=' } | Select-Object -First 1
         if (!$VersionLine) { throw 'No version in gradle.properties' }
         $Version=($VersionLine -split '=',2)[1].Trim()
@@ -187,6 +197,9 @@ foreach ($Stage in $Stages) {
         elseif ($Stage.game -and $SkipGame) { $Reason='Disabled by -SkipGame' }
         elseif ($Stage.id -eq 'accept' -and !$Full) { $Reason='Quick tier: hidden acceptance requires -Full' }
         elseif ($Stage.id -eq 'effects' -and !(Test-Path tools/live-test/effects.ps1)) { $Reason='Script not yet provided (脚本尚未提供)' }
+        elseif ($Stage.id -eq 'world' -and !$Only -and @($Results | Where-Object { $_.stage -eq 'java' -and $_.status -eq 'PASS' }).Count -ne 1) {
+            $Reason='Current Java gate did not pass; refusing to run world probes against stale build outputs'
+        }
         else {
             if ($Stage.game -and !$Blocked) {
                 try { Test-UserGame } catch { $Blocked='Process safety check failed; game stages skipped: ' + $_.Exception.Message }
@@ -213,7 +226,7 @@ foreach ($Stage in $Stages) {
                     world { Invoke-CommandLog 'pwsh' @('-NoProfile','-File','tools/live-test/world-gates.ps1','-EvidenceRoot',$Evidence,'-BuildDirectory',$Build) (Join-Path $Evidence 'stage.log') }
                     accept { Invoke-CommandLog 'pwsh' @('-NoProfile','-File','tools/accept/run.ps1','-EvidenceRoot',$Evidence) (Join-Path $Evidence 'stage.log') }
                     smoke { Invoke-CommandLog 'pwsh' @('-NoProfile','-File','tools/live-test/run.ps1','-EvidenceRoot',$Evidence) (Join-Path $Evidence 'stage.log') }
-                    effects { Invoke-CommandLog 'pwsh' @('-NoProfile','-File','tools/live-test/effects.ps1','-Tier','quick','-EvidenceRoot',$Evidence) (Join-Path $Evidence 'stage.log') }
+                    effects { Invoke-CommandLog 'pwsh' @('-NoProfile','-File','tools/live-test/effects.ps1','-Tier',$Tier,'-EvidenceRoot',$Evidence) (Join-Path $Evidence 'stage.log') }
                     pages { Invoke-CommandLog 'pwsh' @('-NoProfile','-File','tools/live-test/pages.ps1','-EvidenceRoot',$Evidence) (Join-Path $Evidence 'stage.log') }
                 }
                 $Status='PASS'; $Reason='Completed'
@@ -221,19 +234,25 @@ foreach ($Stage in $Stages) {
         }
     } catch {
         $Status='FAIL'; $Reason=$_.Exception.Message
+        if ($Stage.id -eq 'effects' -and $_.Exception.Data['exitCode'] -eq 3) {
+            $Totals=(Get-Content -LiteralPath (Join-Path $Evidence 'report.json') -Raw | ConvertFrom-Json).totals
+            $Status='INCOMPLETE'; $Reason="$($Totals.PASS) PASS, $($Totals.FAIL) FAIL, $($Totals.SKIP) SKIP without live assertions; see effects/report.md"
+        } else { $_ | Format-List * -Force | Out-String | Set-Content (Join-Path $Evidence 'stage-error.log') }
         if ($Stage.game -and $_.Exception.Data['exitCode'] -eq 2) {
             try { Test-UserGame } catch { $Blocked='Process safety check failed; remaining game stages skipped: ' + $_.Exception.Message }
             if ($Blocked) { $Status='SKIP'; $Reason=$Blocked + '; launcher result: ' + $Reason }
         }
-        if ($Status -eq 'FAIL' -and $FailFast) { $Stopped=$true }
+        if ($Status -in 'FAIL','INCOMPLETE' -and $FailFast) { $Stopped=$true }
     }
     $Results.Add([ordered]@{stage=$Stage.id; status=$Status; seconds=[math]::Round(([datetime]::UtcNow-$Start).TotalSeconds,2); reason=$Reason; evidence=$Evidence; commands=$Commands})
     Write-Output ($Stage.id + ': ' + $Status + ' - ' + $Reason)
     $Failed=@($Results | Where-Object { $_.status -eq 'FAIL' }).Count
-    $Overall=if ($Failed) { 'FAIL' } elseif (@($Results | Where-Object { $_.status -eq 'SKIP' }).Count) { 'PASS_WITH_SKIPS' } else { 'PASS' }
-    $Report=[ordered]@{status=$Overall; exitCode=[int]($Failed -gt 0); tier=$Tier; complete=($Results.Count -eq $Stages.Count); safetyBlock=$Blocked; results=@($Results.ToArray())}
+    $Incomplete=@($Results | Where-Object { $_.status -eq 'INCOMPLETE' }).Count
+    $Complete=$Results.Count -eq $Stages.Count
+    $Overall=if ($Failed) { 'FAIL' } elseif (!$Complete) { 'RUNNING' } elseif ($Incomplete) { 'INCOMPLETE' } elseif (@($Results | Where-Object { $_.status -eq 'SKIP' }).Count) { 'PASS_WITH_SKIPS' } else { 'PASS' }
+    $Report=[ordered]@{status=$Overall; exitCode=$(if ($Complete) { if ($Failed) { 1 } elseif ($Incomplete) { 3 } else { 0 } }); tier=$Tier; complete=$Complete; safetyBlock=$Blocked; results=@($Results.ToArray())}
     $Report | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $Out 'report.json')
-    $Lines=@('# Acceptance Summary', '', ('Result: **' + $Overall + '**; exit code: ' + $Report.exitCode + '; tier: ' + $Tier), '', 'Failures continue to later stages unless -FailFast is set. SKIP is not full acceptance.', '', '| Stage | Status | Seconds | Reason | Evidence |', '| --- | --- | ---: | --- | --- |')
+    $Lines=@('# Acceptance Summary', '', ('Result: **' + $Overall + '**; exit code: ' + $(if ($Complete) { $Report.exitCode } else { 'pending' }) + '; tier: ' + $Tier), '', 'Failures continue to later stages unless -FailFast is set. SKIP is not full acceptance.', '', '| Stage | Status | Seconds | Reason | Evidence |', '| --- | --- | ---: | --- | --- |')
     foreach ($Result in $Results) { $Lines += '| ' + $Result.stage + ' | ' + $Result.status + ' | ' + $Result.seconds + ' | ' + ($Result.reason -replace '[\r\n|]',' ') + ' | [' + $Result.stage + '](./' + $Result.stage + '/) |' }
     $Lines += @('', '## Evidence Index', '', 'Stage directories include command logs and receipts; the effects driver may also write its own default evidence path (see effects/stage.log).')
     Get-ChildItem $Out -Recurse -File | Where-Object { $_.Extension -in '.png','.jpg','.json','.md' -and $_.Name -notin 'report.json','report.md' } | Sort-Object FullName | ForEach-Object { $Relative=[IO.Path]::GetRelativePath($Out,$_.FullName).Replace('\','/'); $Lines += '- [' + $Relative + '](./' + $Relative + ')' }

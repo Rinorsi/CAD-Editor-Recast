@@ -28,6 +28,9 @@ public final class ClientInventoryCommands {
     public static void requireAvailable(Minecraft mc) {
         if (mc.player == null || mc.level == null || mc.getConnection() == null)
             EditorSessions.fail("not_connected", EditorI18n.tr("cadeditor.message.clientinventorycommands.b78075b9f7"));
+        var permissions = mc.player.permissions();
+        if (!permissions.hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
+            EditorSessions.fail("command_unavailable", EditorI18n.tr("cadeditor.message.clientinventorycommands.4c3c5e0d14"));
         if (leaseBlocks(inFlight, mc.getConnection() == leaseConnection, System.nanoTime(), leaseUntil))
             EditorSessions.fail("request_pending", EditorI18n.tr("cadeditor.message.clientinventorycommands.fbd7f99936"));
         var root = mc.player.connection.getCommands().getRoot();
@@ -64,6 +67,7 @@ public final class ClientInventoryCommands {
             EditorWriteLog.failure("client.command.compile_rejected", id, "inventory_index=" + session.index(), failure);
             throw failure;
         }
+        requireCommandLength(command);
         long now = System.nanoTime();
         session.begin(context(mc, session.index()), id, fingerprint(next, mc), now);
         inFlight = session;
@@ -77,5 +81,11 @@ public final class ClientInventoryCommands {
             EditorWriteLog.failure("client.command.send_failure", id, "inventory_index=" + session.index(), failure);
             session.invalidate(); throw failure;
         }
+    }
+
+    static void requireCommandLength(String command) {
+        final int max = 256;
+        if (command.length() > max || command.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > max * 3)
+            EditorSessions.fail("command_too_long", EditorI18n.tr("cadeditor.message.hotbarcommandcodec.toolong", command.length(), max));
     }
 }

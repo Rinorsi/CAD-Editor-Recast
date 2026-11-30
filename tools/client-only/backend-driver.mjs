@@ -14,7 +14,7 @@ async function request(role,action,params={},timeout=20000){
  }throw Error(role+' '+action+' timeout');
 }
 async function connected(role){const end=Date.now()+240000;while(Date.now()<end){try{const r=await request(role,'state',{},10000);if(r.connected)return r;if(r.disconnectReason)throw Error(role+' disconnected '+r.disconnectReason);}catch(e){if(!e.message.includes('timeout'))throw e;}await delay(1000);}throw Error(role+' connection timeout');}
-function installed(role){const mods=JSON.parse(readFileSync(join(out,role,'mods.json'),'utf8')),jars=JSON.parse(readFileSync(join(out,role,'installed-jars.json'),'utf8'));assert(mods.some(m=>m.id==='cadeditor'||m.id==='editor'));assert(mods.some(m=>m.id==='oriel'));assert(jars.some(j=>j.sha256===config.sha256));return {mods,jars};}
+function installed(role){const mods=JSON.parse(readFileSync(join(out,role,'mods.json'),'utf8')),jars=JSON.parse(readFileSync(join(out,role,'installed-jars.json'),'utf8'));assert(mods.some(m=>m.id==='cadeditor'||m.id==='editor'));const oriel=mods.filter(m=>m.id==='oriel');assert.equal(oriel.length,1,'exactly one Oriel mod must load');assert(jars.some(j=>j.sha256===config.sha256));if(config.externalOriel){assert(jars.some(j=>j.sha256===config.externalOriel.sha256),'external Oriel jar was not installed');assert.equal(oriel[0].version,config.externalOriel.version,'loader did not select the external Oriel version');}return {mods,jars};}
 try{
  const host=await connected('host'),hostInstalled=installed('host');assert(host.integrated);
  if(mode==='host-ready'){const pub=await request('host','publish',{port:config.port});assert(pub.published);writeFileSync(join(out,'host-ready.json'),JSON.stringify(pub,null,2));}

@@ -1,0 +1,30 @@
+# 服务端适配与权限
+
+分别构建 Minecraft 26.1.2、26.2、26.3 的 Fabric、NeoForge 和 Paper 目标。服务器与客户端使用相同的 Minecraft 版本；这里不承诺 ViaVersion 或代理的跨版本转换。Paper 插件不需要 Oriel，客户端仍需匹配版本的模组。
+
+- Fabric / NeoForge：把对应模组放到服务器的 `mods/`，配置为 `config/cadeditor.json`。
+- Paper：把对应版本的 `cadeditor-paper-<Minecraft 版本>-<编辑器版本>.jar` 放到 `plugins/`，配置为 `plugins/CADEditor/cadeditor.json`。不要把 Fabric 或 NeoForge 的 jar 放进去。
+- Paper 本地构建：`./gradlew -PwithPaper :paper:26.1:build :paper:26.2:build :paper:26.3:build`。Gradle 项目 `:paper:26.1` 对应 Minecraft 26.1.2。
+
+## 默认行为
+
+- `adminLevel` 默认是 2。创造玩家默认仍能改自己的物品（`creativeItemEdit: true`），但创造模式**不再自动允许**读写完整世界数据。需要恢复原有行为的服务器可设 `creativeWorldEdit: true`，也可分别授予 `cadeditor.world.read` 和 `cadeditor.world.edit`。
+- 权限节点由服务器判定；Paper 读取 Bukkit 节点，Fabric 在检测到 Fabric Permissions API 时读取其节点，NeoForge 使用 CAD Editor 的默认判定。明确拒绝 `cadeditor.use` 会阻止使用编辑器的服务端功能。已有 JSON 不会被重写；迁移时请用上述三个字段代替旧的 `permissionLevel`、`creativeOnly` 设定。
+- `itemRules` 约束没有 `cadeditor.item.bypass` 的编辑写入，包括受限组件和含命令的文本。它不是服务器全局物品过滤器。
+- `history.enabled` 默认打开，含世界读取记录；服务器管理员可用 `history.recordReads`、`history.recordItemOpens`、`history.maxRecords`、`history.retentionDays` 管理记录范围和留存。玩家用 `/cade history` 查看有权访问的记录；日志包含操作者和目标，按需限制文件访问。
+
+客户端连接后先检测编辑器通道和协议，再使用服务端功能。服务端未安装时仍可查看客户端已同步的方块和实体数据；有原版权限的库存操作仍受[客户端写回限制](client-only-hotbar.md)约束。
+
+新建物品不绑定现有槽。放入背包时只使用空槽，沿用保险库取出的权限和回执；服务端拒绝或未确认时保留编辑草稿。
+
+## 复现 Paper 联机检查
+
+在回环地址上启动专用测试服，安装对应版本的 Paper 插件并允许测试账号 `MatrixSmoke` 加入。用隔离的全新运行目录启动对应客户端，例如：
+
+```powershell
+./gradlew.bat -PmcTest=false "-PeditorSmokeRun=$env:TEMP/cadeditor-paper-smoke" -PeditorSmokePaperPort=35683 :neoforge:26.3:runClient
+```
+
+客户端写出 `matrix-smoke.json`，记录握手状态、服务端声明的协议与权限，并退出。检查客户端与 Paper 的版本分别为 26.1.2、26.2、26.3 时的对应组合。
+
+默认只测握手，不写游戏数据。仅在一次性测试服上加 `-PeditorSmokePaperEdit` 可额外测试物品写回：给测试账号物品编辑权限，让它以生存模式加入，并从控制台给它主手放一把测试用钻石剑。探针修改名称和耐久，等待服务端确认后关闭并重新打开物品页，对照读回结果；不要对真实存档使用这个选项。

@@ -22,11 +22,13 @@ function enter(which='container') {
   const body=c.h('div'); if(which==='ender')c.wpEnderTab(body);else c.wpInventoryTab(body);
   t.doc.getElementById('screen').appendChild(body);
   c.wpEditSlot(body.querySelector('.slot'),which,0);
-  click('完整编辑');
+  const editItem=c.I18n.t('cadeditor.ui.cards3.7f559289d4');assert.notEqual(editItem,'cadeditor.ui.cards3.7f559289d4');
+  click(editItem,c.KPop.el);
   assert.ok(c.NestedItem);assert.equal(c.weActive(),false);assert.equal(c.WE.w,world);
   assert.equal(c.Store.docs.length,1);assert.notEqual(c.Store.doc(),parent);assert.equal(c.Store.doc().src,null);
-  assert.ok(buttons(t.doc.getElementById('topbar')).some(b=>b.textContent==='返回背包'));
-  assert.match(t.doc.getElementById('topbar').textContent,/保存到背包草稿/);
+  const top=t.doc.getElementById('topbar');
+  assert.equal(top.querySelector('.k-nav-back').textContent,c.I18n.t('cadeditor.ui.screens.2bab713fde'));
+  assert.ok(top.textContent.includes(c.I18n.t('cadeditor.ui.eschema.778c339528')));
   assert.equal(flushes,priorFlushes+1,'flush parent before entering child');
   const exported=c.WorldDrafts.exportPacket();assert(exported);assert.match(exported.key,/parent-uuid/);
   if(exported.value){const state=JSON.parse(exported.value).state;assert.deepEqual(state.pslots,JSON.parse(JSON.stringify(c.WE.pslots)));assert.equal(state.text,c.WE.text);}

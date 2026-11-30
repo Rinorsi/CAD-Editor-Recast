@@ -4,6 +4,7 @@
 //   node tools/ui-snapshot.cjs --update   重写快照
 //   node tools/ui-snapshot.cjs 玩家       只跑名字包含「玩家」的场景
 const fs = require('node:fs');
+const assert = require('node:assert/strict');
 const path = require('node:path');
 const H = require('./lib/ui-harness.cjs');
 // DOM snapshots model the supported host API; glyph rendering is verified in Oriel/game tests.
@@ -34,11 +35,20 @@ const frame = t => '## topbar\n' + shot(part(t, 'topbar')) + '## screen\n' + sho
 function itemPages(id, comps) {
   const t = fresh(), c = t.c;
   const d = c.makeDoc({ id, comps: comps || {} }); c.Store.docs.push(d); c.Store.cur = 0;
+  const initial = c.nbtSnapshot(Object.assign({}, d));
   const kind = c.kindOfItem(d.id), tabs = c.tabsOfKind(kind), out = [];
   tabs.forEach(tab => {
     c.UI.tab = tab.id; c.drawEdit();
     (c.UI.page ? c.UI.page.cards : []).forEach(card => { try { if (card.setCollapsed) card.setCollapsed(false); } catch (e) { out.push('!! 展开失败 ' + (card.spec && card.spec.title) + ': ' + e.message + '\n'); } });
     out.push('# 页签 ' + tab.id + '\n' + frame(t));
+    assert.equal(c.nbtSnapshot(Object.assign({}, d)), initial, id + ': rendering ' + tab.id + ' must preserve typed data and removals');
+    if (id === 'minecraft:diamond_sword' && c.UI.page) {
+      const attributes = c.UI.page.cards.find(card => card.spec.id === 'xattrs');
+      if (attributes) {
+        assert.equal(attributes.el.classList.contains('mod'), false, 'inherited attributes must not show the custom badge');
+        assert.deepEqual(c.Ctx.get('attribute_modifiers'), c.protoOf(id).attribute_modifiers);
+      }
+    }
   });
   return out.join('\n');
 }

@@ -28,8 +28,7 @@ final class TestKitCommand {
     }
     private static boolean allowed(CommandSourceStack source, Supplier<EditorPolicy> policy) {
         if (!(source.getEntity() instanceof ServerPlayer player) || policy.get() == null) return false;
-        if (!allowedMode(player.isCreative(), Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source))) return false;
-        try { policy.get().require(player); return true; } catch (RuntimeException ignored) { return false; }
+        return policy.get().allowed(player, EditorPermission.TESTKIT);
     }
     private static int run(CommandSourceStack source, Supplier<EditorPolicy> policy, String mode) {
         String language = source.getEntity() instanceof ServerPlayer player ? player.clientInformation().language() : "en_us";
@@ -39,7 +38,7 @@ final class TestKitCommand {
         try {
             if (!(source.getEntity() instanceof ServerPlayer player)) throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.testkitcommand.f975a352a0"));
             if (!allowed(source, policy)) throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.testkitcommand.1094fd2251"));
-            policy.get().require(player);
+            policy.get().require(player, EditorPermission.TESTKIT, "permission_denied");
             var indices = new ArrayList<Integer>();
             for (int i = 0; i < (mode.equals("hotbar") ? 9 : 36); i++) indices.add(i);
             if (mode.equals("all") || mode.equals("clear")) indices.add(40);
@@ -49,6 +48,7 @@ final class TestKitCommand {
             else {
                 var kit = TestKit.create(player.registryAccess(), !mode.equals("hotbar"));
                 if (mode.equals("hotbar")) kit = kit.subList(0, 9);
+                kit = kit.stream().filter(specimen -> ItemRules.violation(player, ItemStack.EMPTY, specimen.stack()) == null).toList();
                 specimens = kit.size(); after = TestKitInventory.give(before, kit, player.registryAccess());
             }
             // All generation/packing checks finish before touching any live inventory slot.

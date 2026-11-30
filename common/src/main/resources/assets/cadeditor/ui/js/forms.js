@@ -248,8 +248,19 @@ function tcPreview(el, v, fallbackColor) {
 function wText(sc, val, commit, ctx) {
   var wrap = h('div', { class: 'ed-tc' });
   var simple = tcSimple(val);
+  if (!simple && typeof kRichDoc === 'function' && tcRuns(val == null ? '' : val)) {
+    var rd = kRichDoc(val, {
+      compact: !!(ctx && ctx.compact),
+      openKey: ctx && ctx.openKey,
+      placeholder: ctx && ctx.placeholder || I18n.t("cadeditor.ui.forms.7159815dd3"),
+      def: ctx && ctx.baseColor ? { color: ctx.baseColor } : undefined,
+      onChange: function (value) { commit(value, { key: 'tc-rich' }); }
+    });
+    wrap.appendChild(rd.el);
+    return wrap;
+  }
   if (!simple) {
-    var ta = h('textarea', { class: 'ore-field ed-raw', rows: '3', spellcheck: 'false' });
+    var ta = h('textarea', { class: 'ore-field ed-raw ed-multiline', rows: '7', spellcheck: 'false' });
     ta.value = toSnbt(val, null, true);
     var err = h('div', { class: 'ed-err' });
     ta.addEventListener('change', function () {
@@ -257,6 +268,7 @@ function wText(sc, val, commit, ctx) {
     });
     wrap.appendChild(kHint(I18n.t("cadeditor.ui.forms.ced6d372cf"), 'hint'));
     wrap.appendChild(ta); wrap.appendChild(err);
+    growable(wrap);
     return wrap;
   }
   var cur = simple;
@@ -267,6 +279,24 @@ function wText(sc, val, commit, ctx) {
   var hex = h('input', { class: 'ore-field ed-in ed-hex', type: 'text', value: cur.color && cur.color.charAt(0) === '#' ? cur.color : '', placeholder: '#RRGGBB', maxlength: '7' });
   hex.addEventListener('change', function () { var t = hex.value.trim(); if (/^#[0-9a-fA-F]{6}$/.test(t)) { cur.color = t; paintSw(); emit('tc-color'); } else if (t === '') { delete cur.color; paintSw(); emit('tc-color'); } });
   rowC.appendChild(colorSwatches); rowC.appendChild(hex);
+  if (typeof kColorPickerPop === 'function') {
+    var picker = h('div', { class: 'ed-mini cp-more', title: I18n.t('cadeditor.ui.colorpicker.more_colors') }, [icon('pipette')]);
+    activate(picker, function () {
+      kColorPickerPop(picker, {
+        layers: ['text'],
+        gradient: false,
+        value: { text: cur.color ? rdLayerOf([{ color: cur.color }], 'color') : null },
+        sample: cur.text,
+        onApply: function (result) {
+          if (result.text === undefined) return;
+          if (!result.text) delete cur.color;
+          else cur.color = result.text.n || CP.hex6(result.text.rgb);
+          paintSw(); emit('tc-color');
+        }
+      });
+    });
+    rowC.appendChild(picker);
+  }
   var rowS = h('div', { class: 'ed-tcstyle' });
   function emit(k) { tcPreview(prev, tcPack(cur), ctx && ctx.baseColor); commit(tcPack(cur), { key: k || 'tc' }); }
   input.addEventListener('input', function () { cur.text = input.value; emit('tc-text'); });
@@ -329,7 +359,7 @@ function wColor(sc, val, commit) {
 
 /* ---------- 通用结构控件 ---------- */
 function wRaw(sc, val, commit) {
-  var ta = h('textarea', { class: 'ore-field ed-raw', rows: '4', spellcheck: 'false' });
+  var ta = h('textarea', { class: 'ore-field ed-raw ed-multiline', rows: '7', spellcheck: 'false' });
   ta.value = val === undefined ? '{}' : toSnbt(val, null, true);
   var err = h('div', { class: 'ed-err' });
   ta.addEventListener('change', function () { try { var p = parseSnbtUser(ta.value); err.textContent = ''; ta.classList.remove('bad'); commit(p, {}); } catch (e) { err.textContent = I18n.t("cadeditor.ui.forms.bb697960a0", (e.message)); ta.classList.add('bad'); } });

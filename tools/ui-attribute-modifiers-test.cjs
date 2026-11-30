@@ -26,9 +26,11 @@ function add(card, type) {
   card.el.querySelector('.k-add').fire('click');
   const entry = modal.querySelectorAll('.addrow').find(r => r.getAttribute('data-full') === type);
   assert(entry, type + ' is offered, including an already present type');
-  assert(!entry.classList.contains('locked'), 'existing attribute is not locked');
+  assert.equal(entry.querySelector('.k-tag')?.textContent, '已有', 'existing type keeps its badge');
+  assert(!entry.classList.contains('has'), 'existing attribute is not dimmed');
   assert(!entry.classList.contains('on'), 'adding starts with an empty selection');
   entry.fire('click');
+  assert(entry.classList.contains('on'), 'the badge does not prevent selecting an existing type');
   modal.querySelectorAll('.k-btn').find(b => b.textContent === '添加所选').fire('click');
 }
 
@@ -59,8 +61,12 @@ assert.equal(mods()[0].id, 'minecraft:base_attack_damage');
 assert.deepEqual(plain(mods()[1]), speed); assert.deepEqual(plain(mods()[2]), unknown);
 let text = c.nbtComponentText(c.Store.doc(), 'attribute_modifiers');
 assert(text.includes('9007199254740993L')); assert(text.includes('[B;1b,2b]'));
+const beforeAdding = plain(mods());
 add(card, 'minecraft:attack_damage');
 assert.equal(mods().length, 4); assert.equal(mods()[3].slot, 'mainhand');
+assert.deepEqual(plain(mods().slice(0, 3)), beforeAdding, 'confirm only appends; existing modifiers are unchanged');
+assert.equal(mods()[3].type, mods()[0].type);
+assert.notEqual(mods()[3].id, mods()[0].id);
 assert.equal(mods()[0].slot, 'head'); assert.equal(mods()[0].operation, 'add_multiplied_base');
 assert.deepEqual(plain(mods()[1]), speed); assert.deepEqual(plain(mods()[2]), unknown);
 select(card, 3, 1, 'offhand');

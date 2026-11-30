@@ -65,9 +65,17 @@ export async function run(h){
   });
  }
  await test('hotbar-mainhand-binding-survives-selection-change',async()=>{
+  await host('item replace entity LanEditor hotbar.0 with minecraft:paper 2');
   await host('item replace entity LanEditor hotbar.8 with minecraft:stone 7');await request('joiner','select',{slot:0});await delay(400);
-  const before=await owned();await page();await js('Store.set("custom_name",{text:"Inventory scope saved"});Store.setCount(4);true');await request('joiner','select',{slot:8});
-  const response=await apply(),after=await owned();assert.equal(await js('diffDoc(Store.doc()).length'),0);assert.equal(after.inventory[0].count,4);unchangedExcept(before,after,0);await close();await request('joiner','select',{slot:0});return {before,response,after};
+  const before=await owned();await page();await js('Store.set("custom_name",{text:"Scope"});Store.setCount(4);true');await request('joiner','select',{slot:8});
+  const response=await apply(),after=await owned();assert.equal(await js('diffDoc(Store.doc()).length'),0);assert.equal(after.inventory[0].count,4);assert.match(after.inventorySnbt[0],/Scope/);unchangedExcept(before,after,0);await close();await request('joiner','select',{slot:0});return {before,response,after};
+ });
+ await test('oversized-command-refused-before-send-with-draft-retained',async()=>{
+  const before=await owned(),attempts=(await client()).commandAttempts;await page();
+  await js('Store.set("custom_name",{text:"X".repeat(300)});true');
+  const response=await apply('rejected','command_too_long');
+  assert.equal(response.doc.comps.custom_name.text.length,300);assert.equal((await client()).commandAttempts,attempts);assert.deepEqual((await owned()).inventorySnbt,before.inventorySnbt);
+  await js('Store.undo();true');assert.equal(await js('diffDoc(Store.doc()).length'),0);await close();return {before,attempts,response};
  });
  await test('item-pending-document-reload-late-sync-never-saves-new-page-or-overwrites-B',async()=>{
   await page();await js('Store.setCount(5);true');await request('joiner','holdInventory');let evidence;

@@ -63,7 +63,10 @@ function create(opts) {
     querySelector(s) { return root.querySelector(s); }, querySelectorAll(s) { return root.querySelectorAll(s); }
   };
   root.ownerDoc = doc;
+  for (const id of ['win', 'topbar', 'screen', 'footer', 'modal-host', 'toasts']) { const e = doc.createElement('div'); e.id = id; if (id === 'win') e.className = 'ew'; root.appendChild(e); }
   const sent = [];
+  const listeners = new Map();
+  function emit(channel,...args) { for (const fn of listeners.get(channel) || []) fn(...args); }
   const win = { innerWidth: opts.width || 760, innerHeight: opts.height || 560, devicePixelRatio: 1, addEventListener() {}, removeEventListener() {} };
   const timers = [];
   const ctx = vm.createContext({
@@ -71,7 +74,7 @@ function create(opts) {
     requestAnimationFrame(fn) { timers.push({ fn, ms: 16 }); return timers.length; }, cancelAnimationFrame() {},
     setTimeout(fn, ms) { timers.push({ fn, ms: ms || 0 }); return timers.length; }, clearTimeout() {},
     setInterval(fn, ms) { timers.push({ fn, ms: ms || 0, repeat: true }); return timers.length; }, clearInterval() {},
-    oriel: { data: opts.data || {}, send(k, v) { sent.push([k, v]); return true; }, on() {} }
+    oriel: { data: opts.data || {}, send(k, v) { sent.push([k, v]); return true; }, on(channel,fn) { if (!listeners.has(channel)) listeners.set(channel,[]); listeners.get(channel).push(fn); } }
   });
   // 固定时间与随机数：快照要逐字相同
   vm.runInContext('Math.random = function () { return 0.5; }; var __t = 1700000000000; Date.now = function () { return __t; };', ctx);
@@ -82,9 +85,7 @@ function create(opts) {
   for (const f of files) { if (skip.has(f)) continue; vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f }); }
   // 整理版界面现在是默认布局；其余页面检查按原版布局跑，专门检查整理版的测试传 defaultLayout: true。
   if (!opts.defaultLayout) vm.runInContext("if (typeof Prefs !== 'undefined') Prefs.vals.experimentalSettingsLayout = false;", ctx);
-  // 页面骨架：#win / #topbar / #screen / #footer / #edbody 之类由 index.html 提供，这里手动放几个
-  for (const id of ['win', 'topbar', 'screen', 'footer', 'modal-host', 'toasts']) { const e = doc.createElement('div'); e.id = id; if (id === 'win') e.className = 'ew'; root.appendChild(e); }
-  return { c: ctx, doc, root, Element, sent, timers, dir, files };
+  return { c: ctx, doc, root, Element, sent, timers, dir, files, emit };
 }
 
 // DOM → 稳定文本：标签 + 类名 + 文字 + 少量关键属性；缩进表示层级
@@ -93,6 +94,7 @@ function serialize(el, depth, out, o) {
   const pad = '  '.repeat(depth);
   if (el.tagName === 'TEXT') { const t = el.textContent.trim(); if (t) out.push(pad + '"' + t + '"'); return; }
   const keep = ['title', 'role', 'placeholder', 'src', 'item', 'type', 'data-card', 'data-src', 'aria-expanded', 'data-ed-open'];
+  if (el.tagName === 'ITEM') keep.push('count','components');
   let line = pad + el.tagName.toLowerCase() + el.className.split(' ').filter(Boolean).sort().map(x => '.' + x).join('');
   // 悬停提示现在存在 data-tip 里（原生 title 不进 DOM）：快照仍照旧格式把它打印成 title=，提示文字继续被基线覆盖
   const attrs = keep.map(k => [k, k === 'title' ? (el.attrs['data-tip'] !== undefined ? el.attrs['data-tip'] : el.attrs.title) : el.attrs[k]]).filter(p => p[1] !== undefined && p[1] !== '').map(p => p[0] + '=' + JSON.stringify(String(p[1])));

@@ -104,6 +104,23 @@ public final class EditorPrefsTest {
             send(store, "windowMax", "true"); store.flush();
             check(new EditorPrefs.Store(path, now::get).read().equals(JsonParser.parseString("{\"windowMax\":true}")), "repair invalid file atomically");
 
+            String favorites = "[\"attackDamage\",\"attackSpeed\",\"auto:example:custom/setting\"]";
+            send(store, "settingFavorites", favorites);
+            store.flush();
+            var favoritesReloaded = new EditorPrefs.Store(path, now::get);
+            check(favoritesReloaded.read().get("settingFavorites").equals(JsonParser.parseString(favorites)), "favorites survive a restart");
+            for (String bad : new String[]{"true", "[null]", "[1]", "[\"attackDamage\",\"attackDamage\"]", "[\"invalid key\"]", "[\"" + "x".repeat(193) + "\"]"}) {
+                send(favoritesReloaded, "settingFavorites", bad);
+                check(favoritesReloaded.read().get("settingFavorites").equals(JsonParser.parseString(favorites)), "invalid favorites do not replace saved entries");
+            }
+            String reorderedFavorites = "[\"attackSpeed\",\"auto:example:custom/setting\",\"attackDamage\"]";
+            send(favoritesReloaded, "settingFavorites", reorderedFavorites);
+            favoritesReloaded.flush();
+            check(new EditorPrefs.Store(path, now::get).read().get("settingFavorites").equals(JsonParser.parseString(reorderedFavorites)), "favorite order survives disk round trip");
+            send(favoritesReloaded, "settingFavorites", "[]");
+            favoritesReloaded.flush();
+            check(new EditorPrefs.Store(path, now::get).read().getAsJsonArray("settingFavorites").isEmpty(), "clearing favorites persists");
+
             Path blocked = root.resolve("blocked"); Files.writeString(blocked, "file blocks directory");
             var retry = new EditorPrefs.Store(blocked.resolve("cadeditor-ui.json"), now::get);
             send(retry, "winW", "800"); retry.flush();

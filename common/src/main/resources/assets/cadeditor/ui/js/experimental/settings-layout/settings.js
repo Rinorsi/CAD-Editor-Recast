@@ -81,10 +81,49 @@ function settingsEntryMatches(e, q) {
   return kMatch(words + ' ' + e.base + ' ' + settingsEntryLabel(e) + ' ' + (SETTING_ATTRS[e.base] ? attrName(SETTING_ATTRS[e.base]) : ''), q);
 }
 function settingsEntryLabel(e) { return SETTING_TITLES[e.base] ? I18n.t(SETTING_TITLES[e.base]) : e.meta ? e.meta.name : e.base; }
-function settingsShowEntry(e, state) {
+function settingsFavoriteKeys() {
+  var keys = Prefs.get('settingFavorites', []);
+  return Array.isArray(keys) ? keys : [];
+}
+function settingsFavoriteButton(key) {
+  if (key.length > 192 || !/^[A-Za-z0-9_.:/-]+$/.test(key)) return null;
+  var icon = uiIcon('star', 16);
+  var button = h('div', { class:'setting-star', role:'button' }, [icon]);
+  function paint(on) {
+    var label = on ? I18n.t('cadeditor.ui.settings.unfavorite') : I18n.t('cadeditor.ui.settings.favorite');
+    button.classList.toggle('is-favorite', on);
+    button.setAttribute('aria-pressed', String(on));
+    button.setAttribute('aria-label', label);
+    setTip(button, label);
+  }
+  paint(settingsFavoriteKeys().indexOf(key) >= 0);
+  activate(button, function (event) {
+    event.stopPropagation();
+    var keys = settingsFavoriteKeys().slice(), index = keys.indexOf(key);
+    if (index >= 0) keys.splice(index, 1);
+    else {
+      if (keys.length >= 64) { toast(I18n.t('cadeditor.ui.settings.favorites_limit', 64), 'warn'); return; }
+      keys.push(key);
+    }
+    Prefs.set('settingFavorites', keys);
+    paint(index < 0);
+    if (settingsState().filter === 'favorites') drawItemSettings($('edbody'));
+  });
+  return button;
+}
+function settingsFavoriteOverlay(icon, key) {
+  var button = settingsFavoriteButton(key);
+  if (button) { icon.classList.add('setting-star-slot'); icon.appendChild(button); }
+  return icon;
+}
+function settingsMarkFavorite(card, key) {
+  var head = card.el.querySelector('.k-chead'), icon = head && head.querySelector('.k-cico');
+  if (icon && icon.parentNode === head) settingsFavoriteOverlay(icon, key);
+}
+function settingsShowEntry(e, state, favorites) {
   if (!settingsEntryMatches(e, state.query)) return false;
+  if (state.filter === 'favorites') return (favorites || settingsFavoriteKeys()).indexOf(e.key) >= 0;
   if (state.query || state.filter === 'all' || state.reveal && e.cids.indexOf(state.reveal) >= 0) return true;
-  if (state.filter === 'modified') return e.modified;
   return e.present || e.customized || e.modified || e.suggested;
 }
 function settingsCompactHeader(top) {
@@ -124,16 +163,19 @@ function settingsNav() {
     else state.navSections.push(s);
   });
   state.navSections.forEach(function (s) {
-    var b = h('div', {class:'ed-tab setting-jump'}, [h('span', {text:s.label})]);
+    var b = h('div', {class:'ed-tab setting-jump',title:s.label}, [h('span', {text:s.label})]);
     activate(b, function () { settingsJump(s.el); }); host.appendChild(b); s.nav = b;
   });
 }
 function settingsUpdateLocation() {
   var body = $('edbody'); if (!body) return;
-  var state = settingsState(), sections = state.navSections || [], top = body.getBoundingClientRect().top + 30, current = sections[0];
-  sections.forEach(function (s) { if (s.el.style.display !== 'none' && (!s.section || s.section.el.style.display !== 'none') && s.el.getBoundingClientRect().top <= top) current = s; });
+  var state = settingsState(), sections = state.navSections || [], top = body.getBoundingClientRect().top + 30, current = null;
+  sections.forEach(function (s) {
+    if (s.el.style.display === 'none' || s.section && s.section.el.style.display === 'none') return;
+    if (!current || body.scrollTop > 0 && s.el.getBoundingClientRect().top <= top) current = s;
+  });
   sections.forEach(function (s) { if (s.nav) s.nav.classList.toggle('on', s === current); });
-  if (current && current.nav && current.nav.parentNode) { var strip = current.nav.parentNode, left = current.nav.offsetLeft, right = left + current.nav.offsetWidth; if (left < strip.scrollLeft) strip.scrollLeft = Math.max(0,left - 8); else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = right - strip.clientWidth + 8; }
+  if (current && current.nav && current.nav.parentNode) edTabsFit(current.nav.parentNode);
 }
 function settingsToolbar(item) {
   var host = $('edtools'); if (!host) return; clear(host); host.classList.remove('code-tools'); host.classList.add('settings-tools'); host.style.display = '';
@@ -149,7 +191,7 @@ function settingsToolbar(item) {
   var navStrip = h('div', {class:'setting-nav ed-tabs',id:'setting-nav'}); if (typeof edTabsScroll === 'function') edTabsScroll(navStrip);
   var navRow = h('div', {class:'setting-navrow'}, [navStrip]);
   if (item) {
-    var modes = [{v:'current',label:I18n.t('cadeditor.ui.settings.current')},{v:'all',label:I18n.t('cadeditor.ui.settings.all')},{v:'modified',label:I18n.t('cadeditor.ui.settings.modified')}];
+    var modes = [{v:'current',label:I18n.t('cadeditor.ui.settings.current')},{v:'all',label:I18n.t('cadeditor.ui.settings.all')},{v:'favorites',label:I18n.t('cadeditor.ui.settings.favorites'),icon:'star'}];
     top.appendChild(kBtn(I18n.t('cadeditor.ui.settings.add'), openAddSetting, {icon:'plus'}));
     navRow.appendChild(kSeg(modes,state.filter,function (v) { state.filter = v; drawItemSettings($('edbody')); }).el);
   }
@@ -159,6 +201,7 @@ function settingsToolbar(item) {
 function settingsMissing(e) {
   var c = e.meta, cid = e.cids[0];
   var row = h('div', {class:'setting-missing','data-setting-key':e.key,'data-component':cid || ''});
+  row.appendChild(settingsFavoriteOverlay(h('div', { class:'k-cico' }, [uiIcon(settingsGroup(e.group).icon, 16)]), e.key));
   row.appendChild(h('span',{class:'setting-missing-name',text:settingsEntryLabel(e)}));
   row.appendChild(h('span',{class:'setting-missing-state',text:I18n.t('cadeditor.ui.settings.absent')}));
   if (cid && c) row.appendChild(kBtn(I18n.t('cadeditor.ui.settings.add'),function () { addSetting(cid); },{icon:'plus'}));
@@ -176,37 +219,80 @@ function settingsPresetToggle(card) {
   activate(toggle, function () { card.el.classList.toggle('presets-open'); });
   row.appendChild(toggle);
 }
+function settingsSortFavorites(body, entries, renderEntry) {
+  var keys = settingsFavoriteKeys();
+  entries.sort(function (a, b) { return keys.indexOf(a.key) - keys.indexOf(b.key); });
+  var section = settingsSection(body, 'favorites', I18n.t('cadeditor.ui.settings.favorites'), 'star');
+  var list = h('div', { class:'setting-favorites-list k-sortlist' });
+  section.appendChild(list);
+  function saveOrder() {
+    var visible = Array.prototype.map.call(list.children, function (row) { return row.getAttribute('data-favorite-key'); });
+    var next = 0;
+    var ordered = settingsFavoriteKeys().map(function (key) { return visible.indexOf(key) < 0 ? key : visible[next++]; });
+    Prefs.set('settingFavorites', ordered);
+  }
+  entries.forEach(function (entry) {
+    var row = h('div', { class:'setting-favorite-row k-srow', 'data-favorite-key':entry.key });
+    var content = h('div', { class:'setting-favorite-content' });
+    if (!renderEntry(content, entry)) return;
+    if (entries.length > 1) {
+      var grip = kGrip(), label = I18n.t('cadeditor.ui.settings.favorites_reorder');
+      setTip(grip, label);
+      grip.setAttribute('tabindex', '0');
+      grip.setAttribute('aria-label', label);
+      grip.addEventListener('keydown', function (event) {
+        var step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+        if (!step) return;
+        event.preventDefault(); event.stopPropagation();
+        var rows = list.children, index = Array.prototype.indexOf.call(rows, row), target = rows[index + step];
+        if (!target) return;
+        list.insertBefore(row, step < 0 ? target : target.nextSibling);
+        grip.focus();
+        saveOrder();
+      });
+      row.appendChild(grip);
+    }
+    row.appendChild(content); list.appendChild(row);
+  });
+  kSortable(list, { holdMs: 240, onMove: saveOrder });
+}
 function drawItemSettings(body) {
   if (!body) return;
   var state = settingsState(), top = body.scrollTop, kind = kindOfItem(Store.doc().id);
-  var entries = itemSettingEntries(kind).filter(function (e) { return settingsShowEntry(e,state); });
+  var favorites = settingsFavoriteKeys(), favoriteView = state.filter === 'favorites';
+  var entries = itemSettingEntries(kind).filter(function (e) { return settingsShowEntry(e,state,favorites); });
   /* Current view lists what the item has; features it lacks live behind the add button. */
   var hideMissing = !state.query && state.filter === 'current', hidden = 0;
   if (hideMissing) entries = entries.filter(function (e) { if (settingsIsMissing(e)) { hidden++; return false; } return true; });
   clear(body); body.classList.add('settings-body'); state.sections = []; state.cards = []; state.world = false;
   UI.page = {tab:tabsOfKind(kind)[0],cards:state.cards};
-  SETTING_GROUPS.forEach(function (g) {
+  function renderEntry(section, e) {
+    if (e.content) {
+      var icon = settingsFavoriteOverlay(h('div', { class:'k-cico' }, [uiIcon(settingsGroup(e.group).icon, 16)]), e.key);
+      section.appendChild(h('div',{class:'setting-progress-row','data-setting-key':e.key},[icon,h('span',{class:'grow',text:settingsEntryLabel(e)}),kBtn(I18n.t('cadeditor.ui.settings.open'),function () { UI.tab='content';drawTabbar();drawTabBody(); },{icon:'forward'})]));
+      return true;
+    }
+    if (settingsIsMissing(e)) { section.appendChild(settingsMissing(e)); return true; }
+    var card; SETTINGS_BUILD = !!SETTING_INLINE[e.base];
+    try { card = makeCard(e.spec); } finally { SETTINGS_BUILD = false; }
+    if (!card) return false;
+    settingsMarkIncomplete(card);
+    try { card.update(); } catch (error) { if (typeof EditorDiag !== 'undefined') EditorDiag.error('settings.card.update',error); }
+    card.el.setAttribute('data-setting-key', e.key); card.el.setAttribute('data-component',e.cids.join(' '));
+    card.el.classList.add('setting-card');
+    settingsMarkFavorite(card, e.key);
+    if (SETTING_INLINE[e.base]) { card.el.classList.add('setting-inline'); card.onHead = function () { return true; }; settingsPresetToggle(card); }
+    section.appendChild(card.el); state.cards.push(card);
+    if (state.reveal && e.cids.indexOf(state.reveal) >= 0) { card.el.classList.add('setting-flash'); state.target = card.el; }
+    return true;
+  }
+  if (favoriteView && entries.length) settingsSortFavorites(body, entries, renderEntry);
+  if (!favoriteView) SETTING_GROUPS.forEach(function (g) {
     var list = entries.filter(function (e) { return e.group === g.id; }); if (!list.length) return;
     var section = settingsSection(body,g.id,I18n.t(g.key),g.icon);
-    list.forEach(function (e) {
-      if (e.content) {
-        section.appendChild(h('div',{class:'setting-progress-row','data-setting-key':e.key},[h('span',{class:'grow',text:settingsEntryLabel(e)}),kBtn(I18n.t('cadeditor.ui.settings.open'),function () { UI.tab='content';drawTabbar();drawTabBody(); },{icon:'forward'})]));
-        return;
-      }
-      if (settingsIsMissing(e)) { section.appendChild(settingsMissing(e)); return; }
-      var card; SETTINGS_BUILD = !!SETTING_INLINE[e.base];
-      try { card = makeCard(e.spec); } finally { SETTINGS_BUILD = false; }
-      if (!card) return;
-      settingsMarkIncomplete(card);
-      try { card.update(); } catch (e) { if (typeof EditorDiag !== 'undefined') EditorDiag.error('settings.card.update',e); }
-      card.el.setAttribute('data-setting-key', e.key); card.el.setAttribute('data-component',e.cids.join(' '));
-      card.el.classList.add('setting-card');
-      if (SETTING_INLINE[e.base]) { card.el.classList.add('setting-inline'); card.onHead = function () { return true; }; settingsPresetToggle(card); }
-      section.appendChild(card.el); state.cards.push(card);
-      if (state.reveal && e.cids.indexOf(state.reveal) >= 0) { card.el.classList.add('setting-flash'); state.target = card.el; }
-    });
+    list.forEach(function (e) { renderEntry(section, e); });
   });
-  if (!state.sections.length) body.appendChild(xEmpty(I18n.t('cadeditor.ui.settings.empty')));
+  if (!state.sections.length) body.appendChild(xEmpty(I18n.t(favoriteView && !state.query ? 'cadeditor.ui.settings.favorites_empty' : 'cadeditor.ui.settings.empty')));
   if (hidden) body.appendChild(h('div',{class:'setting-more'},[kBtn(I18n.t('cadeditor.ui.settings.add') + ' · ' + hidden,openAddSetting,{icon:'plus'})]));
   settingsNav(); settingsUpdateLocation();
   body.scrollTop = state.query ? 0 : top;

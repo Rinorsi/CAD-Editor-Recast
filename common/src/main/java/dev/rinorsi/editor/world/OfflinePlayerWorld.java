@@ -13,7 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 final class OfflinePlayerWorld {
     private OfflinePlayerWorld() {}
     static void route(ServerPlayer actor,JsonObject request,EditorPolicy policy,WorldEditSessions sessions,Consumer<JsonObject> sink){
-        policy.requirePlayerEdit(actor);
+        policy.require(actor, dev.rinorsi.editor.EditorPermission.PLAYER_OFFLINE, "player_forbidden");
         var server=actor.level().getServer();var supplied=StackCodec.object(request,"slot");
         UUID uuid=UUID.fromString(StackCodec.string(supplied,"uuid"));String op=StackCodec.string(request,"op"),id=StackCodec.string(request,"requestId");
         if(!Set.of("open","apply","undo").contains(op))EditorSessions.fail("invalid_request",EditorI18n.tr("cadeditor.message.offlineplayerworld.4a6d9aebd2"));

@@ -1,0 +1,11 @@
+.ia-entry { align-self: flex-start; margin-top: 4px; }
+.ia-win { width: min(620px, calc(100vw - 24px)); }
+.ia-body { display: flex; flex-direction: column; gap: 5px; }
+.ia-pick { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ia-file { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ia-form { display: flex; flex-direction: column; gap: 4px; }
+.ia-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ia-l { flex: none; width: 92px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ia-reasons { display: flex; flex-direction: column; gap: 2px; }
+.ia-prev { max-height: 240px; overflow: auto; padding: 4px 6px; background: #100010; line-height: 9px; white-space: pre; }
+.ia-line { white-space: pre; min-height: 9px; }

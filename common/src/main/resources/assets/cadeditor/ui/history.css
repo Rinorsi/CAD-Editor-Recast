@@ -1,0 +1,29 @@
+.hs-filters { display: flex; flex-direction: column; gap: 5px; }
+.hs-frow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.hs-frow .k-sbox { flex: 1 1 160px; min-width: 120px; width: auto; }
+.hs-frow .k-sbox > .k-input { flex: 1; min-width: 60px; }
+.hs-who { width: 120px; }
+.hs-row { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 6px; cursor: pointer; border-bottom: 1px solid var(--ln); white-space: nowrap; overflow: hidden; }
+.hs-row:hover { background: var(--s3); }
+.hs-row.on { background: var(--s4); }
+.hs-id { flex: none; width: 46px; color: var(--tx3); }
+.hs-time { flex: none; color: var(--tx3); white-space: nowrap; }
+.hs-actor { flex: none; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--info); }
+.hs-action { flex: none; color: var(--tx); white-space: nowrap; }
+.hs-target { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tx2); }
+.hs-tags { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ench); }
+.hs-noted { flex: none; -mc-tint: var(--tx3); }
+.hs-badge { flex: none; align-self: center; padding: 0 4px; border: 1px solid var(--edge); white-space: nowrap; }
+.hs-badge.hs-o-ok { color: var(--acc2); }
+.hs-badge.hs-o-pending, .hs-badge.hs-o-note, .hs-badge.hs-o-rejected { color: var(--warn); }
+.hs-badge.hs-o-denied { color: var(--bad); }
+.hs-oseg .hs-o-ok > .o-ico { -mc-tint: var(--acc2); }
+.hs-oseg .hs-o-pending > .o-ico, .hs-oseg .hs-o-note > .o-ico, .hs-oseg .hs-o-rejected > .o-ico { -mc-tint: var(--warn); }
+.hs-oseg .hs-o-denied > .o-ico { -mc-tint: var(--bad); }
+.hs-detail { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px 8px 20px; background: var(--s2); border-bottom: 1px solid var(--ln); }
+.hs-field { display: flex; gap: 8px; align-items: flex-start; }
+.hs-field > b { flex: none; width: 72px; color: var(--tx3); font-weight: normal; }
+.hs-field > span { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-all; }
+.hs-field > .hs-note, .hs-field > .hs-taginput { flex: 1; min-width: 0; }
+.hs-note { min-height: 48px; height: 56px; }
+.hs-filter { color: var(--tx2); word-break: break-all; }

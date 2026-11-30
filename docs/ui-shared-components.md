@@ -40,7 +40,7 @@
 
 | 组件 | 用途与参数 |
 | --- | --- |
-| `kSlotGrid(cfg)` | 一片格子，带点开改物品、右键菜单、拖动对换、双击拿起（点另一格放下，Esc 取消）。`cfg = { indices, cols, col, fluid, tight, bare, stackOf(i), titleOf, ghostOf, clsOf, set(i,视图), edit, menu, ref, redraw, plain, dnd:false }`；返回元素，`grid.repaint()`、`grid.cells[i]` |
+| `kSlotGrid(cfg)` | 一片格子，单击立即编辑，右键打开菜单，按住拖到另一格移动或对换；拖动后不会误开编辑窗。`cfg = { indices, cols, col, fluid, tight, bare, stackOf(i), titleOf, ghostOf, clsOf, set(i,视图), edit, menu, ref, redraw, plain, dnd:false }`；返回元素，`grid.repaint()`、`grid.cells[i]` |
 | `kStackPop(anchor, cur, o)` | 点开格子后的小窗：选物品 / 数量 / 清空。`o = { pick:false, onPick, onStack, onCount, onClear, clearLabel, countLabel, plain, width, maxHeight }` |
 | `kItemBtn(cur, onClick, placeholder)` | 「选择物品」按钮 |
 | `kSlotPaint(cell, st, title, o)` | 一格的画法。`o.plain:true` 保持旧外观（不加光池和稀有度发光） |

@@ -45,6 +45,8 @@ public final class EntityWorldEditTest {
         effectRow.putByte("amplifier",(byte)1);check(!WorldNbt.revision(effect).equals(WorldNbt.revision(ticking)),"effect amplifier concurrent edit conflicts");
         var stand=create(net.minecraft.world.entity.EntityTypes.ARMOR_STAND);var pose=edit(stand,"{pose:{Head:[10,20,30],Body:[0,15,0],LeftArm:[-90,0,0],RightArm:[90,0,0],LeftLeg:[0,0,-10],RightLeg:[0,0,10],ShowArms:true,Small:true,Marker:true,Invisible:true,NoBasePlate:true},equipment:[{slot:'mainhand',stack:{id:'minecraft:stick',count:1,comps:{},removed:{}}}]}");
         check(pose.getCompound("Pose").orElseThrow().size()==6,"six poses");check(pose.getBoolean("Small").orElseThrow(),"small stand");
+        var locked=edit(stand,"{pose:{DisabledSlots:1073807361}}");check(locked.getInt("DisabledSlots").orElseThrow()==1073807361,"stand slot locks retain other bits");
+        reject(()->edit(stand,"{pose:{DisabledSlots:1.5}}"),"stand lock integer guard");
         reject(()->edit(stand,"{pose:{Head:[1,2]}}"),"pose wrong arity");reject(()->edit(stand,"{pose:{ShowArms:2}}"),"flag bool guard");reject(()->edit(stand,"{equipment:[{slot:'unknown',stack:{empty:true}}]}"),"slot guard");
         capture("armor_stand",stand,pose);
         for(var type:List.of(net.minecraft.world.entity.EntityTypes.ITEM_FRAME,net.minecraft.world.entity.EntityTypes.GLOW_ITEM_FRAME)){var frame=create(type);var saved=edit(frame,"{item_frame:{item:{id:'minecraft:diamond',count:1,comps:{},removed:{}},ItemRotation:7,Invisible:true,Fixed:true,ItemDropChance:0.5}}");check(saved.getByte("ItemRotation").orElseThrow()==7,"frame rotation");reject(()->edit(frame,"{item_frame:{ItemRotation:8}}"),"frame rotation bound");capture(type.toString(),frame,saved);}

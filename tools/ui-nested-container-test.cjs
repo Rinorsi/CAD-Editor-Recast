@@ -4,10 +4,11 @@ c.Store.open({id:'minecraft:shulker_box',comps:{container:c.parseSnbtUser('[{slo
 c.rebuild();const parent=c.Store.doc(),before=c.snapOf(parent), history=parent.hist, screen=t.doc.getElementById('screen');
 let card=c.CARDS.container();screen.appendChild(card.el);const parentBody=t.doc.getElementById('edbody');parentBody.scrollTop=123;c.UIOpen.example=true;
 const click=(root,text)=>{const b=root.querySelectorAll('.k-btn').find(b=>b.textContent===text);assert(b,'button '+text);b.fire('click');};
-function slotOpen(cell){c.WE_DND.last=null;cell.fire('click');t.timers[c.WE_DND.timer-1].fn();}
-function enterContainer(){slotOpen(card.el.querySelectorAll('.slot')[2]); click(t.doc.getElementById('overlays'),'编辑物品');assert(c.NestedItem);assert.equal(c.Store.doc().id,'minecraft:bundle');}
+const editItem=c.I18n.t('cadeditor.ui.cards3.7f559289d4');assert.notEqual(editItem,'cadeditor.ui.cards3.7f559289d4');
+function slotOpen(cell){cell.fire('click');}
+function enterContainer(){slotOpen(card.el.querySelectorAll('.slot')[2]); click(t.doc.getElementById('overlays'),editItem);assert(c.NestedItem);assert.equal(c.Store.doc().id,'minecraft:bundle');}
 enterContainer();c.Store.setCount(7);c.finishNestedItem(false);assert.strictEqual(c.Store.doc(),parent);assert.equal(c.snapOf(parent),before);assert.strictEqual(parent.hist,history);assert.strictEqual(t.doc.getElementById('edbody'),parentBody);assert.equal(parentBody.scrollTop,123);
-enterContainer();const childDoc=c.Store.doc();let bundle=c.CARDS.bundle();t.doc.getElementById('edbody').appendChild(bundle.el);slotOpen(bundle.el.querySelector('.slot'));click(t.doc.getElementById('overlays'),'编辑物品');
+enterContainer();const childDoc=c.Store.doc();let bundle=c.CARDS.bundle();t.doc.getElementById('edbody').appendChild(bundle.el);slotOpen(bundle.el.querySelector('.slot'));click(t.doc.getElementById('overlays'),editItem);
 assert.equal(c.Store.doc().id,'minecraft:paper');assert(c.NestedItem.parent);assert.match(c.nbtComponentText(c.Store.doc(),'custom_data'),/9007199254740993L/);
 c.Store.setCount(5);c.finishNestedItem(true);assert.strictEqual(c.Store.doc(),childDoc);assert.equal(c.Ctx.get('bundle_contents')[0].count,5);assert.equal(c.Store.doc().count,1);
 c.finishNestedItem(true);assert.strictEqual(c.Store.doc(),parent);assert.strictEqual(parent.hist,history);assert.equal(c.UIOpen.example,true);assert.equal(parentBody.scrollTop,123);

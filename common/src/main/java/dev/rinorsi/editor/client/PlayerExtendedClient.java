@@ -53,7 +53,7 @@ public final class PlayerExtendedClient {
         boolean reserved=false;
         try{
             var r=queued.message;
-            if(!ClientPlatform.get().canSend(EditorPackets.Request.TYPE))throw new EditorSessions.Failure("UNAVAILABLE",EditorI18n.tr("cadeditor.message.playerextendedclient.bdd4f57a44"));
+            if(!ServerLink.connected())throw new EditorSessions.Failure("UNAVAILABLE",EditorI18n.tr("cadeditor.message.playerextendedclient.bdd4f57a44"));
             String action=StackCodec.string(r,"action"),view=r.has("view")?StackCodec.string(r,"view"):"";
             if(!r.has("target"))r.add("target",new JsonObject());var target=StackCodec.object(r,"target");
             if(!target.has("uuid"))target.addProperty("uuid",Minecraft.getInstance().player.getStringUUID());

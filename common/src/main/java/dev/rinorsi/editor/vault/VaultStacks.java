@@ -28,7 +28,15 @@ public final class VaultStacks {
     String translated =
         net.minecraft.network.chat.Component.translatable(stack.getItem().getDescriptionId())
             .getString();
+    var lore = new StringBuilder();
+    var component = stack.get(DataComponents.LORE);
+    if (component != null) for (var line : component.lines()) {
+      if (!lore.isEmpty() && lore.length() < 1024) lore.append(' ');
+      if (lore.length() >= 1024) break;
+      String text = line.getString();
+      lore.append(text, 0, Math.min(text.length(), 1024 - lore.length()));
+    }
     return new VaultStore.Validated(
-        canonical, stack.getHoverName().getString(), translated, summary);
+        canonical, stack.getHoverName().getString(), translated, summary, lore.toString());
   }
 }

@@ -1,0 +1,23 @@
+{
+  "version": 3,
+  "entries": [
+    {
+      "id": "853d08c3-813e-4384-9ce1-a9ff43b4603a",
+      "kind": "item",
+      "name": "Legacy typed item",
+      "tags": ["legacy"],
+      "note": "Vault format 3 regression fixture",
+      "created": 1,
+      "updated": 1,
+      "mcDataVersion": 4325,
+      "modVersion": "0.99.9",
+      "stack": {
+        "id": "minecraft:paper",
+        "count": 3,
+        "comps": { "custom_data": { "flag": 1 } },
+        "removed": {},
+        "component_snbt": { "custom_data": "{flag:1b,exact:9007199254740993L,unknown:[L;7L,8L]}" }
+      }
+    }
+  ]
+}

@@ -9,6 +9,8 @@ import { parseSnbt, assertSubset } from './effects.nbt.mjs';
 // A real loopback WebSocket server, with no npm install and no Minecraft process.
 const requests = [], sockets = new Set();
 let blockNbt = '{Items:[{Slot:0b,id:"minecraft:stick",count:1,components:{"minecraft:custom_model_data":{floats:[7.0f]}}}]}';
+let readBlock = () => ({ blockEntity: { nbt: blockNbt } });
+let player = {};
 const server = createServer();
 function send(socket, value) {
   const body = Buffer.from(typeof value === 'string' ? value : JSON.stringify(value));
@@ -39,7 +41,7 @@ server.on('upgrade', (request, socket) => {
       if (m.method === 'disconnect') { socket.destroy(); return; }
       if (m.method === 'malformed') { send(socket, '{broken'); continue; }
       if (m.method === 'error') { send(socket, { id: m.id, error: { code: -1, message: 'fixture rejection' } }); continue; }
-      const result = m.method === 'snapshot' ? { guiWidth: 640, guiHeight: 400 } : m.method === 'block' ? { blockEntity: { nbt: blockNbt } } : m.params;
+      const result = m.method === 'snapshot' ? { guiWidth: 640, guiHeight: 400 } : m.method === 'block' ? readBlock(m.params) : m.method === 'player' ? player : m.params;
       if (m.method === 'slow') setTimeout(() => send(socket, { id: m.id, result }), 25);
       else send(socket, { id: m.id, result });
     }
@@ -71,13 +73,59 @@ try {
   blockNbt = '{Items:[]}';
   await assert.rejects(runner.effect(plan('quick', 'custom-model')[0]), /expected=\[7\]/);
   assert.equal(requests.at(-1).method, 'block');
+  const [commandCase] = plan('quick', 'block-command-execution');
+  const { trigger, expected } = commandCase.effect;
+  let savedText = commandCase.edit.value;
+  let markerBefore = 'minecraft:stone', markerAfter = expected;
+  let commandStart = requests.length;
+  readBlock = params => {
+    assert.equal(params.source, 'server');
+    if (params.x === 0) return { id: 'minecraft:command_block', blockEntity: { nbt: '{Command:' + JSON.stringify(savedText) + '}' } };
+    assert.deepEqual(params, { ...commandCase.effect.marker, source: 'server' });
+    const triggered = requests.slice(commandStart).some(request => request.method === 'command' && request.params.command === trigger);
+    return { id: triggered ? markerAfter : markerBefore };
+  };
+  await runner.effect(commandCase);
+  assert.deepEqual(requests.slice(commandStart).map(request => request.method), ['block', 'block', 'command', 'waitFor', 'block']);
+  commandStart = requests.length;
+  savedText = '';
+  await assert.rejects(runner.effect(commandCase), /server command: expected=/);
+  assert.deepEqual(requests.slice(commandStart).map(request => request.method), ['block']);
+  commandStart = requests.length;
+  savedText = commandCase.edit.value;
+  markerBefore = expected;
+  await assert.rejects(runner.effect(commandCase), /saving must not execute/);
+  assert.deepEqual(requests.slice(commandStart).map(request => request.method), ['block', 'block']);
+  commandStart = requests.length;
+  markerBefore = markerAfter = 'minecraft:stone';
+  await assert.rejects(runner.effect(commandCase), /command effect on server/);
+  assert.match(runner.steps.at(-1).error, /command effect on server/);
+  const [signCase] = plan('quick', 'block-sign');
+  const { front, back } = signCase.effect;
+  let signBack = { ...back, messages: front.messages };
+  readBlock = params => {
+    assert.deepEqual(params, { x: 0, y: -60, z: 3, source: 'server' });
+    return { id: 'minecraft:oak_sign', blockEntity: { nbt: JSON.stringify({ front_text: front, back_text: signBack }) } };
+  };
+  await assert.rejects(runner.effect(signCase), /server sign back\.messages\[0\]/);
+  signBack = { ...back, color: front.color };
+  await assert.rejects(runner.effect(signCase), /server sign back\.color/);
+  const [bottleCase] = plan('quick', 'ominous-bottle-amplifier');
+  player = { inventory: [], effects: [{ id: 'minecraft:bad_omen', amplifier: 3 }] };
+  await runner.effect(bottleCase);
+  player.effects[0].amplifier = 0;
+  await assert.rejects(runner.effect(bottleCase), /effect amplifier: expected=3 actual=0/);
+  player.effects[0].amplifier = 3;
+  player.inventory = [{ slot: 0, item: 'minecraft:glass_bottle' }];
+  await assert.rejects(runner.effect(bottleCase), /use remainder/);
+  console.log('PASS effects assertions: server command readback, activation order, premature/missing effects and incorrect sign back text/color');
   assertSubset(parseSnbt('{a:1b,b:[I;1,2],c:"hello"}'), { a: 1, b: [1, 2], c: 'hello' });
   assert.throws(() => parseSnbt('{a:9007199254740993L}'), /Unsupported SNBT/);
   assert.throws(() => parseSnbt('{a:1} trailing'), /Unsupported SNBT/);
   await assert.rejects(client.call('disconnect'), /connection (closed|error)/); client.close();
   client = await new MCTest(url).connect(); await assert.rejects(client.call('malformed'), /Malformed MCTest JSON/);
   const quick = plan('quick'), full = plan('full');
-  assert.equal(quick.length, 32); assert.equal(new Set(quick.flatMap(c => c.components)).size, 25);
+  assert.equal(quick.length, 35); assert.equal(new Set(quick.flatMap(c => c.components)).size, 27);
   assert.equal(new Set(full.flatMap(c => c.components)).size, 107);
   validateControls(full); assert.throws(() => plan('quick', 'missing-case'), /Unknown case/);
   assert.equal(patchWorld('{ Health: 10.0f, UUID:[I;1,2,3,4] }', { replace: { pattern: '(Health\\s*:\\s*)[0-9.fFdD]+', value: '$16.0f' } }), '{Health:6.0f,UUID:[I;1,2,3,4]}');

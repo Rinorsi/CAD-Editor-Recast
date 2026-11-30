@@ -38,7 +38,9 @@ var OrganizedSettings = (function (global) {
   var hadCommandView = !!$('ed-command-preview');
   migrateStackRoute();
   if (typeof weDndReset === 'function') weDndReset();   // 上一页的格子和拿起状态不带过来
-  var body = clear($('edbody')), d = Store.doc(), kind = kindOfItem(d.id);
+  var body = clear($('edbody')), d = Store.doc(), kind = kindOfItem(d.id);
+  if (KPop.owner && !inDocument(KPop.owner)) kPopClose();
+
   var tabs = tabsOfKind(kind); resolveInitialItemTab(tabs);
   var tab = tabs.filter(function (t) { return t.id === UI.tab; })[0];
   if (!tab) { tab = tabs.filter(function (t) { return t.id !== 'item-stack'; })[0]; UI.tab = tab.id; drawTabbar(); }
@@ -138,7 +140,8 @@ var OrganizedSettings = (function (global) {
   tabbar.classList.remove('dense');   // 和物品页一样：4 页以上只留当前页的名字，其余只显示图标
   var tools = h('div', { class: 'ed-tools', id: 'edtools' });
   right.appendChild(edTabsScroll(tabbar)); right.appendChild(tools); right.appendChild(body);
-  host.appendChild(hero); host.appendChild(makeSplit()); host.appendChild(right); ensureResize();
+  host.appendChild(hero); host.appendChild(makeSplit(hero)); host.appendChild(right); ensureResize();
+
   setTimeout(function () { edTabsFit(tabbar); }, 0);
   weHero();
   weTabBody(body);
@@ -218,7 +221,9 @@ var OrganizedSettings = (function (global) {
     var previousReads = ComponentReads, reads = {}; ComponentReads = reads;
     var real; try { real = lz.f.apply(null, lz.args); } finally { ComponentReads = previousReads; }
     if (!real) return;
-    ['data-setting-key','data-component'].forEach(function (key) { var value = stub.el.getAttribute(key); if (value !== null) real.el.setAttribute(key,value); });
+    ['data-setting-key','data-component'].forEach(function (key) { var value = stub.el.getAttribute(key); if (value !== null) real.el.setAttribute(key,value); });    var settingKey = real.el.getAttribute('data-setting-key');
+    if (settingKey) settingsMarkFavorite(real, settingKey);
+
     if (stub.el.classList.contains('setting-card')) real.el.classList.add('setting-card');    settingsMarkIncomplete(real);
 
     real.depends = real.depends || {}; Object.keys(reads).forEach(function (cid) { real.depends[cid] = true; });
@@ -296,7 +301,11 @@ var OrganizedSettings = (function (global) {
   if ($('detailwin') && (kinds || []).indexOf('component_schema') >= 0) (UI.detailRefresh || []).forEach(function (refresh) { refresh(); });
   if (typeof weActive === 'function' && weActive()) { if ((kinds || []).some(function (k) { return k === 'item_defaults_one' || k === 'item_meta_one' || k === 'item_meta'; })) { drawWorldTop(); drawWorldFoot(); } return; }
   if (!Store.docs.length || (typeof weActive === 'function' && weActive())) return;
-  if (settingsDeferRefresh(function () { redrawRegistryPage(['component_schema','item_meta_one']); })) return;
+  if (settingsDeferRefresh(function () { redrawRegistryPage(['component_schema','item_meta_one']); })) {
+    if (UI.windowCategory !== windowCategory()) applyWinStyle();
+    return;
+  }
+
   /* 有窗口开着时不重画；窗口关掉之前每秒再试一次，别让数据到了却一直没刷新 */
   if ($('modal')) {
     UI.regDeferKinds = (UI.regDeferKinds || []).concat(kinds || []);
@@ -307,11 +316,15 @@ var OrganizedSettings = (function (global) {
   var refreshShell = (kinds || []).some(function (kind) { return meta.indexOf(kind) >= 0; });
   /* 不管收到的是哪类数据：只要这件物品现在判定的类别和顶部分页画的时候不一样，就必须重画分页 */
   if (UI.shellKind !== kindOfItem(Store.doc().id)) refreshShell = true;
-  if (refreshShell) { drawHero(); drawTabbar(); }
+  var categoryChanged = UI.windowCategory !== windowCategory();
+  if (categoryChanged) applyWinStyle();
+  if (refreshShell) { drawHero(); drawTabbar(); }
+
   // Numeric capabilities update in place. Do not destroy an input containing a
   // pending NaN/Infinity just because its Codec facts have now arrived.
   var focused = document.activeElement, body = $('edbody');
-  if ((kinds || []).some(function (kind) { return kind === 'component_schema' || kind === 'translate'; }) && focused && focused.tagName && /^(input|textarea)$/i.test(focused.tagName) && focused.closest && focused.closest('#edbody') === body) {
+  if ((categoryChanged || (kinds || []).some(function (kind) { return kind === 'component_schema' || kind === 'translate'; })) && focused && focused.tagName && /^(input|textarea)$/i.test(focused.tagName) && focused.closest && focused.closest('#edbody') === body) {
+
     if (!focused._codecRedraw) {
       focused._codecRedraw = function () { focused.removeEventListener('blur', focused._codecRedraw); delete focused._codecRedraw; redrawRegistryPage(['component_schema']); };
       focused.addEventListener('blur', focused._codecRedraw);
@@ -321,7 +334,8 @@ var OrganizedSettings = (function (global) {
   // Registry replies do not change the raw draft. Detaching its existing view
   // still blurs the native textarea and interrupts input/IME/undo. Keep it mounted.
   var raw = ItemRawBuffers.get(Store.doc());
-  if (!(UI.tab === 'item-stack' && UI.cmdFmt === 'snbt' && raw && raw.view && raw.view.parentNode === $('edbody'))) drawTabBody();
+  if (!(UI.tab === 'item-stack' && (UI.cmdFmt === 'tree' || UI.cmdFmt === 'snbt' && raw && raw.view && raw.view.parentNode === $('edbody')))) drawTabBody();
+
   if (refreshShell) drawFooter();
 }
 /* 打开时游戏数据（组件表等）还在陆续送来，页面会一次次重画。数据没到齐就盖一层加载动画，到齐了淡出；已经到过的世界里再打开不会出现 */
@@ -346,7 +360,10 @@ var OrganizedSettings = (function (global) {
     bind(name,function () {
       if (!enabled()) return original[name].apply(this,arguments);
       try { return organized[name].apply(this,arguments); }
-      catch (e) { if (typeof EditorDiag !== 'undefined') EditorDiag.error('settings.layout.'+name,e); throw e; }
+      catch (e) {
+        if (!(e instanceof LazyCard) && typeof EditorDiag !== 'undefined') EditorDiag.error('settings.layout.'+name,e);
+        throw e;
+      }
     });
   });
   function renderCurrent() {
@@ -400,6 +417,5 @@ var OrganizedSettings = (function (global) {
   }
   document.addEventListener('keydown',keyboard,true);
   var api = {enabled:enabled,change:change,original:original};
-  if (enabled()) renderCurrent();
   return api;
 })(this);

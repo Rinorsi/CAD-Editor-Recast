@@ -5,10 +5,15 @@ import org.slf4j.LoggerFactory;
 /** Low-frequency write lifecycle events. Never pass NBT, commands or full request bodies. */
 public final class EditorWriteLog {
     private static final org.slf4j.Logger LOG = LoggerFactory.getLogger("CAD-Editor-Write");
+    private static volatile boolean verbose = Boolean.getBoolean("cadeditor.debug");
     private EditorWriteLog() {}
 
+    public static void verbose(boolean enabled) { verbose = enabled; }
+    public static boolean verbose() { return verbose; }
+
     public static void event(String stage, String request, String context) {
-        LOG.info("[CAD-Editor-Write] stage={} request={} {}", clean(stage, 80), clean(request, 80), clean(context, 1000));
+        if (!stage.startsWith("server.") || verbose)
+            LOG.info("[CAD-Editor-Write] stage={} request={} {}", clean(stage, 80), clean(request, 80), clean(context, 1000));
     }
     public static void warning(String stage, String request, String context) {
         LOG.warn("[CAD-Editor-Write] stage={} request={} {}", clean(stage, 80), clean(request, 80), clean(context, 1000));

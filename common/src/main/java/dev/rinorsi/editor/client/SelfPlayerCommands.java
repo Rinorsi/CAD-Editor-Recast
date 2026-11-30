@@ -122,6 +122,7 @@ final class SelfPlayerCommands {
         var entity=StackCodec.object(request,"entity");if(entity.size()!=1)throw new IllegalArgumentException(EditorI18n.tr("cadeditor.ui.worldplayer.63b77c37b6"));
         var patch=StackCodec.object(entity,"player");
         var plan=SelfPlayerCommandPlan.create(mc,baseline,patch);
+        ClientInventoryCommands.requireCommandLength(plan.command());
         operation=StackCodec.string(request,"requestId");completion=done;sent=false;queries=0;replies=0;deadline=System.nanoTime()+8_000_000_000L;
         log("query.begin","phase=before command_kind="+patch.keySet().iterator().next());
         String id=operation;

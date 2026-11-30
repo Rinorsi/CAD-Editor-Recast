@@ -39,10 +39,12 @@ const q = (el, sel) => el.querySelector(sel);
   const generic = c.wNum({t:'num'}, value, () => {}, {});
   assert.equal(q(generic, '.ed-numin').value, String(value), 'generic numeric form also displays full precision');
   let special;
-  const approved = c.wNum({t:'num',nbtType:'f',min:0,max:3.4028235e38,allowPositiveInfinity:true}, 1, v => special=v, {});
+  const approved = c.wNum({t:'num',nbtType:'f',live:true,min:0,max:3.4028235e38,allowPositiveInfinity:true}, 1, v => special=v, {});
   const approvedInput = q(approved, '.ed-numin'); approvedInput.value = 'Infinity'; approvedInput.fire('input');
   assert.equal(c.nbtNumberValue(special), Infinity, 'Codec-approved special remains typed');
   assert.equal(approved.classList.contains('bad'), false, 'finite range hint does not override Codec special permission');
+  const unverified = c.wNum({t:'num',nbtType:'f',allowPositiveInfinity:true}, 1, () => assert.fail('unverified special committed'), {});
+  const unverifiedInput = q(unverified, '.ed-numin'); unverifiedInput.value='Infinity'; unverifiedInput.fire('input');
   const forbidden = c.wNum({t:'int'}, 1, () => assert.fail('integer special committed'), {});
   const forbiddenInput = q(forbidden, '.ed-numin'); forbiddenInput.value='Infinity'; forbiddenInput.fire('input');
   assert.equal(forbidden.classList.contains('bad'), true, 'integer fields still reject special values');
@@ -113,12 +115,12 @@ assert.deepEqual(Array.from(c.splitTags('a，b, c  d,,')), ['a', 'b', 'c', 'd'])
   const opts = [{ v: 'a', label: '甲' }, { v: 'b', label: '乙' }];
   const cb = c.combo({ value: 'a', options: opts, free: true, placeholder: '选…', onPick: (v, it) => picked.push([v, it ? it.label : null]) });
   ov.appendChild(cb); assert.ok(cb.classList.contains('k-sel')); assert.ok(/甲/.test(cb.textContent), '显示当前值的中文名');
-  cb.fire('click'); const pop = ov.querySelector('.k-pop'); assert.ok(pop, '点开有弹层');
+  cb.fire('click'); const pop = c.KPop.el; assert.equal(c.KPop.owner, cb); assert.equal(pop.parentNode, ov, '点开有弹层');
   const rows = pop.querySelectorAll('.k-prow'); assert.equal(rows.length, 2, '候选都列出来');
   rows[1].fire('mousedown'); assert.deepEqual(picked, [['b', '乙']]); assert.ok(/乙/.test(cb.textContent));
   assert.equal(ov.querySelector('.ed-pop'), null, '不再生成被隐藏的旧弹层');
   const add = c.combo({ value: '', options: opts, reset: true, placeholder: '添加…', onPick: v => picked.push([v]) }); ov.appendChild(add);
-  add.fire('click'); ov.querySelector('.k-pop').querySelectorAll('.k-prow')[0].fire('mousedown');
+  add.fire('click'); assert.equal(c.KPop.owner,add); c.KPop.el.querySelectorAll('.k-prow')[0].fire('mousedown');
   assert.deepEqual(picked[1], ['a']); assert.ok(/添加/.test(add.textContent), '添加用的选完回到占位文字');
   c.kPopClose();
 }
@@ -160,9 +162,24 @@ assert.deepEqual(Array.from(c.splitTags('a，b, c  d,,')), ['a', 'b', 'c', 'd'])
   assert.ok(!text(q(box2, '.ab-head')).includes('版本'), '宿主没给版本号就不显示，改显示简介'); c.Prefs.init({ about: { version: 'unknown' } });
   const box3 = c.h('div'); c.aboutSection(box3); assert.ok(!text(q(box3, '.ab-head')).includes('unknown'), '版本取不到（unknown）不显示');
   const gen = c.h('div'); c.advSettings(gen, 'ui'); const gen2 = c.h('div'); c.advSettings(gen2, 'adv'); assert.equal(q(gen, '.ab-head'), null, '界面页不带关于区'); assert.equal(q(gen2, '.ab-head'), null, '高级页不带关于区（关于在自己的页签里）');
-  assert.equal(text(gen).includes('调试模式'), false, '调试不在界面页'); assert.ok(text(gen2).includes('调试模式') && text(gen2).includes('窗口大小'), '窗口和调试在高级页'); assert.ok(text(gen).includes('界面音效') && text(gen).includes('主题'), '音效、主题在界面页');
+  assert.equal(text(gen).includes('调试模式'), false, '调试不在界面页'); assert.ok(text(gen2).includes('调试模式') && text(gen2).includes('窗口大小'), '窗口和调试在高级页'); assert.ok(text(gen).includes('界面音效') && q(gen, '#editor-page-opacity'), '音效和背景不透明度在界面页');
 }
 console.log('PASS components: xNum/xToggle/xText/xSeg/xSelect, kInput onCommit, xList extras, modalShell, kColorPop, combo, variant preview, tooltips, labels / names.');
+{
+  const harness=H.create(), ui=harness.c; ui.window.EDITOR_PREVIEW=true;ui.Reg.meta={};
+  ui.Store.open({id:'minecraft:diamond_sword',comps:{}},true);ui.drawEdit();
+  const card=ui.UI.page.cards.find(entry=>entry.lazy && entry.spec.id);
+  assert.ok(card,'fixture has a genuinely deferred card');
+  const entries=ui.paletteItems().filter(entry=>entry.currentCard===card.spec.id);
+  assert.equal(entries.length,1);ui.openPalette();
+  const shortcut=harness.root.querySelectorAll('.k-pr').find(row=>row.textContent.includes(entries[0].label));
+  assert.ok(shortcut);shortcut.fire('mousedown');
+  const expanded=ui.UI.page.cards.find(entry=>entry.spec.id===card.spec.id);
+  assert.notEqual(expanded,card);assert.ok(!expanded.lazy && expanded.body.children.length);
+  assert.equal(ui.UIOpen['card:'+card.spec.id],false);
+  ui.Store.open({id:'minecraft:stick',comps:{}},true);ui.UI.tab='item-stack';entries[0].run();
+  assert.equal(ui.UI.tab,'item-stack','stale shortcut cannot navigate another document');
+}
 {
  let pop;const original=c.kPopover;c.kPopover=(anchor,node)=>{pop=node;};
  const obj={Health:4};const row=c.esFlagRow({key:'Health',id:'health',type:'float',min:0,max:1,default:1},{get:()=>obj},fn=>fn(obj));

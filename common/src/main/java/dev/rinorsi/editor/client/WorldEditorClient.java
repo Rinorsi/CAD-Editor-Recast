@@ -11,6 +11,7 @@ import dev.rinorsi.editor.*;
 import dev.rinorsi.editor.world.WorldEditSessions;
 import java.util.UUID;
 import net.minecraft.client.*;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.phys.*;
 
 /** Host binds immutable target/revision; page only supplies editable data. */
@@ -91,13 +92,14 @@ public final class WorldEditorClient {
         var picked=editorHit(mc);
         if(picked instanceof EntityHitResult e)return mc.player.isWithinEntityInteractionRange(e.getEntity(),0)?EditDispatch.Hit.ENTITY:EditDispatch.Hit.NONE;
         if(mc.hitResult instanceof BlockHitResult b&&b.getType()!=HitResult.Type.MISS&&mc.player.isWithinBlockInteractionRange(b.getBlockPos(),0)){
-            var state=mc.level.getBlockState(b.getBlockPos());if(state.hasBlockEntity())return EditDispatch.Hit.BLOCK_ENTITY;if(!state.getProperties().isEmpty()||!ClientPlatform.get().canSend(EditorPackets.Request.TYPE))return EditDispatch.Hit.BLOCK_STATE;
+            var state=mc.level.getBlockState(b.getBlockPos());if(state.hasBlockEntity())return EditDispatch.Hit.BLOCK_ENTITY;if(!state.getProperties().isEmpty()||!ServerLink.connected())return EditDispatch.Hit.BLOCK_STATE;
         }return EditDispatch.Hit.NONE;
     }
     private static void open(String kind, JsonObject pos) {
         var mc = Minecraft.getInstance(); if (mc.player == null || mc.level == null || active() || mc.gui.screen() instanceof OrielScreen) return;
         try {
-            if (!ClientPlatform.get().canSend(EditorPackets.Request.TYPE)) {
+            ServerLink.requireSettled();
+            if (!ServerLink.connected()) {
                 if(kind.equals("player")&&pos==null){openCommandSelf(mc,null);return;}
                 if(kind.equals("player"))throw new EditorSessions.Failure("UNAVAILABLE", EditorI18n.tr("cadeditor.message.worldeditorclient.6ddbd7ca26"));
             }
@@ -114,10 +116,12 @@ public final class WorldEditorClient {
                 }
             } else {
                 if (!(picked instanceof EntityHitResult hit)) throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.worldeditorclient.8ccb5b3ed7"));
-                target.addProperty("uuid", hit.getEntity().getStringUUID()); target.addProperty("id", hit.getEntity().getId());
-                if(hit.getEntity() instanceof net.minecraft.world.entity.player.Player)target.addProperty("player","online");
+                var pickedEntity = hit.getEntity();
+                var entity = pickedEntity instanceof EnderDragonPart part ? part.parentMob : pickedEntity;
+                target.addProperty("uuid", entity.getStringUUID()); target.addProperty("id", entity.getId());
+                if(entity instanceof net.minecraft.world.entity.player.Player)target.addProperty("player","online");
             }
-            if(!ClientPlatform.get().canSend(EditorPackets.Request.TYPE)){show(ClientWorldView.snapshot(mc,target));return;}
+            if(!ServerLink.connected()){show(ClientWorldView.snapshot(mc,target));return;}
             beginOpen(target,null);
         } catch (RuntimeException e) { EditorWriteLog.failure("client.world.open_failure",opening,"kind="+kind,e);opening = null; openingOwner=null; message((e instanceof EditorSessions.Failure f ? f.code + "：" : "") + e.getMessage()); }
     }
@@ -160,7 +164,7 @@ public final class WorldEditorClient {
             if(opening!=null||pending!=null||PlayerExtendedClient.busy())throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.worldeditorclient.065dc65a1e"));
             var selector=value.getAsJsonObject();
             if(selector.size()==1&&selector.has("apply_preset")){
-                if(!ClientPlatform.get().canSend(EditorPackets.Request.TYPE))throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.worldeditorclient.f95bcddda9"));
+                if(!ServerLink.connected())throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.worldeditorclient.f95bcddda9"));
                 var source=dev.rinorsi.editor.registry.VaultChannel.openPlayerPreset(StackCodec.string(selector,"apply_preset")).world();
                 var entry=new JsonObject();entry.add("id",source.getAsJsonObject("player").get("vault_id"));entry.add("name",source.getAsJsonObject("player").get("name"));entry.add("sections",source.getAsJsonObject("player").get("sections"));
                 var self=new JsonObject();self.addProperty("self",true);
@@ -173,7 +177,8 @@ public final class WorldEditorClient {
                 if(screen!=owner){show(world);presetPage=page;}else{presetPage=page;binding=WorldPageTarget.Binding.opened(world);owner.driver().patch("world",world);}
                 queued=null;queuedPos=null;PlayerExtendedClient.resetViews();return;
             }
-            if(!ClientPlatform.get().canSend(EditorPackets.Request.TYPE)){
+            ServerLink.requireSettled();
+            if(!ServerLink.connected()){
                 var target=WorldPageTarget.playerSlot(selector,mc.level.dimension().identifier().toString());
                 if("self".equals(StackCodec.string(target,"player"))){openCommandSelf(mc,owner);return;}
                 throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.worldeditorclient.6ddbd7ca26"));
@@ -181,7 +186,7 @@ public final class WorldEditorClient {
             beginOpen(WorldPageTarget.playerSlot(value.getAsJsonObject(),mc.level.dimension().identifier().toString()),owner);
         }catch(RuntimeException e){EditorWriteLog.failure("client.world.navigation_failure",opening,"phase=open_from_page",e);EditorPageHost.notice(owner,EditorI18n.tr("cadeditor.message.worldeditorclient.4b0fba67d8", (e.getMessage())));}
     }
-    private static void closeTarget(JsonObject target){if(Minecraft.getInstance().getConnection()!=null&&ClientPlatform.get().canSend(EditorPackets.Request.TYPE)){var close=request("close","world-close-"+UUID.randomUUID());close.add("slot",target);send(close);}}
+    private static void closeTarget(JsonObject target){if(Minecraft.getInstance().getConnection()!=null&&ServerLink.connected()){var close=request("close","world-close-"+UUID.randomUUID());close.add("slot",target);send(close);}}
     public static boolean receive(JsonObject result) {
         if(selfCommands!=null&&presetPage==null&&!selfDocumentCurrent())return true;
         if (PlayerExtendedClient.receive(result)) return true;
@@ -241,6 +246,11 @@ public final class WorldEditorClient {
             if(selfCommands!=null&&presetPage==null&&!selfDocumentCurrent())throw new IllegalArgumentException(selfCommands.documentReason());
             if (pending != null||opening!=null) throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.worldeditorclient.f6db18f2e1"));
             if(binding==null)throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.worldeditorclient.3d821ba61b"));
+            if(presetPage==null){
+                ServerLink.requireSettled();
+                if((selfCommands==null)!=ServerLink.connected())
+                    throw new EditorSessions.Failure("session_stale",EditorI18n.tr("cadeditor.message.editorclient.a6546a27ec"));
+            }
             var request=binding.bind(edit,undo);
             pending = id;reserved=true;deadline = System.nanoTime() + 10_000_000_000L;
             if(presetPage!=null)receive(presetPage.apply(request));else if(selfCommands!=null)selfCommands.apply(Minecraft.getInstance(),request,WorldEditorClient::receive);else send(request);

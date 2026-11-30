@@ -123,6 +123,7 @@ CARDS.lore = function () {
   activate(add, function () { lines.push(''); commit(); draw(); UIOpen['lore-' + (lines.length - 1)] = true; draw(); });
   var scroll = h('div', { class: 'k-scrollbox tall' }, [list]);
   card.body.appendChild(scroll); card.body.appendChild(add); draw();
+  if (typeof imageArtButton === 'function') card.body.appendChild(imageArtButton(Ctx));
   card.live.push(function () { var l = Ctx.get('lore') || []; if (!deepEq(l, lines)) { lines = l; draw(); } });
   return card;
 };

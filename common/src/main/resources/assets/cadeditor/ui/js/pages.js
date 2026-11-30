@@ -17,6 +17,10 @@ var KIND_INFO = {
   spawn: { name: I18n.t("cadeditor.ui.pages.e709bd0125"), color: '#7bc74d', icon: 'paw' },
   bucket: { name: I18n.t("cadeditor.ui.pages.d1adad7d9f"), color: '#4ac8d9', icon: 'paw' },
   spawner: { name: I18n.t("cadeditor.ui.pages.b98b9a44f0"), color: '#8f7be0', icon: 'paw' },
+  stand: { name: I18n.t('cadeditor.ui.itemspecial.kind_stand'), color: '#c9a26b', icon: 'user' },
+  frame: { name: I18n.t('cadeditor.ui.itemspecial.kind_frame'), color: '#c9a26b', icon: 'image' },
+  sign: { name: I18n.t('cadeditor.ui.itemspecial.kind_sign'), color: '#c9a26b', icon: 'edit' },
+  cmdblock: { name: I18n.t('cadeditor.ui.itemspecial.kind_command'), color: '#e8663d', icon: 'terminal' },
   generic: { name: I18n.t("cadeditor.ui.pages.3be9507003"), color: '#6cc349', icon: 'cube' },
 };
 var RARITY_ZH = Labels.rarityZh;
@@ -93,8 +97,56 @@ var PAGES = {
     { id: 'ench', label: I18n.t("cadeditor.ui.cards1.5cfebda177"), icon: 'enchant', cards: ENCH },
   ],
 };
-PAGES.banner = [PAGES.generic[0], { id: 'banner', label: I18n.t("cadeditor.ui.pages.3bab4b496f"), icon: 'banner', cards: [I18n.t("cadeditor.ui.pages.06da4480d4"), ['auto', 'banner_patterns'], ['auto', 'base_color'], I18n.t("cadeditor.ui.pages.0dc860a536"), ['auto', 'provides_banner_patterns']] }].concat(PAGES.generic.slice(1)); PAGES.disc = PAGES.generic; PAGES.spawn = [{ id: 'egg', label: I18n.t("cadeditor.ui.pages.e709bd0125"), icon: 'paw', cards: ['spawnEgg', 'eggLook', 'eggFlags', 'eggAttrs', 'eggEffects', 'eggGear', 'eggData'] }, PAGES.generic[0], PAGES.generic[1]]; PAGES.spawner = [{ id: 'spawner', label: I18n.t("cadeditor.ui.pages.c9a4b1a5a5"), icon: 'paw', cards: [I18n.t("cadeditor.ui.pages.eacc556ae0"), 'spawner'] }, PAGES.generic[0], PAGES.generic[1]];
-
+PAGES.banner = [PAGES.generic[0], { id: 'banner', label: I18n.t("cadeditor.ui.pages.3bab4b496f"), icon: 'banner', cards: [I18n.t("cadeditor.ui.pages.06da4480d4"), ['auto', 'banner_patterns'], ['auto', 'base_color'], I18n.t("cadeditor.ui.pages.0dc860a536"), ['auto', 'provides_banner_patterns']] }].concat(PAGES.generic.slice(1)); PAGES.disc = PAGES.generic; PAGES.spawn = [{ id: 'egg', label: I18n.t("cadeditor.ui.pages.e709bd0125"), icon: 'paw', cards: ['spawnEgg', 'eggLook', 'eggFlags', 'eggAttrs', 'eggEffects', 'eggGear', 'eggTrades', 'eggData'] }, PAGES.generic[0], PAGES.generic[1]]; PAGES.spawner = [{ id: 'spawner', label: I18n.t("cadeditor.ui.pages.c9a4b1a5a5"), icon: 'paw', cards: [I18n.t("cadeditor.ui.pages.eacc556ae0"), 'spawner'] }, PAGES.generic[0], PAGES.generic[1]];
+PAGES.stand = [
+  {
+    id: 'stand',
+    label: I18n.t('cadeditor.ui.itemspecial.kind_stand'),
+    icon: 'user',
+    cards: ['standPose', 'standFlags', 'standGear', ['specialRest', 'entity_data']]
+  },
+  PAGES.generic[0],
+  PAGES.generic[1]
+];
+PAGES.frame = [
+  {
+    id: 'frame',
+    label: I18n.t('cadeditor.ui.itemspecial.kind_frame'),
+    icon: 'image',
+    cards: ['frameForm', ['specialRest', 'entity_data']]
+  },
+  PAGES.generic[0],
+  PAGES.generic[1]
+];
+PAGES.sign = [
+  {
+    id: 'sign',
+    label: I18n.t('cadeditor.ui.itemspecial.kind_sign'),
+    icon: 'edit',
+    cards: ['signForm', ['specialRest', 'block_entity_data']]
+  },
+  PAGES.generic[0],
+  PAGES.generic[1]
+];
+PAGES.cmdblock = [
+  {
+    id: 'cmdblock',
+    label: I18n.t('cadeditor.ui.itemspecial.kind_command'),
+    icon: 'terminal',
+    cards: ['cmdBlockForm', ['specialRest', 'block_entity_data']]
+  },
+  PAGES.generic[0],
+  PAGES.generic[1]
+];
+/* item_meta 的事实：物品类决定放出的实体（placed_entity_kind），方块实体类决定方块数据（block_entity_kind）。不看物品 ID 的写法 */
+function itemSpecialKind(meta) {
+  if (!meta) return '';
+  if (meta.placed_entity_kind === 'armor_stand' && meta.placed_entity) return 'stand';
+  if (meta.placed_entity_kind === 'item_frame' && meta.placed_entity) return 'frame';
+  if (meta.block_entity_kind === 'sign' && meta.block_entity_type) return 'sign';
+  if (meta.block_entity_kind === 'command_block' && meta.block_entity_type) return 'cmdblock';
+  return '';
+}
 /* 卡片是否适用于当前物品（有些卡片只在物品本来有对应功能时出现） */
 var CARD_NEEDS = {
   stew: 'suspicious_stew_effects', deathProtection: 'death_protection', fireworkStar: 'firework_explosion', fireworks: 'fireworks',
@@ -152,6 +204,8 @@ function buildTabCards(kind, tab) {
 /* 一张卡片对应的组件 id 列表 */
 function cardComps(c) {
   var key = Array.isArray(c) ? c[0] : c;
+  if (key === 'standPose' || key === 'standFlags' || key === 'standGear' || key === 'frameForm') return ['entity_data'];
+  if (key === 'signForm' || key === 'cmdBlockForm') return ['block_entity_data'];
   if (key === 'swing') return swingComponentIds();
   if (key === 'auto' || key === 'enchants') return [c[1]];
   if (key === 'extraAttrs') return ['attribute_modifiers'];

@@ -51,6 +51,7 @@ public final class EntityRiding {
             requested.merge(fields);WorldNbt.protect(before,requested,true);
             for(String key:EntityVolatile.CURRENT)if(!Objects.equals(before.get(key),requested.get(key)))EditorSessions.fail("protected_field",EditorI18n.tr("cadeditor.message.entityriding.380c5c9156", (key)));
             dev.rinorsi.editor.registry.EntitySchemaValidation.validate(requested,level,0);
+            dev.rinorsi.editor.ItemRules.check(player, before, requested);
             var prepared=WorldTarget.copyEntity(passenger,requested,level,level.registryAccess());WorldNbt.requireEditedFieldsRetained(before,requested,prepared);EntityWorldEdit.load(passenger,prepared,level.registryAccess());
         }
         passenger.setPos(vehicle.position());

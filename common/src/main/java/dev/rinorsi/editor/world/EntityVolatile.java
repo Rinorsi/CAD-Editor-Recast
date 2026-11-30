@@ -14,7 +14,7 @@ public final class EntityVolatile {
         "PortalCooldown","HurtTime","DeathTime","HurtByTimestamp","Brain","FallFlying",
         "current_impulse_context_reset_grace_time","current_explosion_impact_pos",
         "last_hurt_by_player","last_hurt_by_player_memory_time","last_hurt_by_mob","ForcedAge",
-        "InWaterTime","DrownedConversionTime");
+        "InWaterTime","DrownedConversionTime","Spigot.ticksLived");
     public static boolean entity(CompoundTag nbt) { return nbt.contains("UUID") && nbt.contains("Pos"); }
     public static CompoundTag stable(CompoundTag nbt) {
         if(nbt.get("cad_entity_nbt") instanceof CompoundTag data){var result=nbt.copy();result.put("cad_entity_nbt",stable(data));return result;}

@@ -28,7 +28,9 @@ var RegWire = {
     if (Object.keys(this.pending).length > 64) { this.fail(token, I18n.t("cadeditor.ui.reg.12419e0cd2")); return; }
     p.timer = setTimeout(function () { RegWire.fail(token, I18n.t("cadeditor.ui.reg.b6e9c5fbe4")); }, 30000);
     var request = {name:name, requestId:token}; if (id !== undefined) request.id = id;
-    try { oriel.send('registry', request); } catch (e) { this.fail(token, String(e.message || e)); }
+    var sent;
+    try { sent = oriel.send('registry', request); } catch (e) { this.fail(token, String(e.message || e)); return; }
+    if (sent === false) this.fail(token, I18n.t('cadeditor.ui.reg.host_request_not_sent'));
   },
   checksum: function (s) { var h=0x811c9dc5; for(var i=0;i<s.length;i++) h=Math.imul(h ^ s.charCodeAt(i),0x01000193); return ('00000000'+(h>>>0).toString(16)).slice(-8); },
   signature: function (v, frame) {
@@ -123,7 +125,8 @@ var Reg = {
       var entityReset = !this.meta || oldGen !== newGen || this.meta.entity_world_scope !== val.entity_world_scope;
       if (entityReset) {
         RegWire.reset(); if (typeof Tr !== 'undefined') Tr.reset(); this.eschema = {}; this.esAsk = {}; this.esAt = {};
-        this.ebase = {}; this.ebAsk = {}; this.einfo = {}; this.eiAsk = {}; this.eggMap = null; this.eggAsk = false;
+        Object.keys(this.ebAsk).forEach(function (id) { clearTimeout(Reg.ebAsk[id].timer); });
+        this.ebase = {}; this.ebAsk = Object.create(null); this.einfo = {}; this.eiAsk = {}; this.eggMap = null; this.eggAsk = false;
         delete this.kinds.equipment_slot_groups; delete this.kinds.spawner_info;
         delete this.tblAsk.equipment_slot_groups; delete this.tblAsk.spawner_info;
       }
@@ -132,7 +135,7 @@ var Reg = {
         this.kinds = {}; this.defs = {}; this.defAsk = {}; this.imeta = {}; this.imAsk = {}; this.imAll = false;
         this.rel = {}; this.relAsk = {}; this.asked = {}; this.tblAsk = {}; this.rows = {}; this.lookAsked = {}; this.lookPending = {}; this.lazy = {};
         this.bprops = {}; this.bpAsk = {}; this.bpAll = null; this.tags = {}; this.tagAsk = {}; this.hints = {}; this.hintAsk = {};
-        this.ebase = {}; this.ebAsk = {}; this.einfo = {}; this.eiAsk = {}; this.eggMap = null; this.eggAsk = false; this.csAsk = false; this.fieldDefaults = new WeakMap(); this.codecDefaults = {}; this.codecPaths = {}; this.formEnums = new WeakMap(); this.formVariants = new WeakMap();
+        this.einfo = {}; this.eiAsk = {}; this.eggMap = null; this.eggAsk = false; this.csAsk = false; this.fieldDefaults = new WeakMap(); this.codecDefaults = {}; this.codecPaths = {}; this.formEnums = new WeakMap(); this.formVariants = new WeakMap();
       }
       this.meta = val; this.cache = {}; if (val && val.lazy) this.setLazy(val.lazy); this.askSchema(); this.fire(); return;
     }
@@ -319,18 +322,37 @@ var Reg = {
     return null;
   },
   /* 实体基础属性（entity_base_attributes）：玩家的攻击伤害 / 攻击速度基础值等，替换手写的 1 和 4。取不到（离线 / 还没到）用 dflt */
-  ebase: {}, ebAsk: {},
+  ebase: {}, ebAsk: Object.create(null),
   ingestEB: function (v) {
     var ents = v.entries || [];
-    ents.forEach(function (e) { Reg.ebase[e.id] = e.attributes || {}; });
-    if (v.id && !ents.length) this.ebase[this.full(v.id)] = false;
+    ents.forEach(function (e) {
+      var id = Reg.full(e.id), ask = Reg.ebAsk[id];
+      if (ask) clearTimeout(ask.timer);
+      delete Reg.ebAsk[id]; Reg.ebase[id] = e.attributes || {};
+    });
+    if (v.done && v.id && !ents.length) {
+      var id = this.full(v.id), ask = this.ebAsk[id];
+      if (this.ebase[id] === undefined) {
+        if (v.error && ask && ask.retries < 5 && v.availability !== 'unavailable') {
+          if (ask.timer !== null) return;
+          ask.timer = setTimeout(function () {
+            if (Reg.ebAsk[id] !== ask) return;
+            ask.timer = null;
+            RegWire.request('entity_base_attributes', id);
+          }, 2000 * ++ask.retries);
+        } else if (!v.error || ask || v.availability === 'unavailable') {
+          if (ask) clearTimeout(ask.timer);
+          delete this.ebAsk[id]; this.ebase[id] = false;
+        }
+      }
+    }
     this.fire('entity_base_attributes');
   },
   baseAttr: function (entity, attr, dflt) {
     if (!this.live()) return dflt;
     entity = this.full(entity);
     var m = this.ebase[entity];
-    if (m === undefined && !this.ebAsk[entity] && typeof oriel !== 'undefined' && oriel.send) { this.ebAsk[entity] = 1; RegWire.request('entity_base_attributes', entity); }
+    if (m === undefined && !this.ebAsk[entity] && typeof oriel !== 'undefined' && oriel.send) { this.ebAsk[entity] = {retries:0,timer:null}; RegWire.request('entity_base_attributes', entity); }
     var v = m ? m[this.full(attr)] : undefined;
     return typeof v === 'number' ? v : dflt;
   },

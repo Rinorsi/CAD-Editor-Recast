@@ -10,7 +10,10 @@ if (typeof Snd === 'undefined') { var Snd = { on: false }; var snd = function ()
    页面改动后用 oriel.send('prefs', {key, value}) 交给宿主落盘；没有宿主时只在本次打开期间记住。 */
 var Prefs = {
   vals: {}, host: false,
+  pending: Object.create(null), delayed: Object.create(null), retryTimer: null,
   init: function (data) {
+    clearTimeout(this.retryTimer); this.retryTimer = null;
+    this.pending = Object.create(null); this.delayed = Object.create(null);
     this.vals = {};
     this.host = !!(data && data.hostPrefs); this.hostClip = !!(data && data.hostClip);
     this.about = data && data.about && typeof data.about === 'object' ? data.about : {};
@@ -19,7 +22,7 @@ var Prefs = {
     UI.heroView = this.get('heroView', '3d') === '2d' ? '2d' : '3d';
     Snd.on = this.get('uiSound', true) !== false;
     applyUiMotion(this.get('uiAnimations', true) !== false);
-    applyUiFont(this.get('uiFont', 'mc'));
+    applyUiFont();
     applyPageOpacity(this.get('pageOpacity', 60));
     UI.theme = 'dark'; document.documentElement.setAttribute('data-theme', 'dark');
     UI.winX = windowPos(this.get('winX', -1)); UI.winY = windowPos(this.get('winY', -1));
@@ -32,11 +35,40 @@ var Prefs = {
     applyUiScale();
   },
   /* 拖动时高频改值：页面里立即生效，300ms 没有新值再交给宿主落盘 */
-  setSoon: function (k, v) { var self = this; self.vals[k] = v; self._t = self._t || {}; clearTimeout(self._t[k]); self._t[k] = setTimeout(function () { self.set(k, v); }, 300); },
+  setSoon: function (k, v) {
+    var self = this, marker = {};
+    this.vals[k] = v;
+    if (this.delayed[k]) clearTimeout(this.delayed[k].timer);
+    delete this.pending[k]; this.delayed[k] = marker;
+    marker.timer = setTimeout(function () { if (self.delayed[k] === marker) self.set(k, v); }, 300);
+  },
   get: function (k, d) { return this.vals[k] === undefined ? d : this.vals[k]; },
   set: function (k, v) {
     this.vals[k] = v;
-    if (this.host && typeof oriel !== 'undefined' && oriel.send) oriel.send('prefs', { key: k, value: v });
+    if (this.delayed[k]) clearTimeout(this.delayed[k].timer);
+    delete this.delayed[k];
+    if (!this.host || typeof oriel === 'undefined' || !oriel.send) return;
+    this.pending[k] = { value: v, attempts: 0 };
+    if (this.retryTimer === null) this.sendPending();
+  },
+  sendPending: function () {
+    var self = this, keys = Object.keys(this.pending);
+    for (var index = 0; index < keys.length; index++) {
+      var key = keys[index], change = this.pending[key], problem = null;
+      try {
+        if (oriel.send('prefs', { key: key, value: change.value }) !== false) { delete this.pending[key]; continue; }
+      } catch (error) { problem = error; }
+      if (!problem && ++change.attempts < 8) {
+        var queue = this.pending;
+        this.retryTimer = setTimeout(function () {
+          if (self.pending !== queue) return;
+          self.retryTimer = null; self.sendPending();
+        }, Math.min(change.attempts * 100, 400));
+        return;
+      }
+      delete this.pending[key];
+      if (typeof EditorDiag !== 'undefined') EditorDiag.error('prefs.save.' + key, problem || new Error('Host declined preference after 8 attempts'));
+    }
   }
 };
 
@@ -50,10 +82,10 @@ function applyPageOpacity(v) {
   document.documentElement.setAttribute('data-page-translucent', v < 100 ? 'true' : 'false');
 }
 function uiMotionEnabled() { return UI.animations !== false; }
-/* 界面字体：mc = 游戏自带字体（默认），smooth = 平滑的常规黑体。字号和版式不变，只换字体族 */
-function applyUiFont(v) {
-  v = v === 'smooth' ? 'smooth' : 'mc'; UI.font = v;
-  document.documentElement.setAttribute('data-ed-font', v);
+/* 界面字体：smooth = 平滑的常规字体（默认），mc = 游戏自带字体 */
+function applyUiFont() {
+  UI.font = Prefs.get('uiFont') === 'mc' ? 'mc' : 'smooth';
+  document.documentElement.setAttribute('data-ed-font', UI.font);
 }
 function applyUiMotion(on) {
   UI.animations = !!on;
@@ -389,13 +421,26 @@ function openMoreTabs(anchor) {
 }
 
 /* 窗口的内联样式：品类色 + 用户拖出来的窗口 / 左栏尺寸；最大化是一个类 */
+function windowCategory() {
+  var doc = Store.doc();
+  if (!doc || (typeof weActive === 'function' && weActive())) return '';
+  return !Reg.preview() && liveKind(doc.id) === null ? '?' : kindOfItem(doc.id);
+}
 function applyWinStyle() {
-  var d = Store.doc(), info = d ? KIND_INFO[kindOfItem(d.id)] : null, s = '--cat:' + (info ? info.color : '#6cc349') + ';';
+  var cat = windowCategory(), info = KIND_INFO[cat], s = '--cat:' + (info ? info.color : cat === '?' ? '#8c8d90' : '#6cc349') + ';';
   var vp = uiViewport(), vw = vp.width, vh = vp.height, ww = UI.winW && vw ? Math.min(UI.winW, vw - 20) : UI.winW, wh = UI.winH && vh ? Math.min(UI.winH, vh - 20) : UI.winH;
   if (ww) s += '--ww:' + ww + 'px;'; if (wh) s += '--wh:' + wh + 'px;'; if (UI.heroW) s += '--hw:' + Math.min(UI.heroW, Math.max(110, Math.floor(((ww || vw) - 20) * 0.45))) + 'px;';
   var positioned = UI.winX != null && UI.winY != null;
   if (positioned) s += '--wx:' + UI.winX + 'px;--wy:' + UI.winY + 'px;';
   var w = $('win'); if (!w) return; w.setAttribute('style', s); w.classList.toggle('max', !!UI.maxed); w.classList.toggle('positioned', positioned);
+  w.classList.toggle('cat-pending', cat === '?');
+  if (UI.windowCategory !== cat) {
+    clearTimeout(UI.catFadeTimer);
+    var fade = UI.windowCategory === '?' && !!info;
+    w.classList.toggle('cat-in', fade);
+    if (fade) UI.catFadeTimer = setTimeout(function () { w.classList.remove('cat-in'); }, 400);
+    UI.windowCategory = cat;
+  }
   scheduleFit();
   if (!UI.dragging) { setTimeout(scheduleFit, 160); setTimeout(scheduleFit, 520); }
 }
@@ -458,9 +503,42 @@ function startResize(e) {
   dragTrack(e, function (ev) { UI.winW = clampN(Math.round(w0 + factor * (ev.clientX - x0) / scale), 320, Math.max(320, Math.min(1600, vp.width - (positioned ? r.left / scale + 10 : 20)))); UI.winH = clampN(Math.round(h0 + factor * (ev.clientY - y0) / scale), 200, Math.max(200, Math.min(1000, vp.height - (positioned ? r.top / scale + 10 : 20)))); applyWinStyle(); }, function () { Prefs.set('winW', UI.winW); Prefs.set('winH', UI.winH); });
 }
 /* 窗口把手：世界页（方块 / 实体 / 玩家）和物品页共用。#win 是同一个元素，缩放角只建一次 */
-function makeSplit() {
-  var split = h('div', { class: 'ed-split', title: I18n.t("cadeditor.ui.screens.839e7cef6a") });
-  split.addEventListener('mousedown', startSplit); split.addEventListener('dblclick', function () { UI.heroW = 0; applyWinStyle(); Prefs.set('heroWidth', 0); });
+function makeSplit(hero) {
+  var split = h('div', { class: 'ed-split' }), scroll = 0;
+  var arrow = foldArrow(!UI.heroCollapsed, 10);
+  var label = I18n.t("cadeditor.ui.kit.7e5d87ea1b");
+  var toggle = kBtn('', function () {
+    if (!UI.heroCollapsed) scroll = hero.scrollTop;
+    UI.heroCollapsed = !UI.heroCollapsed;
+    sync();
+    scheduleFit();
+    setTimeout(function () {
+      if ($('hero') !== hero) return;
+      if (!UI.heroCollapsed) hero.scrollTop = scroll;
+      edTabsFit($('tabbar'));
+    }, 0);
+  }, { cls: 'ed-split-toggle', title: label });
+  toggle.setAttribute('role', 'button');
+  toggle.setAttribute('aria-controls', 'hero');
+  toggle.setAttribute('aria-label', label);
+  toggle.appendChild(arrow);
+  split.appendChild(toggle);
+  function sync() {
+    var collapsed = !!UI.heroCollapsed;
+    hero.classList.toggle('sidebar-collapsed', collapsed);
+    split.classList.toggle('collapsed', collapsed);
+    foldArrowSet(arrow, !collapsed);
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    setTip(split, collapsed ? '' : I18n.t("cadeditor.ui.screens.839e7cef6a"));
+  }
+  split.addEventListener('mousedown', function (e) {
+    if (e.target === split && !UI.heroCollapsed) startSplit(e);
+  });
+  split.addEventListener('dblclick', function (e) {
+    if (e.target !== split || UI.heroCollapsed) return;
+    UI.heroW = 0; applyWinStyle(); Prefs.set('heroWidth', 0);
+  });
+  sync();
   return split;
 }
 function ensureResize() {
@@ -476,7 +554,7 @@ function drawEdit() {
   resolveInitialItemTab(tabs);
   applyWinStyle();
   var hero = h('aside', { class: 'ed-hero', id: 'hero', title: '' });
-  var split = makeSplit();
+  var split = makeSplit(hero);
   var right = h('section', { class: 'ed-right' });
   var tabbar = h('div', { class: 'ed-tabs', id: 'tabbar' });
   tabbar.addEventListener('wheel', tabsWheel);
@@ -505,7 +583,9 @@ function edTabsFit(bar) {
   var on = bar.querySelector('.ed-tab.on'), room = Math.max(0, bar.scrollWidth - bar.clientWidth);
   if (on && room) {
     var l = on.offsetLeft, r = l + on.offsetWidth;
-    if (l < bar.scrollLeft) bar.scrollLeft = Math.max(0, l - 14); else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = Math.min(room, r - bar.clientWidth + 14);
+    if (on.offsetWidth >= bar.clientWidth) bar.scrollLeft = Math.min(room, l);
+    else if (l < bar.scrollLeft) bar.scrollLeft = Math.max(0, l - 14);
+    else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = Math.min(room, r - bar.clientWidth + 14);
   }
 }
 function drawTabbar() {
@@ -620,6 +700,7 @@ function drawTabBody() {
   migrateStackRoute();
   if (typeof weDndReset === 'function') weDndReset();   // 上一页的格子和拿起状态不带过来
   var body = clear($('edbody')), d = Store.doc(), kind = kindOfItem(d.id);
+  if (KPop.owner && !inDocument(KPop.owner)) kPopClose();
   var tabs = tabsOfKind(kind); resolveInitialItemTab(tabs);
   var tab = tabs.filter(function (t) { return t.id === UI.tab; })[0];
   if (!tab) { tab = tabs.filter(function (t) { return t.id !== 'item-stack'; })[0]; UI.tab = tab.id; drawTabbar(); }
@@ -817,13 +898,45 @@ function hostTipStack(d) {
   if (typed.formats) st.component_formats = typed.formats;
   return st;
 }
-function paintHostTip(box, r) {
+function hostTipRestoreNameObjects(runs, original) {
+  if (!original || !original.runs.some(function (run) { return tcObjKind(run._object) === 'player'; })) return runs;
+  var expected = '', heads = Object.create(null);
+  original.runs.forEach(function (run) {
+    var kind = tcObjKind(run._object);
+    if (kind === 'player') heads[expected.length] = run._object;
+    expected += kind === 'player' || kind === 'atlas' ? RD_OBJ : kind ? tcObjLabel(run._object) : run.text;
+  });
+  if (runs.map(function (run) { return run.text || ''; }).join('') !== expected) return runs;
+  var offset = 0, restored = [];
+  runs.forEach(function (run) {
+    var text = run.text || '', start = 0;
+    if (!run.font && !run._object) for (var index = text.indexOf(RD_OBJ); index >= 0; index = text.indexOf(RD_OBJ, index + 1)) {
+      var head = heads[offset + index];
+      if (!head) continue;
+      if (index > start) restored.push(Object.assign({}, run, { text: text.slice(start, index) }));
+      restored.push(Object.assign({}, run, { text: RD_OBJ, _object: head }));
+      start = index + 1;
+    }
+    if (start < text.length) restored.push(Object.assign({}, run, { text: text.slice(start) }));
+    offset += text.length;
+  });
+  return restored;
+}
+function paintHostTip(box, r, originalName) {
   clear(box);
+  box.classList.add('k-mctext');
   if (!r.lines || !r.lines.length) { box.appendChild(h('div', { class: 'tl', style: 'color:#888', text: I18n.t("cadeditor.ui.screens.3ea6cd5036") })); return; }
-  r.lines.forEach(function (runs) {
+  r.lines.forEach(function (runs, index) {
     var el = h('div', { class: 'tl' });
+    if (index === 0 && Array.isArray(runs)) runs = hostTipRestoreNameObjects(runs, originalName);
     (runs || []).forEach(function (u) {
       if (!u.text) return;
+      if (tcObjKind(u._object) === 'player') {
+        var head = h('span');
+        renderRuns(head, {}, [u]);
+        el.appendChild(head);
+        return;
+      }
       var css = tcFontCss(u.font) + 'color:' + (u.color || '#FFFFFF') + ';' + (u.bold ? 'font-weight:bold;' : '') + (u.italic ? 'font-style:italic;' : '');
       var deco = []; if (u.underlined) deco.push('underline'); if (u.strikethrough) deco.push('line-through');
       if (deco.length) css += 'text-decoration-line:' + deco.join(' ') + ';';
@@ -849,11 +962,11 @@ function buildTooltip(d, adv, view) {
   var wrap = h('div', { class: 'k-tipwrap' }), box = null;
   function show(node) { clear(wrap); wrap.appendChild(node); }
   function local() { show(buildTooltipLocal(d, adv)); }
-  var last = HostTip.last[view];
-  if (last && HostTip.supported === true) { box = h('div', { class: 'ed-tip' }); paintHostTip(box, last); show(box); } else local();
+  var originalName = nameRuns(d), last = HostTip.last[view];
+  if (last && HostTip.supported === true && !originalName.runs.some(function (run) { return tcObjKind(run._object) === 'player'; })) { box = h('div', { class: 'ed-tip' }); paintHostTip(box, last); show(box); } else local();
   HostTip.request(view, hostTipStack(d), adv, function (r) {
     if (r.fallback) { local(); return; }
-    var b = h('div', { class: 'ed-tip' }); paintHostTip(b, r); show(b);
+    var b = h('div', { class: 'ed-tip' }); paintHostTip(b, r, originalName); show(b);
     try { fitTip(); } catch (e) {}
   });
   return wrap;
@@ -983,7 +1096,7 @@ function windowify(win, kind) {
   }
   function snap() { var scale = uiScaleFactor(), r = win.getBoundingClientRect(); if (g.x === undefined) { g.x = r.left / scale; g.y = r.top / scale; g.w = r.width / scale; g.h = r.height / scale; } }
   head.addEventListener('mousedown', function (e) {
-    if (g.max || (e.button !== undefined && e.button !== 0) || (e.target.closest && e.target.closest('.k-mini'))) return;
+    if (g.max || (e.button !== undefined && e.button !== 0) || (e.target.closest && e.target.closest('.k-mini, .k-sbox'))) return;
     snap(); var scale = uiScaleFactor(), sx = e.clientX, sy = e.clientY, x0 = g.x, y0 = g.y;
     dragTrack(e, function (ev) { g.x = x0 + (ev.clientX - sx) / scale; g.y = y0 + (ev.clientY - sy) / scale; apply(); });
   });
@@ -1096,6 +1209,18 @@ function advSnbt(host) {
 /* A view-local text buffer: invalid edits survive tab redraws without overwriting the valid typed draft. */
 var ItemRawBuffers = new WeakMap();
 function itemRawBlocked() { flushPendingCode(); var b = ItemRawBuffers.get(Store.doc()); return b && b.invalid; }
+function replaceItemStack(d, root, label) {
+  if (!isObj(root) || typeof root.id !== 'string' || !root.id) throw new Error(I18n.t("cadeditor.ui.screens.8439bd6d3b"));
+  var id = fullId(root.id), count = nbtNumberValue(root.count);
+  if (!Number.isInteger(count) || count < 1 || count > 2147483647) throw new Error(I18n.t("cadeditor.ui.screens.65f07d0cf5"));
+  if (root.components !== undefined && !isObj(root.components)) throw new Error(I18n.t("cadeditor.ui.screens.718e6ee561"));
+  var comps = {}, removed = {};
+  Object.keys(root.components || {}).forEach(function (key) {
+    if (key.charAt(0) === '!') nbtOwn(removed, shortId(key.slice(1)), 1);
+    else nbtPut(comps, shortId(key), nbtTake(root.components, key));
+  });
+  d.id = id; d.count = count; Store.replace(comps, removed, label);
+}
 function drawItemRaw(host) {
   var d = Store.doc(), current = snapOf(d), buffer = ItemRawBuffers.get(d);
   if (!buffer) { buffer = { text:stackSnbt(d), base:current, invalid:false }; ItemRawBuffers.set(d, buffer); }
@@ -1107,19 +1232,9 @@ function drawItemRaw(host) {
     try {
       if (buffer.base !== snapOf(d)) throw new Error(I18n.t("cadeditor.ui.screens.622766f006"));
       if (error) throw new Error(error.message);
-      var p = parsed;
-      if (!isObj(p) || typeof p.id !== 'string' || !p.id) throw new Error(I18n.t("cadeditor.ui.screens.8439bd6d3b"));
-      var id = fullId(p.id), count = nbtNumberValue(p.count);
-      if (!Number.isInteger(count) || count < 1 || count > 2147483647) throw new Error(I18n.t("cadeditor.ui.screens.65f07d0cf5"));
-      if (p.components !== undefined && !isObj(p.components)) throw new Error(I18n.t("cadeditor.ui.screens.718e6ee561"));
-      var comps = {}, removed = {};
-      Object.keys(p.components || {}).forEach(function (key) {
-        if (key.charAt(0) === '!') nbtOwn(removed, shortId(key.slice(1)), 1);
-        else nbtPut(comps, shortId(key), nbtTake(p.components, key));
-      });
       // One existing history event, without rebuilding the active native textarea.
       UI.rawEditing = true;
-      try { d.id = id; d.count = count; Store.replace(comps, removed, I18n.t("cadeditor.ui.screens.39247a5255")); } finally { UI.rawEditing = false; }
+      try { replaceItemStack(d, parsed, I18n.t("cadeditor.ui.screens.39247a5255")); } finally { UI.rawEditing = false; }
       buffer.base = snapOf(d); buffer.invalid = false; err.textContent = '';
     } catch (e) { buffer.invalid = true; err.textContent = I18n.t("cadeditor.ui.screens.c756a13a72", (e.message || e)); if (typeof Drafts !== 'undefined') Drafts.touch(); }
   } });
@@ -1145,9 +1260,10 @@ function edCodeTools(node, slot) {
   actions.appendChild(node);
 }
 function advCmd(host) {
-  var format = kSeg([{ v: 'cmd', label: I18n.t("cadeditor.ui.screens.928f87d450") }, { v: 'snbt', label: 'SNBT' }, { v: 'json', label: 'JSON' }], UI.cmdFmt, function (v) { UI.cmdFmt = v; drawTabBody(); });
+  var format = kSeg([{ v: 'cmd', label: I18n.t("cadeditor.ui.screens.928f87d450") }, { v: 'snbt', label: 'SNBT' }, { v: 'tree', label: I18n.t("cadeditor.ui.nbttree.tab") }, { v: 'json', label: 'JSON' }], UI.cmdFmt, function (v) { kPopClose(); UI.cmdFmt = v; drawTabBody(); });
   edCodeTools(format.el, 'modes');
   if (UI.cmdFmt === 'snbt') { drawItemRaw(host); return; }
+  if (UI.cmdFmt === 'tree') { drawItemTree(host); return; }
   var d = Store.doc(), out = h('textarea', { class: 'ed-out', readonly: true, rows: '6', spellcheck: 'false' });
   function text() { if (UI.cmdFmt === 'snbt') return stackSnbt(d); if (UI.cmdFmt === 'json') return JSON.stringify(stackNbt(d), null, 2); return buildCommand(d, UI.cmdMode, UI.cmdSel); }
   out.value = text();
@@ -1335,6 +1451,7 @@ function applyToGame() {
 }
 function openApply() {
   if (itemRawBlocked()) { toast(I18n.t("cadeditor.ui.screens.1ac8498557"), 'warn'); return; }
+  if (NestedItem && NestedItem.options.newItem) { openNewItemApply(); return; }
   if (NestedItem) { finishNestedItem(true); return; }
   var d = Store.doc(), df = diffDoc(d), pr = validateDoc(d), errs = pr.filter(function (p) { return p.level === 'error'; });
   var list = h('div', { class: 'k-scrollbox tall' }), wrap = h('div', { class: 'k-fxlist' });
@@ -1361,19 +1478,26 @@ function toggleStyle() { UI.style = UI.style === 'ore' ? 'smooth' : 'ore'; docum
 function paletteItems() {
   var out = [];
   function act(label, sub, kbd, run, icn) { out.push({ label: label, sub: sub, kbd: kbd, run: run, icon: icn }); }
+  act(I18n.t('cadeditor.ui.newitem.title'), I18n.t('cadeditor.ui.newitem.sub'), '', openNewItem, 'plus');
   {
     act(I18n.t("cadeditor.ui.screens.926a50b98e"), I18n.t("cadeditor.ui.screens.821d4f287b"), 'Ctrl+Z', function () { Store.undo(); }, 'undo'); act(I18n.t("cadeditor.ui.screens.03717b6f10"), I18n.t("cadeditor.ui.screens.862c05fd2c"), 'Ctrl+Y', function () { Store.redo(); }, 'redo');
     act(I18n.t("cadeditor.ui.screens.009536e699"), I18n.t("cadeditor.ui.screens.a4737b8db0"), 'Ctrl+S', openApply, 'play'); act(I18n.t("cadeditor.ui.screens.7ff690419a"), I18n.t("cadeditor.ui.screens.a351ecd609"), '', openAddSetting, 'plus'); act(I18n.t("cadeditor.ui.screens.90a4e8dbf5"), I18n.t("cadeditor.ui.screens.32782729db"), '', function () { openAdvanced(); }, 'code');
     tabsOfKind(kindOfItem(Store.doc().id)).forEach(function (t, i) { act(I18n.t("cadeditor.ui.screens.3a47ec11a9", (t.label)), I18n.t("cadeditor.ui.screens.41299d9be8"), i < 9 ? 'Ctrl+' + (i + 1) : '', function () { UI.tab = t.id; drawTabbar(); drawTabBody(); }, t.icon); });
     act(I18n.t("cadeditor.ui.core.78e03d0b58"), I18n.t("cadeditor.ui.screens.f2a197d607"), '', function () { Store.revertAll(); }, 'restore');
     act(I18n.t("cadeditor.ui.screens.f2fe44d99c"), I18n.t("cadeditor.ui.screens.e4104c8cc9"), 'Ctrl+I', openImport, 'download');
-    if (UI.page) UI.page.cards.forEach(function (c) { act(I18n.t("cadeditor.ui.screens.2213f3af42", (c.spec.title)), I18n.t("cadeditor.ui.screens.c71a069dc5"), '', function () { c.el.classList.remove('collapsed'); if (c.el.scrollIntoView) c.el.scrollIntoView(); }, 'tag'); });
   }
+  var owner=Store.doc(), tabId=UI.tab, seen=Object.create(null);
+  if (owner && UI.page) UI.page.cards.forEach(function (card) {
+    var spec=card.spec;
+    if (!spec || !spec.id || !spec.title || seen[spec.id]) return;
+    seen[spec.id]=true;
+    out.push({label:I18n.t('cadeditor.ui.screens.2213f3af42',spec.title),sub:I18n.t('cadeditor.ui.screens.c71a069dc5'),icon:'tag',currentCard:spec.id,run:function () { paletteRevealCard(owner,tabId,spec.id); }});
+  });
   act(I18n.t("cadeditor.ui.screens.66584da91b"), I18n.t("cadeditor.ui.screens.a5e0ba1a6f"), '', toggleStyle, 'palette');
   return out;
 }
 function openPalette() {
-  var all = paletteItems(), sel = 0, shown = all.slice(0, 40);
+  var all = paletteItems(), fields = null, sel = 0, shown = all.slice(0, 40);
   var input = h('input', { class: 'k-input', type: 'text', placeholder: I18n.t("cadeditor.ui.screens.b113c35642"), spellcheck: 'false' });
   var list = h('div', { class: 'k-pall' });
   function run(it) { closeModal(); it.run(); }
@@ -1389,7 +1513,8 @@ function openPalette() {
   }
   function filter() {
     var q = input.value.trim().toLowerCase();
-    shown = all.filter(function (x) { return !q || kMatch(x.label + ' ' + (x.sub || ''), q); }).slice(0, 40);
+    if (q && !fields) fields = paletteFields();
+    shown = (q ? fields.filter(function (x) { return kMatch(x.search, q); }).concat(all.filter(function (x) { return !x.currentCard && kMatch(x.label + ' ' + (x.sub || ''), q); })) : all).slice(0, 40);
     if (q.length >= 1) EDATA.comps.filter(function (c) { return kMatch(c.id + c.name, q); }).slice(0, 8).forEach(function (c) { shown.push({ label: I18n.t("cadeditor.ui.screens.ca5e28dbe0", (c.name)), sub: 'minecraft:' + c.id, icon: 'plus', run: function () { addSetting(c.id); } }); });
     sel = 0; paint();
   }
@@ -1398,9 +1523,38 @@ function openPalette() {
   openModal(h('div', { class: 'k-modal k-pal' }, [h('div', { class: 'k-ph' }, [uiIcon('search', 14), input]), list]), true); paint(); input.focus();
 }
 
+function paletteRevealCard(owner, tabId, cardId) {
+  if (Store.doc() !== owner) return;
+  if (UI.tab !== tabId) { UI.tab=tabId; drawTabbar(); drawTabBody(); }
+  function visible() { return UI.page && UI.page.cards.find(function (card) { return card.spec && card.spec.id === cardId; }); }
+  var target=visible(); if (!target) return;
+  target.setCollapsed(false);
+  target=visible(); if (!target) return;
+  target.el.classList.add('ed-field-found');
+  if (target.el.scrollIntoView) target.el.scrollIntoView({block:'nearest'});
+  setTimeout(function () { target.el.classList.remove('ed-field-found'); },1600);
+}
+function paletteFields() {
+  var doc = Store.doc();
+  if (!doc) return [];
+  var kind = kindOfItem(doc.id), fields = [];
+  tabsOfKind(kind).forEach(function (tab) {
+    buildTabCards(kind, tab).forEach(function (card) {
+      var spec = card.spec;
+      if (!spec || !spec.id || !spec.title) return;
+      var comps = spec.comps || [];
+      var search = [spec.title, spec.desc || '', spec.id, comps.join(' '), tab.label].join(' ');
+      fields.push({ label: spec.title, sub: tab.label, icon: spec.icon || 'tag', search: search, run: function () {
+        paletteRevealCard(doc,tab.id,spec.id);
+      } });
+    });
+  });
+  return fields;
+}
+
 /* ==================== 从命令导入 ==================== */
 function openImport() {
-  var ta = h('textarea', { class: 'k-input', rows: '5', spellcheck: 'false', placeholder: I18n.t("cadeditor.ui.screens.c0dda5596b") });
+  var ta = h('textarea', { class: 'k-input ed-multiline', rows: '7', spellcheck: 'false', placeholder: I18n.t("cadeditor.ui.screens.c0dda5596b") });
   var err = h('div', { class: 'ed-err' });
   function parse() { try { var p = parseStackString(ta.value); if (!ITEMSET[shortId(p.id)]) throw new Error(I18n.t("cadeditor.ui.screens.348c3028cb", (p.id))); err.textContent = ''; return p; } catch (e) { err.textContent = I18n.t("cadeditor.ui.screens.1f39695413", ((e.pos || 0) + 1), (e.message)); return null; } }
   var nb = kBtn(I18n.t("cadeditor.ui.screens.7062176222"), function () { var p = parse(); if (!p) return; var lb = Store.doc().label, sl = Store.doc().src; loadStack({ id: p.id, count: p.count, comps: p.comps, removed: p.removed, label: lb, slot: sl }); closeModal(); rebuild(); toast(I18n.t("cadeditor.ui.screens.aa03ba8099", (nameOfItem(p.id))), 'ok'); }, { cls: 'pri', icon: 'download' });
@@ -1453,7 +1607,7 @@ function advSettings(host, page) {
   row('music', I18n.t("cadeditor.ui.screens.88951e188d"), I18n.t("cadeditor.ui.screens.d1bb605a1c"), snd1.el);
   var motion = kToggle(uiMotionEnabled(), function (on) { applyUiMotion(on); Prefs.set('uiAnimations', on); }, '');
   row('play', I18n.t("cadeditor.ui.screens.fb69acb593"), I18n.t("cadeditor.ui.screens.03b548f37f"), motion.el);
-  var fontSeg = kSeg([{ v: 'mc', label: I18n.t("cadeditor.ui.screens.dc9578fa4e") }, { v: 'smooth', label: I18n.t("cadeditor.ui.screens.b3275d61c8") }], UI.font === 'smooth' ? 'smooth' : 'mc', function (v) { applyUiFont(v); Prefs.set('uiFont', v); });
+  var fontSeg = kSeg([{ v: 'mc', label: I18n.t("cadeditor.ui.screens.dc9578fa4e") }, { v: 'smooth', label: I18n.t("cadeditor.ui.screens.b3275d61c8") }], UI.font, function (v) { Prefs.set('uiFont', v); applyUiFont(); });
   row('edit', I18n.t("cadeditor.ui.screens.52a039f438"), I18n.t("cadeditor.ui.screens.96fe4741ca"), fontSeg.el);
   var opacity = kNumber(UI.pageOpacity, { min: 30, max: 100, softMin: 30, softMax: 100, step: 1, unit: '%', onChange: function (v) {
     applyPageOpacity(v); Prefs.set('pageOpacity', UI.pageOpacity);

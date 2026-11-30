@@ -39,7 +39,7 @@ CAD Editor（Component And Data Editor）的换代重写，界面基于 [Oriel U
 
 按键都在“控制”设置里的“CAD Editor”分类，可以改：编辑 = I，保险库 = O。按住 Shift 再按 I：只改手里的物品，空手就改自己。
 
-当前版本：<!-- editor-version -->0.99.9<!-- /editor-version --> · [更新日志](CHANGELOG.md) · [发版清单](docs/RELEASE.md)
+当前版本：<!-- editor-version -->0.100.2<!-- /editor-version --> · [更新日志](CHANGELOG.md) · [发版清单](docs/RELEASE.md)
 
 高级多行编辑、特殊浮点数、背包格完整编辑及窗口偏好见[操作说明](docs/EDITOR-INTERACTION.md)。页面背景默认 60% 不透明，可用 30%–100% 滑条或点击数字调整；半透明子窗口带磨砂，窗口化顶栏可拖动并记住位置。目前仅开放暗色模式，关于页跟随游戏语言。出错定位见[写回日志](docs/INVENTORY-WRITE-DIAGNOSTICS.md)。
 
@@ -71,6 +71,8 @@ Minecraft 26.1.2 / 26.2 / 26.3 · Fabric 或 NeoForge · Java 25 · **对应版�
 |---|---|
 | 客户端 `mods/` | 一个匹配目标的 CAD Editor jar（内含 Oriel）；Fabric 另放 Fabric API |
 | 需要完整编辑能力的服务器 `mods/`（选装） | 相同游戏版本与加载器的 CAD Editor（内含 Oriel）和对应依赖；管理员授予写入权限 |
+
+Paper 服务端可选用同一 Minecraft 版本的 CAD Editor 插件，放入 `plugins/`；客户端仍使用 Fabric 或 NeoForge 模组。Paper 下载包独立于六个模组包，安装、权限与迁移见[服务端配置](docs/SERVER.md)。
 
 房主选择安装完整后端时，还需考虑 Oriel 的客户端前置要求：Fabric 26.1.2 / Oriel 0.11 实测中，未安装 Oriel 的旁观客户端会因缺少 `oriel` 注册表项被拒绝连接。此时其他玩家也应安装匹配的 Oriel；这与“房主完全不装 Editor/Oriel、操作者仅在客户端安装”的场景不同，后者已完成真实 LAN 库存/Vault 验证。其他版本和加载器的这一连接组合尚未实测。
 
@@ -122,7 +124,7 @@ node tools/ui-contract-test.cjs                              # 界面测试（�
 
 世界编辑：[协议](docs/world-edit-contract.md) · [方块](docs/world-block-edit.md) · [实体](docs/world-entity-contract.md)。组件结构：[component-schema](docs/component-schema-contract.md)；保险库：[vault](docs/vault-contract.md)；验收：[测试说明](docs/TESTING.md)（回执仅本地保留）。
 
-0.99.9 新增界面偏好、磨砂与客户端只读，并修复属性加成编辑；改动见[更新日志](CHANGELOG.md)，验证入口与边界见[测试说明](docs/TESTING.md)。
+0.100.1 新增 Paper 服务端适配、操作历史、保险库分页与备份，以及命令、SNBT 和富文本编辑工具。完整改动见[更新日志](CHANGELOG.md)，升级前请阅读[服务端权限变化](docs/SERVER.md)。
 
 宿主搜索：[源码调研与性能](docs/search-architecture.md) · [search消息契约](docs/search-contract.md)。搜索架构参考 [JEI](https://github.com/mezz/JustEnoughItems)、[REI](https://github.com/shedaniel/RoughlyEnoughItems)、[EMI](https://github.com/emilyploszaj/emi) 的索引、缓存与可见网格思路，采用自主实现，未复制其代码；版本与文件许可见调研报告。
 

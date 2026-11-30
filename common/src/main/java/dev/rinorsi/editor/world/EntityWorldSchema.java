@@ -26,9 +26,10 @@ public final class EntityWorldSchema {
             for(String name:EntityWorldEdit.POSES){var field=new JsonObject();field.addProperty("type","float[3]");field.addProperty("nbtPath","Pose."+name);field.addProperty("units","degrees");field.add("default",Rotations.CODEC.encodeStart(JsonOps.INSTANCE,defaults.get(EntityWorldEdit.POSES.indexOf(name))).getOrThrow());field.addProperty("normalization","Rotations: finite angle % 360; nonfinite -> 0");
                 var probes=new JsonArray();for(float n:new float[]{-361,-360,-180,0,180,360,361,Float.MAX_VALUE}){var row=new JsonObject();row.addProperty("input",n);row.add("saved",net.minecraft.core.Rotations.CODEC.encodeStart(JsonOps.INSTANCE,new net.minecraft.core.Rotations(n,n,n)).getOrThrow());probes.add(row);}field.add("loaderProbes",probes);fields.add(name,field);}
             for(String flag:EntityWorldEdit.STAND_FLAGS){var field=probe(source,baseline,flag,access,ByteTag.valueOf(false),ByteTag.valueOf(true),ByteTag.valueOf((byte)2));field.addProperty("type","boolean");field.addProperty("default",baseline.getBoolean(flag).orElse(false));fields.add(flag,field);}
+            fields.add(EntityWorldEdit.DISABLED_SLOTS,disabledSlots(source,baseline,access));
             pose.add("fields",fields);pose.addProperty("write","entity.pose");out.add("pose",pose);
         }
-        if(source instanceof ItemFrame){var section=section(source,baseline,EntityWorldEdit.FRAME_FIELDS,access);section.getAsJsonObject("fields").add("item",stackField("Item"));section.addProperty("write","entity.item_frame");out.add("item_frame",section);}
+        if(source instanceof ItemFrame){var section=section(source,baseline,EntityWorldEdit.FRAME_FIELDS,access);section.getAsJsonObject("fields").add("item",stackField("Item"));section.getAsJsonObject("fields").add(EntityWorldEdit.FRAME_FACING,facing(baseline));section.addProperty("write","entity.item_frame");out.add("item_frame",section);}
         if(source instanceof Painting){var section=new JsonObject();var field=new JsonObject();field.addProperty("type","registry");field.addProperty("registry",Registries.PAINTING_VARIANT.identifier().toString());field.addProperty("allowManual",true);var options=new JsonArray();access.lookupOrThrow(Registries.PAINTING_VARIANT).listElements().forEach(h->options.add(h.key().identifier().toString()));field.add("options",options);var fields=new JsonObject();fields.add("variant",field);section.add("fields",fields);section.addProperty("facingLocked",true);section.addProperty("write","entity.painting");out.add("painting",section);}
         if(source instanceof Display){
             var section=section(source,baseline,EntityWorldEdit.DISPLAY_FIELDS,access);var fields=section.getAsJsonObject("fields");
@@ -41,12 +42,49 @@ public final class EntityWorldSchema {
             if(source instanceof Display.BlockDisplay){var f=new JsonObject();f.addProperty("type","BlockState.CODEC");f.addProperty("registry","minecraft:block");f.addProperty("allowManual",true);fields.add("block_state",f);}
             section.addProperty("write","entity.display");out.add("display",section);
         }
-        if(source instanceof AbstractVillager){var section=new JsonObject();section.addProperty("write","entity.offers");section.addProperty("serverOnly",true);section.addProperty("codec","MerchantOffers.CODEC");section.addProperty("maxEntries",256);section.addProperty("stackFormat","StackCodec");section.addProperty("fields","buy,buyB?,sell,uses,maxUses,rewardExp,xp,priceMultiplier,demand,specialPrice");out.add("trades",section);}
+        if(source instanceof AbstractVillager){var section=new JsonObject();section.addProperty("write","entity.offers");section.addProperty("serverOnly",true);section.addProperty("codec","MerchantOffers.CODEC");section.addProperty("maxEntries",256);section.addProperty("stackFormat","StackCodec");section.addProperty("fields","buy,buyB?,sell,uses,maxUses,rewardExp,xp,priceMultiplier,demand,specialPrice");section.add("offer_defaults",offerDefaults(access));out.add("trades",section);}
         EntityViewsVehicle.schema(out,source,access);
         EntityViewsSimple.schema(out,source,access);
         EntityViewsHorse.schema(out,source,access);
         var ride=EntityWorldEdit.rideCheck();ride.remove("reason");out.add("riding",ride);return out;
     }
+    static JsonObject offerDefaults(RegistryAccess access) {
+        var out = new JsonObject();
+        try {
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
+                    .filter(i -> !i.getDefaultInstance().isEmpty())
+                    .findFirst()
+                    .orElseThrow();
+            var stack = new CompoundTag();
+            stack.putString(
+                    "id",
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM
+                            .getKey(item)
+                            .toString());
+            var recipe = new CompoundTag();
+            recipe.put("buy", stack.copy());
+            recipe.put("sell", stack.copy());
+            var recipes = new ListTag();
+            recipes.add(recipe);
+            var tag = new CompoundTag();
+            tag.put("Recipes", recipes);
+            var offer = net.minecraft.world.item.trading.MerchantOffers.CODEC
+                    .parse(access.createSerializationContext(NbtOps.INSTANCE), tag)
+                    .getOrThrow()
+                    .get(0);
+            out.addProperty("uses", offer.getUses());
+            out.addProperty("maxUses", offer.getMaxUses());
+            out.addProperty("rewardExp", offer.shouldRewardExp());
+            out.addProperty("xp", offer.getXp());
+            out.addProperty("priceMultiplier", offer.getPriceMultiplier());
+            out.addProperty("demand", offer.getDemand());
+            out.addProperty("specialPrice", offer.getSpecialPriceDiff());
+        } catch (RuntimeException ex) {
+            out.addProperty("error", String.valueOf(ex.getMessage()));
+        }
+        return out;
+    }
+
     private static JsonObject stackField(String path){var out=new JsonObject();out.addProperty("type","stack");out.addProperty("nbtPath",path);out.addProperty("codec","ItemStack.OPTIONAL_CODEC");return out;}
     private static JsonObject choices(List<String> values){var out=new JsonObject();out.addProperty("type","enum");out.addProperty("allowManual",true);var options=new JsonArray();values.forEach(options::add);out.add("options",options);return out;}
     private static JsonObject section(Entity source,CompoundTag base,Set<String> names,RegistryAccess access){var section=new JsonObject();var fields=new JsonObject();for(String key:names){Tag value=base.get(key);
@@ -59,4 +97,57 @@ public final class EntityWorldSchema {
         var field=new JsonObject();field.addProperty("nbtPath",key);field.addProperty("type",candidates[0].getType().getName());if(base.contains(key))field.add("default",EntityWorldEdit.json(base.get(key)));
         var probes=new JsonArray();for(Tag candidate:candidates){var row=new JsonObject();row.add("input",EntityWorldEdit.json(candidate));try{var entity=source.getType().create(source.level(),EntitySpawnReason.COMMAND);var requested=base.copy();requested.put(key,candidate.copy());EntityWorldEdit.load(entity,requested,access);var saved=WorldTarget.saveEntity(entity,access);row.add("saved",saved.contains(key)?EntityWorldEdit.json(saved.get(key)):JsonNull.INSTANCE);row.addProperty("retained",Objects.equals(candidate,saved.get(key)));}catch(RuntimeException ex){row.addProperty("error",ex.getMessage());}probes.add(row);}field.add("loaderProbes",probes);field.addProperty("bounds","See actual loaderProbes; no inferred range from sampled endpoints");return field;
     }
+    private static JsonObject disabledSlots(Entity source, CompoundTag baseline, RegistryAccess access) {
+        var field = probe(
+                source,
+                baseline,
+                EntityWorldEdit.DISABLED_SLOTS,
+                access,
+                IntTag.valueOf(0),
+                IntTag.valueOf(-1),
+                IntTag.valueOf(Integer.MAX_VALUE));
+        field.addProperty("type", "int");
+        field.addProperty(
+                "default", baseline.getInt(EntityWorldEdit.DISABLED_SLOTS).orElse(0));
+        var offsets = new JsonObject();
+        offsets.addProperty("lock", 0);
+        offsets.addProperty("take", ArmorStand.DISABLE_TAKING_OFFSET);
+        offsets.addProperty("put", ArmorStand.DISABLE_PUTTING_OFFSET);
+        field.add("offsets", offsets);
+        var slots = new JsonArray();
+        for (var slot : EquipmentSlot.values())
+            if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
+                var row = new JsonObject();
+                row.addProperty("slot", slot.getSerializedName());
+                row.addProperty("bit", slot.getFilterBit(0));
+                slots.add(row);
+            }
+        field.add("slots", slots);
+        return field;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static JsonObject facing(CompoundTag baseline) {
+        var field = new JsonObject();
+        field.addProperty("type", "enum");
+        field.addProperty("nbtPath", EntityWorldEdit.FRAME_FACING);
+        field.addProperty("codec", "Direction.LEGACY_ID_CODEC");
+        field.addProperty("readOnly", true);
+        if (baseline.contains(EntityWorldEdit.FRAME_FACING))
+            field.add("default", EntityWorldEdit.json(baseline.get(EntityWorldEdit.FRAME_FACING)));
+        var options = new JsonArray();
+        for (var direction : Direction.values()) {
+            var row = new JsonObject();
+            row.add(
+                    "value",
+                    Direction.LEGACY_ID_CODEC
+                            .encodeStart(JsonOps.INSTANCE, direction)
+                            .getOrThrow());
+            row.addProperty("name", direction.getSerializedName());
+            options.add(row);
+        }
+        field.add("options", options);
+        return field;
+    }
+
 }

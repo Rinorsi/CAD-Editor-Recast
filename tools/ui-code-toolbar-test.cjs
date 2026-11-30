@@ -7,7 +7,7 @@ c.Store.open({id:'minecraft:stone',count:1,comps:{custom_data:c.parseSnbt('{prec
 c.rebuild(); c.UI.tab = 'item-stack'; c.UI.cmdFmt = 'snbt'; c.drawTabbar(); c.drawTabBody();
 const tools = doc.getElementById('edtools'), body = doc.getElementById('edbody');
 const ta = body.querySelector('textarea'), source = ta.value;
-assert.deepEqual(Array.from(tools.querySelector('.ed-code-modes').children, e => e.textContent), ['命令','SNBT','JSON']);
+assert.deepEqual(Array.from(tools.querySelector('.ed-code-modes').children, e => e.textContent), ['命令','SNBT','树状','JSON']);
 const actions = tools.querySelector('.ed-code-actions'), reload = tools.querySelector('.kc-reload');
 assert.equal(reload.parentNode, tools, 'reload stays outside the scrolling actions');
 assert.equal(body.querySelector('.kc-reload'), null, 'reload does not cover or displace code');

@@ -26,7 +26,7 @@ final class PlayerPresetValidation {
             String section=entry.getKey();
             if(Set.of("inventory","equipment","ender").contains(section)){
                 for(var raw:entry.getValue().getAsJsonObject().getAsJsonArray("slots")){
-                    var row=raw.getAsJsonObject();if(section.equals("ender")&&row.get("slot").getAsInt()>=new net.minecraft.world.inventory.PlayerEnderChestContainer().getContainerSize())fail(EditorI18n.tr("cadeditor.message.playerpresetvalidation.f5dcadc57c"));
+                    var row=raw.getAsJsonObject();if(section.equals("ender")&&row.get("slot").getAsInt()>=dev.rinorsi.editor.platform.Platform.get().enderChestSize())fail(EditorI18n.tr("cadeditor.message.playerpresetvalidation.f5dcadc57c"));
                     if(!row.getAsJsonObject("stack").has("empty")){
                         var supplied=row.getAsJsonObject("stack");var normalized=validator.validate(supplied).stack().deepCopy();
                         // VaultTemplates captures the same StackCodec snapshot as the player page.

@@ -1,0 +1,29 @@
+.kc-gut { position: absolute; left: 2px; top: 2px; z-index: 2; overflow: hidden; }
+.kc-gut-in { position: absolute; left: 0; right: 0; top: 0; }
+.kc-fm { position: absolute; left: 0; width: 10px; text-align: center; font-size: 8px; color: var(--tx3); cursor: pointer; }
+.kc-fm:hover { color: var(--tx); }
+.kc-fm.on { color: var(--acc2); }
+.kc-gln { position: absolute; left: 10px; right: 3px; text-align: right; white-space: nowrap; color: var(--tx4); }
+.kc-measure { position: absolute; left: 0; top: 0; visibility: hidden; white-space: pre; pointer-events: none; }
+.kc-menu { display: flex; flex-direction: column; padding: 2px 0; }
+.kc-menu-i { padding: 3px 8px; white-space: nowrap; cursor: pointer; }
+.kc-menu-i:hover, .kc-menu-i:focus { background: var(--hi); }
+.kc-find { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 4px 0; animation: ore-drop 160ms var(--o-ease-out) both; }
+.kc-find-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.kc-find-row .k-input { flex: 1 1 auto; min-width: 60px; height: 20px; }
+.kc-find-row .k-btn { flex: none; height: 20px; padding: 0 4px; }
+.kc-opt { flex: none; min-width: 18px; height: 20px; padding: 0 3px; line-height: 20px; text-align: center; color: var(--tx3); cursor: pointer; border: 1px solid transparent; }
+.kc-opt:hover { color: var(--tx2); }
+.kc-opt.on { color: var(--tx); background: var(--well2); border-color: var(--ln3); }
+.kc-find-count { flex: none; min-width: 44px; padding: 0 2px; text-align: center; white-space: nowrap; color: var(--tx3); }
+.kc-find-count.bad { color: var(--bad); }
+.kc-find-msg { white-space: normal; overflow-wrap: anywhere; color: var(--bad); }
+.kc-ac { position: absolute; z-index: 30; width: 220px; max-width: calc(100% - 4px); max-height: 126px; overflow-y: auto; scrollbar-width: thin; border: 2px solid transparent; border-image: url(oriel:textures/ore/panel_raised.png) 2 fill; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.5); animation: ore-drop 120ms var(--o-ease-out) both; }
+.kc-ac-i { display: flex; gap: 8px; padding: 0 4px; line-height: 15px; white-space: nowrap; cursor: pointer; color: var(--tx2); }
+.kc-ac-i:hover { background: var(--hi); }
+.kc-ac-i.on { background: var(--well2); color: var(--tx); }
+.kc-ac-v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kc-ac-d { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--tx3); }
+.kc-ac-empty { padding: 1px 6px; line-height: 15px; color: var(--tx3); }
+.kc-str-modal { width: min(560px, 92vw); }
+.kc-str-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; min-width: 0; }

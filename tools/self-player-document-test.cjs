@@ -28,7 +28,10 @@ assert.ok(block(self,self.indexOf('nextStep=()->{')).includes('if(!documentCurre
 assert.ok(host.includes('commands.bindDocument(()->screen==pageOwner?pageOwner.driver().document():null)'));
 assert.ok(block(host,host.indexOf('public static boolean receive(')).includes('!selfDocumentCurrent())return true;'));
 assert.ok(host.includes('pending=null;binding=null;'));
-assert.ok(self.includes('命令已发送，结果未知'));
+const reloadKey='cadeditor.message.selfplayercommands.6b6c166813';
+assert.ok(block(self,self.indexOf('String documentReason()')).includes('sent?EditorI18n.tr("'+reloadKey+'")'));
+const chinese=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../common/src/main/resources/assets/cadeditor/lang/zh_cn.json'),'utf8'));
+assert.match(chinese[reloadKey],/命令已发送，结果未知/);
 const confirm=block(self,self.indexOf('private void confirm('));
 assert.ok(confirm.includes('readback=()->confirm('));assert.ok(confirm.includes('200_000_000L'));
 assert.ok(!confirm.includes('sendCommand('));assert.equal(self.split('sendCommand(').length-1,1);
@@ -42,6 +45,7 @@ const methods=['private void confirm(','private void query(','void tick(','void 
 const scheduler=[
 'import java.util.*;import java.util.function.*;',
 'class SelfPlayerReadbackProbe {',methods,'record SelfPlayerCommandPlan(Predicate<CompoundTag> after,BiConsumer<JsonObject,CompoundTag> project){}',
+'static class EditorI18n {static String tr(String key){return key;}}',
 'long now=0,deadline=8_000_000_000L,readbackAt;String operation="request-1";Runnable nextStep,readback;boolean sent=true,valid=true;Object completion;JsonObject baseline;int saves,unknown,sends=1;',
 'int queries,replies;String permissionContext="gamemode_visible=true data_get_entity_visible=false";',
 'static class EditorWriteLog {static String stage,request,context,failureStage,failureContext;static RuntimeException error;static void event(String s,String r,String c){stage=s;request=r;context=c;}static void failure(String s,String r,String c,RuntimeException e){stage=s;request=r;context=c;failureStage=s;failureContext=c;error=e;}}',

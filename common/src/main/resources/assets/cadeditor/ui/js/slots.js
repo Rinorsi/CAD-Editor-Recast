@@ -26,6 +26,10 @@ function stackUiIcon(st, size) {
 }
 function stackUiName(st) {
   var label = h('span', {}), d = stackUiDoc(st), eff = effectiveView(d), name = eff.custom_name !== undefined ? eff.custom_name : eff.item_name;
+  var idKey = fullId(d.id).replace(/[:/]/g, '.');
+  if (eff.custom_name === undefined && d.comps.item_name === undefined && isObj(name) &&
+      (name.translate === 'item.' + idKey || name.translate === 'block.' + idKey) &&
+      Object.keys(name).every(function (key) { return key === 'type' || key === 'translate'; })) name = undefined;
   var rich = name === undefined ? null : tcRuns(name);
   if (rich) renderRuns(label, rich.base, rich.runs); else label.textContent = displayName(d);
   return label;

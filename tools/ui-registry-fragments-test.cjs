@@ -10,7 +10,9 @@ const ingest=(e,p)=>e.c.Reg.ingest('registry.'+p.name,p);
 for(const capture of captures)test('actual native schemas -> production Reg/health '+capture.file,()=>{
  for(let index=0;index<capture.rows.length;index++){const row=capture.rows[index],e=env();e.c.RegWire.nonce='native-fixture';e.c.RegWire.sequence=index-1;assert.equal(e.c.Reg.entitySchema(row.id),null);assert.equal(e.sent.at(-1)[1].requestId,row.frames[0].requestId);
   for(let i=0;i<row.frames.length;i++){assert(JSON.stringify(row.frames[i]).length<=24000);ingest(e,row.frames[i]);if(i<row.frames.length-1)assert.equal(e.c.Reg.eschema[row.id],undefined,'no partial schema');}
-  assert.deepEqual(clone(e.c.Reg.eschema[row.id]),row.schema);const flag=row.schema.flags.find(f=>f.id==='health');assert(flag);const range=e.c.bucketHealthRange({bucket_entity:row.id});assert(range);assert.equal(range.max,flag.max);assert.equal(e.c.RegWire.reserved,0);assert.equal(e.errors.length,0);
+  assert.deepEqual(clone(e.c.Reg.eschema[row.id]),row.schema);const flag=row.schema.flags.find(f=>f.id==='health');assert(flag);assert.equal(row.metadata.bucket_entity,row.id);
+  const range=e.c.bucketHealthRange(row.metadata,{});assert(range);assert.equal(range.templateMax,flag.max);assert.equal(range.dynamic,!!row.metadata.bucket_health_dynamic);
+  assert.equal(range.max,flag.max*(range.dynamic?row.metadata.bucket_health_size_ratio:1));assert.equal(e.c.RegWire.reserved,0);assert.equal(e.errors.length,0);
  }
 });
 test('real serialized fragments preserve exact JSON text, Unicode, unknown fields and typed SNBT strings',()=>{const joined=real.frames.map(p=>p.payload).join('');assert.equal(joined,real.logicalText);const e=env(),p=frames(e,l=>l.entries[0].unknown={typed:'{v:9223372036854775807L,a:[B;-128b],f:NaNf,d:-Infinityd}',unicode:'中文😀\n\"'});p.forEach(x=>ingest(e,x));assert.equal(e.c.Reg.eschema[real.id].unknown.typed,'{v:9223372036854775807L,a:[B;-128b],f:NaNf,d:-Infinityd}');});

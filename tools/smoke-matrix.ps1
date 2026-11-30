@@ -1,4 +1,4 @@
-param([string[]]$Targets=@('fabric:26.2','fabric:26.3','neoforge:26.1','neoforge:26.2','neoforge:26.3'),[string]$World)
+param([string[]]$Targets=@('fabric:26.2','fabric:26.3','neoforge:26.1','neoforge:26.2','neoforge:26.3'),[string]$World,[switch]$UiRetest)
 $ErrorActionPreference='Stop'
 $Root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $Workspace=[IO.Path]::GetFullPath((Join-Path $Root '../Oriel-UI-Workspace'))
@@ -16,6 +16,9 @@ foreach($Target in $Targets){
     $Run=Join-Path $Workspace ('daily/'+$Day+'/scratch/editor-smoke/'+[guid]::NewGuid().ToString('N')+'/'+$Name)
     New-Item -ItemType Directory -Force $Evidence,(Join-Path $Run 'saves') | Out-Null
     Copy-Item -LiteralPath $World -Destination (Join-Path $Run 'saves/MatrixSmoke') -Recurse
+    if($UiRetest){
+        New-Item -ItemType File -Path (Join-Path $Run 'editor-ui-retest'),(Join-Path $Run 'editor-slot-retest') | Out-Null
+    }
     [IO.File]::WriteAllLines((Join-Path $Run 'options.txt'),@('pauseOnLostFocus:false','fullscreen:false','overrideWidth:1280','overrideHeight:800','guiScale:2','narrator:0','soundCategory_master:0'),[Text.UTF8Encoding]::new($false))
     $Info=[Diagnostics.ProcessStartInfo]::new()
     $Info.FileName=$env:ComSpec
@@ -49,7 +52,8 @@ foreach($Target in $Targets){
     [IO.File]::WriteAllText((Join-Path $Evidence 'stderr.log'),$Stderr.GetAwaiter().GetResult())
     $ReceiptPath=Join-Path $Run 'matrix-smoke.json';$Receipt=$null
     if(Test-Path -LiteralPath $ReceiptPath){Copy-Item -LiteralPath $ReceiptPath -Destination $Evidence;$Receipt=Get-Content -LiteralPath $ReceiptPath -Raw | ConvertFrom-Json}
-    $Result=[ordered]@{target=$Target;status=if(!$TimedOut -and $Process.ExitCode -eq 0 -and $Receipt.status -eq 'PASSED'){'PASSED'}else{'FAILED'};exitCode=$Process.ExitCode;timeout=$TimedOut;run=$Run;evidence=$Evidence}
+    $UiPass=!$UiRetest -or ($Receipt.slot_drag_and_undo -eq $true -and $Receipt.nested_cancel_commit_undo_redo -eq $true -and $Receipt.sign_server_equal -eq $true -and $Receipt.sign_reopen_equal -eq $true)
+    $Result=[ordered]@{target=$Target;status=if(!$TimedOut -and $Process.ExitCode -eq 0 -and $Receipt.status -eq 'PASSED' -and $UiPass){'PASSED'}else{'FAILED'};exitCode=$Process.ExitCode;timeout=$TimedOut;uiRetest=[bool]$UiRetest;run=$Run;evidence=$Evidence}
     $Results+=$Result;$Results | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $Out 'results.json')
     Write-Output ($Target+' '+$Result.status+' '+$Evidence)
 }

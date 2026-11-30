@@ -252,6 +252,10 @@ function esPanel(o) {
     if ((s.attributes || []).some(function (a) { return a.common; })) { box.appendChild(xSec('sword', I18n.t("cadeditor.ui.eschema.86de52d178"))); box.appendChild(esAttrList(s, oo)); }
     if (s.effects && s.effects.common) { box.appendChild(xSec('flask', I18n.t("cadeditor.ui.eschema.a9e19fd036"))); box.appendChild(esEffects(s, oo)); }
     box.appendChild(xSec('helmet', I18n.t("cadeditor.ui.eschema.144a327039"))); box.appendChild(esGearGrid(s, oo, o.type));
+    if (o.trades && itemTradeApplies(s, o.get())) {
+      box.appendChild(xSec('coins', I18n.t('cadeditor.ui.worldedit.trades')));
+      box.appendChild(itemTradeSection({ key: box, schema: s, get: o.get, set: o.set, redraw: draw }));
+    }
     (s.warnings || []).forEach(function (w) { box.appendChild(kHint(I18n.t("cadeditor.ui.eschema.f545b88895", (w)))); });
     foldify(box, 'es');
   }

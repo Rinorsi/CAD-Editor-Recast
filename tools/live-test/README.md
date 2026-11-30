@@ -16,18 +16,18 @@ From the repository root, run one command before starting work:
 pwsh -NoProfile -File tools/accept-all.ps1 -Full
 ```
 
-The unified runner writes `logs/accept-all/<timestamp-id>/report.md` and `report.json`. Each stage records PASS/FAIL/SKIP, elapsed seconds, commands and evidence paths; Markdown includes receipt/screenshot links. Any FAIL returns exit code 1; otherwise 0. `PASS_WITH_SKIPS` is not full acceptance. Failed stages normally do not prevent later stages from running.
+The unified runner writes `logs/accept-all/<timestamp-id>/report.md` and `report.json`. Each stage records the result, elapsed seconds, commands and evidence paths; Markdown includes receipt/screenshot links. FAIL returns exit code 1. Full effects with skipped live assertions returns `INCOMPLETE` and exit code 3 unless another stage failed. `PASS_WITH_SKIPS` may exit 0 but is not full acceptance. Failed stages normally do not prevent later stages from running.
 
 | Parameter | Behavior |
 | --- | --- |
 | `-Quick` | Default tier; skips the roughly 14-minute hidden 107-component acceptance stage, but still runs world probes, MCTest smoke and quick effects. |
-| `-Full` | Includes hidden acceptance (107 components x 3 rounds and 12 world rounds); effects use `-Tier quick` (32 executable cases). Both tiers run new-page smoke. Mutually exclusive with `-Quick`. |
+| `-Full` | Includes hidden acceptance (107 components x 3 rounds and 12 world rounds); effects use `-Tier full` to report both runnable cases and explicitly untested components. Both tiers run new-page smoke. Mutually exclusive with `-Quick`. |
 | `-SkipGame` | Skip **all** game-dependent stages, including independent servers. UI and Java still run. |
 | `-FailFast` | Stop after the first failed stage; remaining stages are reported SKIP. |
 | `-WhatIf` | Print planned stages, exact commands, timeouts and output paths only. Does not create reports, acquire locks, inspect processes or launch anything. |
 | `-Only <stage>` | Run only `ui`, `java`, `world`, `accept`, `smoke`, `effects`, or `pages`; other stages are reported SKIP. Use `-Full -Only accept` for hidden acceptance. |
 
-Order: all `tools/ui-*.cjs` tests, snapshot and lint (plus JS syntax checks); Gradle build and `check --rerun-tasks`; release-jar version/content inspection; independent world servers; full-only hidden acceptance; silent MCTest smoke; `tools/live-test/effects.ps1 -Tier quick`; `tools/live-test/pages.ps1` (read-only DOM probes and real tab/slot clicks). A missing effects driver is SKIP (`script not yet provided`), never a substitute implementation. Effects currently retain their own evidence destination; follow `effects/stage.log` to their receipts. The five legacy `final-*-gate.ps1` build wrappers are covered by the single build/check stage, not repeated five times.
+Order: all `tools/ui-*.cjs` tests, snapshot and lint, the effects driver self-test, and JS syntax checks; Gradle build and `check --rerun-tasks`; release-jar version/content inspection; independent world servers; full-only hidden acceptance; silent MCTest smoke; `tools/live-test/effects.ps1` with the selected tier; `tools/live-test/pages.ps1` (read-only DOM probes and real tab/slot clicks). A missing effects driver is SKIP (`script not yet provided`), never a substitute implementation. See `effects/report.md` for case and step results, and `effects/stage.log` for launcher output. The five legacy `final-*-gate.ps1` build wrappers are covered by the single build/check stage, not repeated five times.
 
 Timeouts per stage: UI 10 minutes, Java 60 minutes (including at most 20 minutes waiting for the lock), world probes 20 minutes, hidden acceptance 40 minutes, MCTest 40 minutes, effects 30 minutes. Timeouts are FAIL. Cleanup is limited to this launch's process descendants; preexisting processes, Cindy (`agent.jar`) and Gradle daemons are never terminated. Java uses atomic directory creation for `logs/.gradle.lock.d`, waits for other holders and deletes only its own ownership marker and empty lock in `finally`. MCTest retains its own atomic lock/readiness-release mechanism; the outer runner does not hold a Gradle lock while invoking game stages.
 

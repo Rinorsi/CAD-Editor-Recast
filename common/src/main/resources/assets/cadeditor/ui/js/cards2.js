@@ -173,7 +173,9 @@ CARDS.extraAttrs = function (title) {
   var add = xAdd(I18n.t("cadeditor.ui.cards2.ca2d78680b"));
   activate(add, function () {
     /* 修饰器允许同类多条；这里仅新增，不按属性类型同步或删除已有项。 */
-    openAttrPicker({ onConfirm: function (ids) {
+    var existing = Object.create(null);
+    modsList().forEach(function (modifier) { if (modifier && modifier.type) existing[Reg.full(modifier.type)] = true; });
+    openAttrPicker({ existing: existing, onConfirm: function (ids) {
       var l = modsList();
       var slot = Ctx.kind() === 'armor' ? ((Ctx.get('equippable') || {}).slot || 'any') : 'mainhand';
       ids.forEach(function (id) { var full = Reg.full(id); l.push({ type: full, id: nextModId(full, l), amount: 1, operation: 'add_value', slot: slot }); });

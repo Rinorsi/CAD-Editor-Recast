@@ -26,6 +26,7 @@ public final class EntityWorldEdit {
     private EntityWorldEdit() {}
     static final List<String> POSES = List.of("Head","Body","LeftArm","RightArm","LeftLeg","RightLeg");
     static final Set<String> STAND_FLAGS = Set.of("ShowArms","Small","Marker","Invisible","NoBasePlate");
+    static final String DISABLED_SLOTS = "DisabledSlots", FRAME_FACING = "Facing";
     static final Set<String> FRAME_FIELDS = Set.of("ItemRotation","Invisible","Fixed","ItemDropChance");
     static final Set<String> DISPLAY_FIELDS = Set.of("transformation","billboard","brightness","view_range","shadow_radius","shadow_strength","glow_color_override","interpolation_duration","start_interpolation","teleport_duration","width","height");
     static final Set<String> TEXT_FIELDS = Set.of("text","line_width","background","alignment","text_opacity","shadow","see_through","default_background");
@@ -49,10 +50,13 @@ public final class EntityWorldEdit {
             var rotations=List.of(stand.getHeadPose(),stand.getBodyPose(),stand.getLeftArmPose(),stand.getRightArmPose(),stand.getLeftLegPose(),stand.getRightLegPose());
             for(int i=0;i<POSES.size();i++){var r=rotations.get(i);var a=new JsonArray();a.add(r.x());a.add(r.y());a.add(r.z());pose.add(POSES.get(i),a);}
             for(String key:STAND_FLAGS)pose.addProperty(key,saved.getBoolean(key).orElse(false));
+            pose.addProperty(DISABLED_SLOTS,saved.getInt(DISABLED_SLOTS).orElse(0));
             out.add("pose",pose);
         }
         if(entity instanceof ItemFrame frame){
-            var view=fields(saved,FRAME_FIELDS);view.add("item",stack(frame.getItem(),access));out.add("item_frame",view);
+            var view=fields(saved,FRAME_FIELDS);view.add("item",stack(frame.getItem(),access));
+            if(saved.contains(FRAME_FACING))view.add(FRAME_FACING,json(saved.get(FRAME_FACING)));
+            out.add("item_frame",view);
         }
         if(entity instanceof Painting){var view=fields(saved,Set.of("variant"));view.addProperty("facingLocked",true);out.add("painting",view);}
         if(entity instanceof Display){
@@ -109,8 +113,10 @@ public final class EntityWorldEdit {
                 Rotations rotation=Rotations.CODEC.parse(JsonOps.INSTANCE,field.getValue()).getOrThrow();
                 // The real Rotations constructor normalizes angles; report that canonical value.
                 pose.put(key,Rotations.CODEC.encodeStart(NbtOps.INSTANCE,rotation).getOrThrow());
-            }else if(STAND_FLAGS.contains(key))nbt.putBoolean(key,bool(field.getValue()));else throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.entityworldedit.137e4f6769", (key)));}
-            nbt.put("Pose",pose);
+            }else if(STAND_FLAGS.contains(key))nbt.putBoolean(key,bool(field.getValue()));
+            else if(DISABLED_SLOTS.equals(key))nbt.putInt(key,integer(field.getValue(),Integer.MIN_VALUE,Integer.MAX_VALUE));
+            else throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.entityworldedit.137e4f6769", (key)));}
+            if(data.keySet().stream().anyMatch(POSES::contains))nbt.put("Pose",pose);
         }
         if(edit.has("item_frame")){require(source instanceof ItemFrame,EditorI18n.tr("cadeditor.message.entityworldedit.1f0b43a53d"));var fields=edit.getAsJsonObject("item_frame");
             for(var field:fields.entrySet()){String key=field.getKey();if(key.equals("item")){var item=decode(field.getValue(),access,((ItemFrame)source).getItem());nbt.put("Item",ItemStack.OPTIONAL_CODEC.encodeStart(access.createSerializationContext(NbtOps.INSTANCE),item).getOrThrow());}

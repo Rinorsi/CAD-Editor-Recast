@@ -1,4 +1,4 @@
-param([string]$Evidence,[Parameter(Mandatory)][string]$ProbeJar,[string]$EditorJar,[string]$ExpectedEditorSha256,[string]$RuntimeClasspath,[string]$OrielJar,[switch]$VerifyHotReload,[switch]$VaultSelfDebug,[switch]$PlayerActionsDebug,[switch]$DiagnosticsDebug,[switch]$TextFieldDebug,[switch]$UiInteractionDebug,[switch]$ScaleDebug,[switch]$LayoutDebug,[switch]$LayoutExpectedFixed,[switch]$LayoutPackaged,[ValidateRange(640,2560)][int]$WindowWidth=1280,[ValidateRange(360,1440)][int]$WindowHeight=800,[string]$CasePattern,[ValidateSet('lan','full','extra','notice','inventory','creative','self','expanded','next','backend-single','backend-dual')][string]$Mode='lan')
+param([string]$Evidence,[Parameter(Mandatory)][string]$ProbeJar,[string]$EditorJar,[string]$ExpectedEditorSha256,[string]$RuntimeClasspath,[string]$OrielJar,[switch]$CoInstallOriel,[switch]$VerifyHotReload,[switch]$VaultSelfDebug,[switch]$PlayerActionsDebug,[switch]$DiagnosticsDebug,[switch]$TextFieldDebug,[switch]$UiInteractionDebug,[switch]$ScaleDebug,[switch]$LayoutDebug,[switch]$LayoutExpectedFixed,[switch]$LayoutPackaged,[ValidateRange(640,2560)][int]$WindowWidth=1280,[ValidateRange(360,1440)][int]$WindowHeight=800,[string]$CasePattern,[ValidateSet('lan','full','extra','notice','inventory','creative','self','expanded','next','backend-single','backend-dual')][string]$Mode='lan')
 $ErrorActionPreference='Stop'
 $Root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $Day=[IO.Path]::GetFullPath((Join-Path $Root '../Oriel-UI-Workspace/daily/2026-11-09'))
@@ -22,6 +22,19 @@ $Archive=[IO.Compression.ZipFile]::OpenRead($EditorJar)
 try { $EmbeddedOriel=@($Archive.Entries | Where-Object {$_.FullName -match '^META-INF/jars/oriel-.*[.]jar$'}).Count -eq 1 } finally {$Archive.Dispose()}
 if(!$OrielJar -and !$EmbeddedOriel){$OrielJar=$Root+'/libs/oriel-fabric-26.1.2-0.11.0.jar'}
 if($OrielJar){$OrielJar=[IO.Path]::GetFullPath($OrielJar);if(!(Test-Path -LiteralPath $OrielJar)){throw '指定OrielJar不存在'}}
+$ExternalOriel=$null
+if($CoInstallOriel){
+ if($Mode -ne 'backend-single' -or !$EmbeddedOriel -or !$OrielJar){throw '共存验收要求 backend-single、内嵌 Oriel 的正式包和明确的外装 OrielJar'}
+ $Archive=[IO.Compression.ZipFile]::OpenRead($OrielJar)
+ try {
+  $Entry=$Archive.GetEntry('fabric.mod.json')
+  if(!$Entry){throw '共存验收的外装包没有 Fabric 元数据'}
+  $Reader=[IO.StreamReader]::new($Entry.Open())
+  try {$Metadata=$Reader.ReadToEnd() | ConvertFrom-Json} finally {$Reader.Dispose()}
+  if($Metadata.id -ne 'oriel' -or !$Metadata.version){throw '共存验收的外装包不是带版本的 Oriel'}
+  $ExternalOriel=@{version=$Metadata.version;sha256=(Get-FileHash -LiteralPath $OrielJar -Algorithm SHA256).Hash}
+ } finally {$Archive.Dispose()}
+}
 if($Mode -eq 'backend-dual' -and !$OrielJar){throw 'backend-dual旁观端必须显式提供匹配OrielJar'}
 if($VerifyHotReload -and $Mode -ne 'backend-single'){throw '热更新隔离验证仅支持backend-single'}
 if($ExpectedEditorSha256 -and (Get-FileHash -LiteralPath $EditorJar -Algorithm SHA256).Hash -ne $ExpectedEditorSha256){throw '生产jar与给定hash不符'}
@@ -51,11 +64,16 @@ if($VerifyHotReload -or ($LayoutDebug -and !$LayoutPackaged)){
  $PageText=[regex]::Replace($PageText,'<html(?=[ >])','<html data-release-proof="before"',1)
  [IO.File]::WriteAllText($FixturePage,$PageText,[Text.UTF8Encoding]::new($false))
 }
-@{mode=$Mode;port=$Port;editorJar=$EditorJar;sha256=(Get-FileHash -LiteralPath $EditorJar -Algorithm SHA256).Hash;probeJar=$ProbeJar;runtimeClasspath=$RuntimeClasspath;casePattern=$CasePattern;embeddedOriel=$EmbeddedOriel;orielJar=$OrielJar;devSourceRoot=$DevSourceRoot;diagnosticsDebug=[bool]$DiagnosticsDebug;textFieldDebug=[bool]$TextFieldDebug;uiInteractionDebug=[bool]$UiInteractionDebug;scaleDebug=[bool]$ScaleDebug;playerActionsDebug=[bool]$PlayerActionsDebug;vaultSelfDebug=[bool]$VaultSelfDebug;layoutDebug=[bool]$LayoutDebug;layoutExpectedFixed=[bool]$LayoutExpectedFixed} | ConvertTo-Json | Set-Content ($Evidence+'/configuration.json')
+@{mode=$Mode;port=$Port;editorJar=$EditorJar;sha256=(Get-FileHash -LiteralPath $EditorJar -Algorithm SHA256).Hash;probeJar=$ProbeJar;runtimeClasspath=$RuntimeClasspath;casePattern=$CasePattern;embeddedOriel=$EmbeddedOriel;orielJar=$OrielJar;externalOriel=$ExternalOriel;devSourceRoot=$DevSourceRoot;diagnosticsDebug=[bool]$DiagnosticsDebug;textFieldDebug=[bool]$TextFieldDebug;uiInteractionDebug=[bool]$UiInteractionDebug;scaleDebug=[bool]$ScaleDebug;playerActionsDebug=[bool]$PlayerActionsDebug;vaultSelfDebug=[bool]$VaultSelfDebug;layoutDebug=[bool]$LayoutDebug;layoutExpectedFixed=[bool]$LayoutExpectedFixed} | ConvertTo-Json | Set-Content ($Evidence+'/configuration.json')
 function Launch([string]$Role,[switch]$Restart){
  $Run=Join-Path $Evidence $Role
  if(!$Restart){
  New-Item -ItemType Directory -Force ($Run+'/mods') | Out-Null
+ if($VaultSelfDebug -and $Role -eq 'host'){
+  $VaultDirectory=Join-Path $Run 'test-vault'
+  New-Item -ItemType Directory $VaultDirectory | Out-Null
+  Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'vault-v3-fixture.json') -Destination (Join-Path $VaultDirectory 'vault.json')
+ }
  if($DevSourceRoot -and $Role -eq 'host'){
   New-Item -ItemType Directory -Force ($Run+'/config/oriel') | Out-Null
   [IO.File]::WriteAllText(($Run+'/config/oriel/dev-sources.properties'),('cadeditor='+$DevSourceRoot.Replace([char]92,[char]47)+'/src/main/resources/assets/cadeditor'),[Text.UTF8Encoding]::new($false))
@@ -64,7 +82,7 @@ function Launch([string]$Role,[switch]$Restart){
  Copy-Item -LiteralPath $ProbeJar -Destination ($Run+'/mods')
  if($Role -eq 'joiner' -or ($Role -eq 'host' -and $Mode -in @('backend-single','backend-dual'))){
   Copy-Item -LiteralPath $EditorJar -Destination ($Run+'/mods')
-  if(!$EmbeddedOriel){Copy-Item -LiteralPath $OrielJar -Destination ($Run+'/mods')}
+  if(!$EmbeddedOriel -or $ExternalOriel){Copy-Item -LiteralPath $OrielJar -Destination ($Run+'/mods')}
  }
  if($Role -eq 'observer' -and $Mode -eq 'backend-dual'){
   # Oriel registers server-synced entries: its real handshake requires the same

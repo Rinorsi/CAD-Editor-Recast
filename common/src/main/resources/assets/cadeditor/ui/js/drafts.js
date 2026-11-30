@@ -190,6 +190,8 @@ var Drafts = {
   /* 打开物品时：如果有没应用的草稿，问要不要恢复 */
   offer: function (d) {
     if (!this.on() || !d || d.draftUnknown) return;
+    var raw = typeof ItemRawBuffers !== 'undefined' && ItemRawBuffers.get(d);
+    if (raw && (raw.pending || raw.invalid)) return;
     var key = this.keyOf(d), all = Prefs.vals.drafts;
     if (!key || !all || typeof all[key] !== 'string') return;
     var dr; try { dr = JSON.parse(all[key]); } catch (e) { return; }

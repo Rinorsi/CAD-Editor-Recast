@@ -55,7 +55,7 @@ const SAMPLE = '{id:"minecraft:diamond_sword",count:1,components:{"minecraft:dam
   let prevented = false;
   for (const key of ['a', 'c', 'x', 'v', 'z', 'y', 'ArrowLeft', 'ArrowDown', 'Home', 'End']) {
     prevented = false; ta.fire('keydown', { key, ctrlKey: /^[acxvzy]$/.test(key), shiftKey: key === 'ArrowDown', preventDefault() { prevented = true; } });
-    assert.equal(prevented, false, key + ' 保留给 Oriel 原生文本模型处理');
+    assert.equal(prevented, key === 'z' || key === 'y', key + ' 只让编辑器接管依赖真实文本的撤销与重做');
   }
   // 只有显式的 Ctrl+Enter 是页面自己的“应用”快捷键。
   let applied = 0; const withApply = c.kCode({ value: SAMPLE, onApply: () => applied++ }); const applyTa = qa(withApply.el, 'textarea')[0];
@@ -69,7 +69,7 @@ const SAMPLE = '{id:"minecraft:diamond_sword",count:1,components:{"minecraft:dam
   assert.equal(ta.selectionStart,3);assert.equal(ta.selectionEnd,12);assert.equal(ta.scrollTop,23);
   assert.equal(ta.value,pretty);assert.equal(ta.style.fontSize,'13px');
   assert.equal(qa(code.el,'.kc-view').length,0);assert.equal(qa(code.el,'.kc-r').length,0);
-  assert(!qa(code.el,'.k-btn').some(b=>/预览|折叠|编辑模式|高亮模式/.test(b.textContent)));
+  assert(!qa(code.el,'.k-btn').some(b=>/预览|编辑模式|高亮模式/.test(b.textContent)));
 }
 // ---- 一键格式化把非法内容拦住并提示
 {

@@ -42,10 +42,15 @@ public final class WorldEditor {
                 OfflinePlayerWorld.route(player,request,policy.get(),SESSIONS,replySink);return true;
             }
             boolean mutation=op.equals("apply")||op.equals("undo");
+            var currentPolicy = policy.get();
+            boolean playerTarget = kind.equals("entity") && slot.has("player");
+            currentPolicy.require(player, playerTarget ? dev.rinorsi.editor.EditorPermission.PLAYER_EDIT
+                    : op.equals("open") ? dev.rinorsi.editor.EditorPermission.WORLD_READ
+                    : dev.rinorsi.editor.EditorPermission.WORLD_EDIT, "not_allowed");
+            if (mutation) SESSIONS.rateLimit(player.getUUID());
             var active=mutation?SESSIONS.require(player.getUUID(),slot,StackCodec.string(request,"revision")):null;
             if(mutation)SESSIONS.requireDoubleChestPresent(player.getUUID(),slot,player.level());
             var target = WorldTarget.resolve(player, slot,active==null || request.has("riding")?null:active.openingPosition);
-            try { policy.get().require(player); } catch (RuntimeException e) { EditorSessions.fail("not_allowed", e.getMessage()); }
             if (op.equals("open")) {
                 SESSIONS.rateLimit(player.getUUID());
                 var canonical = target.canonicalSlot(); if(target.entity instanceof ServerPlayer){canonical.addProperty("self",target.entity==player);canonical.addProperty("player",target.entity==player?"self":"online");} var current = target.sessionData();
@@ -58,7 +63,6 @@ public final class WorldEditor {
                 EditorSessions.fail("invalid_request", EditorI18n.tr("cadeditor.message.worldeditor.f2320c767b"));
             if(target.entity instanceof ServerPlayer && (request.has("snbt")||request.has("container")||request.has("views")||request.has("block_state")||request.has("block_type")||request.has("riding")))
                 EditorSessions.fail("protected_field",EditorI18n.tr("cadeditor.message.worldeditor.e8707a4539"));
-            SESSIONS.rateLimit(player.getUUID());
             var beforeSession = target.sessionData(); var before = target.entity!=null?EntitySessionData.data(beforeSession):BlockSessionData.data(beforeSession);
             var state = SESSIONS.require(player.getUUID(), slot, StackCodec.string(request, "revision"), beforeSession);
             if (request.has("vault_template")) request = dev.rinorsi.editor.vault.VaultTemplateApply.expand(target, state, request);
@@ -83,6 +87,7 @@ public final class WorldEditor {
             var prepared=plan.nbt();
             WorldNbt.protect(before, prepared, target.entity != null);
             target.checkCommandPrivileges(player,prepared);
+            dev.rinorsi.editor.ItemRules.check(player, before, prepared);
             plan=target.withSessionReturn(plan);prepared=plan.nbt();
             // Loaders that silently ignore unknown/invalid values must not report a successful edit.
             if (prepared.toString().length() > WorldNbt.MAX_SNBT) EditorSessions.fail("payload_too_large", EditorI18n.tr("cadeditor.message.worldeditor.13cb0da854"));

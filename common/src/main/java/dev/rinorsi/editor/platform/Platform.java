@@ -23,6 +23,16 @@ public interface Platform {
     List<String> modIds();
     String modVersion(String id);
     default boolean isModLoaded(String id) { return modIds().contains(id); }
+    default boolean hasPermission(ServerPlayer player, String node, boolean fallback) { return fallback; }
+    default Path historyDir(MinecraftServer server) {
+        return server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("cadeditor-history");
+    }
+    int enderChestSize();
+    void setGameModeQuietly(ServerPlayer player, net.minecraft.world.level.GameType mode);
+    ServerPlayer detachedPlayer(MinecraftServer server, net.minecraft.server.level.ServerLevel level,
+            com.mojang.authlib.GameProfile profile, net.minecraft.stats.ServerStatsCounter stats,
+            net.minecraft.server.PlayerAdvancements advancements);
+    default void releaseDetachedPlayer(ServerPlayer player) {}
     String tagTranslationKey(TagKey<?> tag);
     void onServerStarting(Consumer<MinecraftServer> callback);
     void onServerStopped(Consumer<MinecraftServer> callback);

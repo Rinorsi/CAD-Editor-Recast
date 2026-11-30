@@ -119,6 +119,9 @@ function openPicker(o) {
   var managing = o.selected !== undefined, initial = Array.isArray(o.selected) ? o.selected.slice() : Object.keys(o.selected || {});
   if (!managing && o.single && o.initialId) initial = [Reg.full(o.initialId)];
   var sel = {}, selN = 0, catSel = 'all', limit = 80, q = '', vals = clone(o.values || {}), defs = {}, PR = o.params || [], touched = {}, adopted = {};
+  function existingTag(full) {
+    return (o.existing && o.existing[full] || o.locked && o.locked[full]) ? I18n.t("cadeditor.ui.picker.20d2382f10") : '';
+  }
   initial.forEach(function (id) { if (!sel[id]) { sel[id] = 1; selN++; adopted[id] = 1; } });
   if (managing) o.cats = [{ id: 'selected', name: I18n.t("cadeditor.ui.picker.7ecf1cde64"), icon: 'check' }].concat(o.cats);
   PR.forEach(function (p) { defs[p.key] = p.def; });
@@ -281,6 +284,7 @@ function openPicker(o) {
       var crow = h('div', { class: 'addrow pk custom' + (sel[qq] ? ' on' : '') }, [o.single ? null : h('div', { class: 'pkc', text: '✓' }), h('div', { class: 'ic' }, [uiIcon('plus', 16)]), h('div', { class: 'tx' }, [h('div', { class: 'z', text: I18n.t("cadeditor.ui.kit.f3c59d1da3", (qq)) }), h('div', { class: 's', text: I18n.t("cadeditor.ui.picker.98e080a9ac") })]), paramsEl(qq, null)]);
       crow.setAttribute('data-full', qq);
       setTip(crow.querySelector('.tx'), qq);
+      var customTag = existingTag(qq); if (customTag) crow.appendChild(h('span', { class: 'k-tag dim', text: customTag }));
       var customEdit = rowEdit(qq); if (customEdit) crow.appendChild(customEdit);
       crow.addEventListener('click', function () { pick({ full: qq }, crow); });
       list.appendChild(crow);
@@ -292,7 +296,8 @@ function openPicker(o) {
       var text = h('div', { class: 'tx' }, [h('div', { class: 'z', text: e.name }), h('div', { class: 's', text: e.note || e.sub || e.full })]);
       kids.push(text);
       if (o.single && o.preview) kids.push(SoundPreview.button(o.soundOf ? o.soundOf(e.full) : e.full, function () { o.preview(e.full, 'toggle'); }));
-      if (locked) kids.push(h('span', { class: 'k-tag dim', text: I18n.t("cadeditor.ui.picker.20d2382f10") })); else if (e.tag) kids.push(h('span', { class: 'k-tag dim', text: e.tag }));
+      var tag = existingTag(e.full) || e.tag;
+      if (tag) kids.push(h('span', { class: 'k-tag dim', text: tag }));
       var pe = paramsEl(e.full, e); if (pe) kids.push(pe);
       var editButton = rowEdit(e.full); if (editButton) kids.push(editButton);
       var row = h('div', { 'data-full': e.full, class: 'addrow pk' + (locked || e.disabled ? ' has' : '') + (sel[e.full] ? ' on' : '') }, kids);
@@ -475,7 +480,7 @@ function openAttrPicker(o) {   /* o: { onConfirm(fullIds) }；只新增修饰器
     return src.map(function (e) { return { full: Reg.full(e.v), name: optLabel(e), sub: e.v, icon: function () { return attrIconEl(shortId(e.v)); } }; });
   }
   var cats = [{ id: 'all', name: I18n.t("cadeditor.ui.picker.5c55a67935"), icon: 'grid' }, { id: 'mod', name: I18n.t("cadeditor.ui.picker.9ea6b4816b"), icon: 'cube', filter: function (e) { return Reg.isMod(e.full); } }];
-  openPicker({ kind: 'attr', emptyReg: 'attribute', title: I18n.t("cadeditor.ui.cards2.ca2d78680b"), sub: I18n.t("cadeditor.ui.picker.d96f8b3fb3"), icon: 'plus', entriesFn: entries, cats: cats, live: !Reg.preview(), searchHint: I18n.t("cadeditor.ui.picker.8b686dfe76"), custom: { placeholder: '' }, onConfirm: o.onConfirm });
+  openPicker({ kind: 'attr', emptyReg: 'attribute', title: I18n.t("cadeditor.ui.cards2.ca2d78680b"), sub: I18n.t("cadeditor.ui.picker.d96f8b3fb3"), icon: 'plus', entriesFn: entries, cats: cats, existing: o.existing, live: !Reg.preview(), searchHint: I18n.t("cadeditor.ui.picker.8b686dfe76"), custom: { placeholder: '' }, onConfirm: o.onConfirm });
 }
 
 /* ---- 标签 / 条目 单选：工具规则、免疫伤害、修理材料。标签与条目都读游戏实时注册表，常用快捷项排最前，也可手输 #模组id:标签 ----

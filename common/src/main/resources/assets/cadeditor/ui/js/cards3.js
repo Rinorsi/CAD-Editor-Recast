@@ -115,7 +115,22 @@ CARDS.consumable = function () {
 
 /* ---------- 使用结束后的效果 ---------- */
 var CE_TYPES = [{ v: 'minecraft:apply_effects', label: I18n.t("cadeditor.ui.cards3.e42e9be8a1"), sub: I18n.t("cadeditor.ui.cards3.d5319a627a") }, { v: 'minecraft:remove_effects', label: I18n.t("cadeditor.ui.cards3.e2531defcf"), sub: I18n.t("cadeditor.ui.cards3.4b92494574") }, { v: 'minecraft:clear_all_effects', label: I18n.t("cadeditor.ui.cards3.8908486b4c"), sub: I18n.t("cadeditor.ui.cards3.b892a42b96") }, { v: 'minecraft:teleport_randomly', label: I18n.t("cadeditor.ui.cards3.07cfc4a232"), sub: I18n.t("cadeditor.ui.cards3.c7d9d475d6") }, { v: 'minecraft:play_sound', label: I18n.t("cadeditor.ui.cards3.246f139dcf"), sub: '' }];
-function ceLabel(t) { for (var i = 0; i < CE_TYPES.length; i++) if (CE_TYPES[i].v === t) return CE_TYPES[i].label; return t; }
+var CE_REGISTRY = 'enum:consume_effect_type';
+function ceLabel(t, liveName) {
+  if (liveName === undefined && typeof t === 'string') {
+    var entry = Reg.optionFor(CE_REGISTRY, t);
+    liveName = entry && entry.label;
+  }
+  if (liveName && liveName !== t) return liveName;
+  for (var i = 0; i < CE_TYPES.length; i++) if (CE_TYPES[i].v === t) return CE_TYPES[i].label;
+  return t;
+}
+function ceOptions() {
+  var live = Reg.options(CE_REGISTRY);
+  return (live || (Reg.preview() ? CE_TYPES : [])).map(function (entry) {
+    return { v: entry.v, label: ceLabel(entry.v, entry.label), sub: entry.v };
+  });
+}
 function ceSummary(e) {
   if (e.type === 'minecraft:apply_effects') { var n = (e.effects || []).map(function (x) { var i = EFIDX[shortId(x.id || '')]; return (i ? i.name : shortId(x.id || '?')) + (x.amplifier ? ' ' + levelText(x.amplifier + 1) : ''); }); return n.join('、') + (e.probability !== undefined && e.probability < 1 ? I18n.t("cadeditor.ui.cards3.62785628c9", (Math.round(e.probability * 100))) : ''); }
   if (e.type === 'minecraft:teleport_randomly') return e.diameter === undefined ? I18n.t("cadeditor.ui.cards3.54670ac4c2") : I18n.t("cadeditor.ui.cards3.0463be14cb", (fmtNum(e.diameter / 2)));
@@ -132,6 +147,7 @@ function kConsumeEffects(getList, setList, cid) {
     arr.forEach(function (e, i) {
       var isOpen = openIdx === i;
       var row = xRow({ grip: true, chevron: true, icon: false, title: ceLabel(e.type), sub: ceSummary(e), onDelete: function () { arr.splice(i, 1); setList(arr); openIdx = -1; draw(); }, open: isOpen, onHead: function () { openIdx = isOpen ? -1 : i; draw(); } });
+      setTip(row.firstChild, e.type);
       // Nested effect edits refresh this existing parent, not a stale/global head.
       // An empty result initially has no subtitle node, so create it on first edit.
       var head = row.firstChild;
@@ -171,11 +187,19 @@ function kConsumeEffects(getList, setList, cid) {
   kSortable(list, { onMove: function (from, to) { var arr = getList(); var x = arr.splice(from, 1)[0]; arr.splice(to, 0, x); setList(arr); openIdx = -1; draw(); } });
   var add = xAdd(I18n.t("cadeditor.ui.cards3.bf29cf43d2"));
   activate(add, function () {
-    pickFrom(add, Reg.options('enum:consume_effect_type') || (Reg.preview() ? CE_TYPES : []), function (en) {
+    var opened = Date.now();
+    pickFrom(add, ceOptions, function (en) {
       var arr = getList(), e = { type: en.v };
       if (en.v === 'minecraft:apply_effects') { e.effects = []; } else if (en.v === 'minecraft:remove_effects') e.effects = []; else if (en.v === 'minecraft:play_sound') e.sound = '';
       arr.push(e); setList(arr); openIdx = arr.length - 1; draw();
-    }, { width: 280, manual: { label: I18n.t("cadeditor.ui.cards3.0736ddb3ed"), parse: function (s) { return Reg.full(s); } } });
+    }, { width: 330, manual: { label: I18n.t("cadeditor.ui.cards3.0736ddb3ed"), parse: function (s) { return Reg.full(s); } },
+      emptyText: function (query) {
+        var status = Reg.kinds[CE_REGISTRY];
+        if (status && status.error) return status.error;
+        return emptyReason(Reg.preview() || status && status.done ? query : '', opened, CE_REGISTRY);
+      },
+      watch: function (refresh) { return Reg.on(function (kind, kinds) { if (!kind || (kinds || [kind]).indexOf(CE_REGISTRY) >= 0) refresh(); }); }
+    });
   });
   wrap.appendChild(h('div', { class: 'k-scrollbox tall' }, [list])); wrap.appendChild(add); draw();
   return { el: wrap, redraw: draw };
@@ -516,4 +540,3 @@ CARDS.useEffects = function () {
 
 regEnumTable('use_animation', ANIMS, function (x) { return x[0]; }, function (id, n) { return [id, n, 'grid']; });
 regEnumTable('firework_shape', FW_SHAPES, function (x) { return x.v; }, function (id, n) { return { v: id, label: n }; });
-regEnumTable('consume_effect_type', CE_TYPES, function (x) { return x.v; }, function (id, n) { return { v: id, label: n, sub: '' }; });
