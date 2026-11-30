@@ -8,7 +8,7 @@
 2. 全部功能合并后统一验收：`pwsh -File tools/accept-all.ps1 -Full`（PowerShell 7）；六个客户端目标运行 `tools/smoke-matrix.ps1 -UiRetest`，默认列表不含 Fabric 26.1，显式传入该目标可补齐。按[服务端适配](SERVER.md)分别留存三个 Paper 版本的握手、保存和重开回读，另验命令权限允许与拒绝。保留失败、重试和最终证据；效果测试的 SKIP 不是通过。可选内存采样：`pwsh -File tools/live-test/run.ps1 -Driver memory -MemoryMinutes 3 -EvidenceRoot <新的独立目录>`。
 3. 打包：`pwsh -File tools/build-all.ps1`，等待共享 Gradle 锁，不结束别人的进程。构建开始时会打印本轮日志目录，可直接读 Gradle 的输出和错误；失败回执附原始退出码。输出 `../Oriel-UI-Workspace/dist/editor-<版本>-<日期>/`，六个目标 jar 平铺同一目录，附 CHANGELOG.md、README.md 与 SHA256SUMS.txt。
 4. 发行目录运行 `sha256sum -c SHA256SUMS.txt`（Git Bash / Linux），确认恰好六项全部通过；检查 metadata 版本、UI、平台 services 与测试代码隔离。图标/作者/链接元数据与 docs/branding 一致。
-5. 提交并审核，确认 CI 六目标 build/check（含 codecVerification）通过，玩家日志与已验收功能一致。
+5. 提交并审核，确认 CI 六目标 build/check（含 codecVerification）和 REVIEW 通过，玩家日志与已验收功能一致。
 6. 有发布授权的维护者创建并推送 `v<版本>` tag。tag 必须与 gradle.properties 一致；工作流从同一 tag 重建六个 jar，发布 GitHub Release 与 SHA256SUMS.txt。本地脚本不会主动 push。
 
 ## CI 的 Oriel 依赖
@@ -19,6 +19,8 @@
 文末已有验收记录属于历史包，不代表新的提交已通过云端构建或已发布。
 
 CI 检出公开的 `Rinorsi/Oriel-UI` 并构建前置。仓库变量 `ORIEL_REPOSITORY`、`ORIEL_REF` 可指定维护者确认的来源；所选提交必须提供当前依赖的 0.15.0 API 和对应六目标瘦包。只有改用私有来源时才需要 `ORIEL_READ_TOKEN`（目标仓库只读权限）；外部 PR 无法读取 secret 时由维护者在可信环境复验。发行 JAR 内嵌 Oriel 解决的是玩家安装依赖，不能替代新 CI 运行器所需的构建输入。
+
+固定提交缺少 Mojang 版 FreeType 的 Gradle 校验条目。CI 仅对该提交应用 `.github/oriel-mojang-freetype.patch`，不关闭或放宽校验。更新 Oriel 固定提交时，确认新提交已包含这些 SHA-256，再移除补丁。
 
 ## GT 分支移植范围
 
@@ -31,6 +33,7 @@ CI 检出公开的 `Rinorsi/Oriel-UI` 并构建前置。仓库变量 `ORIEL_REPO
 目标为原 CAD Editor 项目：`MJW1h2CF`（https://modrinth.com/mod/cad-editor），新建的 Recast 项目 `kR9FVdqy` 暂停使用，不删除。GitHub 继续使用 Rinorsi/CAD-Editor-Recast。
 
 - 本地预检：`python tools/modrinth-draft.py --artifact-dir <六包目录>`，不联网写入。
+- GitHub REVIEW：非 tag 的 Build and release 在六目标通过后下载同次构建的 JAR，执行同一预检。该步骤不读取 Modrinth 令牌、不上传。
 - 本地直传：`pwsh -File tools/upload-modrinth-draft.ps1 -ArtifactDir <六包目录>`。从环境读取 MODRINTH_TOKEN / MODRINTH；缺少时隐藏输入，不保存令牌。
 - 复用 Actions Secret：`pwsh -File tools/upload-modrinth-draft.ps1 -GitHub`。上传当前提交已成功通过 Build and release 的六目标 CI 产物；它不上传本机目录。支持现有 MODRINTH 和 MODRINTH_TOKEN Secret，无须读取或复制秘密值。
 

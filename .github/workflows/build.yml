@@ -48,6 +48,13 @@ jobs:
           token: ${{ secrets.ORIEL_READ_TOKEN || github.token }}
           path: Oriel-UI
           persist-credentials: false
+      - name: Pin verified Mojang FreeType checksums for the fixed Oriel revision
+        working-directory: Oriel-UI
+        shell: bash
+        run: |
+          if [[ "$(git rev-parse HEAD)" == 49d0410a7a5dae7003b9972e24d7c3349e35fe5b ]]; then
+            git apply --whitespace=error ../Editor/.github/oriel-mojang-freetype.patch
+          fi
       - name: Build and publish slim Oriel dependency to local Maven
         working-directory: Oriel-UI
         shell: bash
@@ -92,6 +99,22 @@ jobs:
           name: reports-${{ matrix.loader }}-${{ matrix.mc }}
           path: Oriel-UI-Workspace/daily/**/build/**/reports/
           if-no-files-found: ignore
+  review:
+    name: REVIEW
+    if: "!startsWith(github.ref, 'refs/tags/')"
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: jar-*
+          merge-multiple: true
+          path: release/modrinth-review
+      - name: Test draft-only safeguards
+        run: python3 tools/modrinth-draft-test.py
+      - name: Preflight all six jars without uploading
+        run: python3 tools/modrinth-draft.py --artifact-dir release/modrinth-review
   release:
     if: startsWith(github.ref, 'refs/tags/')
     needs: build

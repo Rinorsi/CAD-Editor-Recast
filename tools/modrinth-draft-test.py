@@ -133,7 +133,8 @@ class DraftTests(unittest.TestCase):
             draft.prepare(self.root, '0.99.8')
 
     def test_real_release_notes_are_not_empty(self):
-        self.assertIn('盔甲架', draft.release_notes(draft.properties()['version']))
+        self.assertTrue(draft.release_notes(draft.properties()['version']).strip())
+        self.assertIn('盔甲架', draft.release_notes('0.99.8'))
 
 
 if __name__ == '__main__':
