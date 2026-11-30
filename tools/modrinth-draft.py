@@ -1,4 +1,4 @@
-"""Upload six existing CAD Editor jars as private Modrinth draft versions.
+"""Upload existing CAD Editor mod or Paper jars as private Modrinth drafts.
 
 Never edits projects, publishes versions, creates tags or creates releases.
 Python 3.11+ standard library only; tokens stay in environment or hidden input.
@@ -24,6 +24,7 @@ OWNER = 'Rinorsi'
 API = 'https://api.modrinth.com/v2'
 TARGETS = [(loader, mc) for loader in ('fabric', 'neoforge')
            for mc in ('26.1.2', '26.2', '26.3')]
+PAPER_TARGETS = [('paper', mc) for mc in ('26.1.2', '26.2', '26.3')]
 
 
 class DraftError(Exception):
@@ -81,11 +82,11 @@ def release_notes(version):
     return match.group(1).strip()
 
 
-def prepare(directory, version):
-    expected = {f'cadeditor-{loader}-{mc}-{version}.jar' for loader, mc in TARGETS}
+def prepare(directory, version, targets=TARGETS):
+    expected = {f'cadeditor-{loader}-{mc}-{version}.jar' for loader, mc in targets}
     actual = {p.name for p in directory.glob('*.jar')}
     if actual != expected:
-        raise DraftError(f'发行目录必须恰好包含六个目标 JAR。缺少：{sorted(expected-actual)}；'
+        raise DraftError(f'发行目录必须恰好包含 {len(targets)} 个目标 JAR。缺少：{sorted(expected-actual)}；'
                          f'额外：{sorted(actual-expected)}')
     sums = directory / 'SHA256SUMS.txt'
     manifest = {}
@@ -98,39 +99,53 @@ def prepare(directory, version):
                     raise DraftError(f'校验清单有重复文件：{name}')
                 manifest[name] = digest.lower()
         if set(manifest) != expected:
-            raise DraftError('SHA256SUMS.txt 与六目标文件清单不一致。')
+            raise DraftError('SHA256SUMS.txt 与目标文件清单不一致。')
     result = []
-    for loader, mc in TARGETS:
+    for loader, mc in targets:
         path = directory / f'cadeditor-{loader}-{mc}-{version}.jar'
         data = path.read_bytes()
         sha256 = hashlib.sha256(data).hexdigest()
         if manifest and manifest[path.name] != sha256:
             raise DraftError(f'SHA256 校验失败：{path.name}')
         with zipfile.ZipFile(path) as jar:
-            if loader == 'fabric':
-                meta = json.loads(jar.read('fabric.mod.json'))
-                mod_id, jar_version = meta['id'], meta['version']
-                nested = [x['file'] for x in meta.get('jars', [])]
-                embedded_project = meta.get('custom', {}).get('modrinth', {}).get('project-id')
+            if loader == 'paper':
+                metadata = jar.read('paper-plugin.yml').decode()
+                required = {'name: CADEditor', f"version: '{version}'", f"api-version: '{mc}'",
+                            'main: cn.gtedd.cadeditorpaper.CadEditorPaperPlugin'}
+                entries = set(jar.namelist())
+                if (not required.issubset(metadata.splitlines())
+                        or 'cn/gtedd/cadeditorpaper/CadEditorPaperPlugin.class' not in entries
+                        or entries.intersection({'fabric.mod.json', 'META-INF/neoforge.mods.toml'})):
+                    raise DraftError(f'Paper 插件身份、版本或平台不匹配：{path.name}')
             else:
-                meta = tomllib.loads(jar.read('META-INF/neoforge.mods.toml').decode())
-                mod = next(m for m in meta['mods'] if m['modId'] == 'cadeditor')
-                mod_id, jar_version = mod['modId'], mod['version']
-                nested_meta = json.loads(jar.read('META-INF/jarjar/metadata.json'))
-                nested = [x['path'] for x in nested_meta['jars']]
-                embedded_project = None
-            if mod_id != 'cadeditor' or jar_version != version:
-                raise DraftError(f'包内模组身份或版本不匹配：{path.name}')
-            if embedded_project and embedded_project != PROJECT_ID:
-                raise DraftError(f'包内 Modrinth 链接仍指向其他项目，请重新构建：{path.name}')
-            if not any('oriel' in n.lower() and n in jar.namelist() for n in nested):
-                raise DraftError(f'缺少内嵌 Oriel：{path.name}')
-            if jar.read('assets/cadeditor/CHANGELOG.md') != (ROOT / 'CHANGELOG.md').read_bytes():
-                raise DraftError(f'包内更新日志与源码不同：{path.name}')
+                validate_mod_jar(jar, loader, version, path.name)
         result.append({'path': path, 'loader': loader, 'mc': mc, 'sha256': sha256,
                        'sha512': hashlib.sha512(data).hexdigest(),
                        'version_number': f'{version}+{loader}-{mc}'})
     return result
+
+
+def validate_mod_jar(jar, loader, version, filename):
+    if loader == 'fabric':
+        meta = json.loads(jar.read('fabric.mod.json'))
+        mod_id, jar_version = meta['id'], meta['version']
+        nested = [x['file'] for x in meta.get('jars', [])]
+        embedded_project = meta.get('custom', {}).get('modrinth', {}).get('project-id')
+    else:
+        meta = tomllib.loads(jar.read('META-INF/neoforge.mods.toml').decode())
+        mod = next(m for m in meta['mods'] if m['modId'] == 'cadeditor')
+        mod_id, jar_version = mod['modId'], mod['version']
+        nested_meta = json.loads(jar.read('META-INF/jarjar/metadata.json'))
+        nested = [x['path'] for x in nested_meta['jars']]
+        embedded_project = None
+    if mod_id != 'cadeditor' or jar_version != version:
+        raise DraftError(f'包内模组身份或版本不匹配：{filename}')
+    if embedded_project and embedded_project != PROJECT_ID:
+        raise DraftError(f'包内 Modrinth 链接仍指向其他项目，请重新构建：{filename}')
+    if not any('oriel' in n.lower() and n in jar.namelist() for n in nested):
+        raise DraftError(f'缺少内嵌 Oriel：{filename}')
+    if jar.read('assets/cadeditor/CHANGELOG.md') != (ROOT / 'CHANGELOG.md').read_bytes():
+        raise DraftError(f'包内更新日志与源码不同：{filename}')
 
 
 def multipart(metadata, path):
@@ -175,9 +190,11 @@ def upload(client, items, version, notes, record):
             raise DraftError(f'远端有多个同名版本，请人工核对：{item["version_number"]}')
         if same:
             validate_remote(same[0], item)
-    fabric = client.request('GET', '/project/fabric-api')
-    if fabric.get('slug') != 'fabric-api' or not fabric.get('id'):
-        raise DraftError('无法确认 Fabric API 前置项目。')
+    fabric = None
+    if any(item['loader'] == 'fabric' for item in items):
+        fabric = client.request('GET', '/project/fabric-api')
+        if fabric.get('slug') != 'fabric-api' or not fabric.get('id'):
+            raise DraftError('无法确认 Fabric API 前置项目。')
     for item in items:
         same = by_number.get(item['version_number'], [])
         if same:
@@ -189,7 +206,8 @@ def upload(client, items, version, notes, record):
                 'version_number': item['version_number'], 'changelog': notes,
                 'game_versions': [item['mc']], 'loaders': [item['loader']],
                 'version_type': 'beta', 'featured': False, 'status': 'draft',
-                'environment': 'client_only_server_optional',
+                'environment': ('dedicated_server_only' if item['loader'] == 'paper'
+                                else 'client_only_server_optional'),
                 'file_parts': ['file'], 'primary_file': 'file',
                 'dependencies': ([{'project_id': fabric['id'], 'dependency_type': 'required'}]
                                  if item['loader'] == 'fabric' else []),
@@ -221,6 +239,7 @@ def save_record(record):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--artifact-dir', type=Path, required=True)
+    parser.add_argument('--paper', action='store_true', help='Validate and upload exactly the three Paper jars')
     parser.add_argument('--apply', action='store_true', help='Upload drafts; default is local validation only')
     parser.add_argument('--prompt-token', action='store_true', help='Hidden token input if absent from environment')
     parser.add_argument('--receipt', type=Path, default=ROOT / 'logs/modrinth/draft-upload.json')
@@ -231,9 +250,12 @@ def main():
         if props.get('modrinth_id') != PROJECT_ID:
             raise DraftError('gradle.properties 的 modrinth_id 必须指向原 CAD Editor 项目。')
         version = props['version']
-        items = prepare(args.artifact_dir.resolve(), version)
-        notes = release_notes(version)
-        print(f'目标：CAD Editor / {PROJECT_ID}；{version}，六个草稿版本。', flush=True)
+        items = prepare(args.artifact_dir.resolve(), version, PAPER_TARGETS if args.paper else TARGETS)
+        combined = ROOT / 'docs/releases' / f'{version}-modrinth.md'
+        notes = combined.read_text(encoding='utf-8').strip() if args.paper else release_notes(version)
+        if not notes:
+            raise DraftError('版本日志不能为空。')
+        print(f'目标：CAD Editor / {PROJECT_ID}；{version}，{len(items)} 个草稿版本。', flush=True)
         for item in items:
             print(f'  {item["path"].name}  SHA256 {item["sha256"]}', flush=True)
         record = {'project_id': PROJECT_ID, 'project_slug': PROJECT_SLUG,

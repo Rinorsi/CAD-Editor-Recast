@@ -1,0 +1,59 @@
+name: Upload Modrinth Paper drafts
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: modrinth-cad-editor-drafts
+  cancel-in-progress: false
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Rinorsi/CAD-Editor-Recast'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check out the same release source as the six client drafts
+        uses: actions/checkout@v5
+        with:
+          ref: 09e0156827c6b9ec93632f46c6d90110c81a3eb1
+          path: paper-source
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build and test Paper for Minecraft 26.1.2, 26.2 and 26.3
+        working-directory: paper-source
+        run: |
+          chmod +x gradlew
+          ./gradlew -PwithPaper -PmcTest=false --configure-on-demand --console=plain --max-workers=2 :paper:26.1:build :paper:26.2:build :paper:26.3:build
+      - name: Collect and checksum the three release jars
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version=//p' paper-source/gradle.properties)
+          test "$version" = 0.100.2
+          mkdir -p release/paper
+          for mc in 26.1.2 26.2 26.3; do
+            name="cadeditor-paper-$mc-$version.jar"
+            mapfile -t jars < <(find paper-source/paper/versions -type f -path "*/build/libs/$name")
+            test "${#jars[@]}" -eq 1
+            cp "${jars[0]}" release/paper/
+          done
+          (cd release/paper && sha256sum *.jar > SHA256SUMS.txt)
+      - name: Test draft-only behavior and preflight all three Paper jars
+        run: |
+          python3 tools/modrinth-draft-test.py
+          python3 tools/modrinth-draft.py --paper --artifact-dir release/paper --receipt logs/modrinth/paper-preflight.json
+      - name: Upload and read back Paper draft versions only
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN || secrets.MODRINTH }}
+        run: python3 tools/modrinth-draft.py --paper --artifact-dir release/paper --receipt logs/modrinth/paper-draft-upload.json --apply
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: modrinth-paper-draft-receipt
+          path: logs/modrinth/paper-draft-upload.json
+          if-no-files-found: ignore

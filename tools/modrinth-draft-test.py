@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 
 spec = importlib.util.spec_from_file_location('draft', Path(__file__).with_name('modrinth-draft.py'))
 draft = importlib.util.module_from_spec(spec)
@@ -46,7 +47,8 @@ class FakeAPI:
             assert data['status'] == 'draft'
             assert 'requested_status' not in data
             assert data['project_id'] == draft.PROJECT_ID
-            assert data['environment'] == 'client_only_server_optional'
+            assert data['environment'] == ('dedicated_server_only' if data['loaders'] == ['paper']
+                                           else 'client_only_server_optional')
             if data['loaders'] == ['fabric']:
                 assert data['dependencies'] == [{'project_id': 'actual-fabric-api-id', 'dependency_type': 'required'}]
             else:
@@ -135,6 +137,25 @@ class DraftTests(unittest.TestCase):
     def test_real_release_notes_are_not_empty(self):
         self.assertTrue(draft.release_notes(draft.properties()['version']).strip())
         self.assertIn('盔甲架', draft.release_notes('0.99.8'))
+
+    def test_paper_uses_only_valid_server_plugin_jars(self):
+        directory = self.root / 'paper'
+        directory.mkdir()
+        for loader, mc in draft.PAPER_TARGETS:
+            path = directory / f'cadeditor-{loader}-{mc}-0.100.2.jar'
+            with zipfile.ZipFile(path, 'w') as jar:
+                jar.writestr('paper-plugin.yml', "name: CADEditor\nversion: '0.100.2'\n"
+                             f"api-version: '{mc}'\nmain: cn.gtedd.cadeditorpaper.CadEditorPaperPlugin\n")
+                jar.writestr('cn/gtedd/cadeditorpaper/CadEditorPaperPlugin.class', b'fixture')
+        prepared = draft.prepare(directory, '0.100.2', draft.PAPER_TARGETS)
+        record = {'versions': [], 'receipt_path': str(self.root / 'paper-receipt.json')}
+        draft.upload(self.api, prepared, '0.100.2', 'Combined release notes', record)
+        self.assertEqual(len(record['versions']), 3)
+        self.assertTrue(all(v['status'] == 'draft' for v in record['versions']))
+        with zipfile.ZipFile(path, 'a') as jar:
+            jar.writestr('fabric.mod.json', '{}')
+        with self.assertRaises(draft.DraftError):
+            draft.prepare(directory, '0.100.2', draft.PAPER_TARGETS)
 
 
 if __name__ == '__main__':
