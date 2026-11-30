@@ -198,7 +198,7 @@ public final class VaultGlobalTest {
     Path cross = dir.resolve("cross-process/vault.json");
     Process child =
         new ProcessBuilder(
-                Path.of(System.getProperty("java.home"), "bin/java.exe").toString(),
+                ProcessHandle.current().info().command().orElseThrow(),
                 "-cp",
                 System.getProperty("java.class.path"),
                 VaultGlobalTest.class.getName(),

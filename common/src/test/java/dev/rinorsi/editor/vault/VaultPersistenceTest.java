@@ -122,8 +122,7 @@ public final class VaultPersistenceTest {
             Path childDir = Files.createDirectory(dir.resolve(mode));
             Path childLog = dir.resolve(mode + ".log");
             Process process = new ProcessBuilder(
-                            Path.of(System.getProperty("java.home"), "bin/java.exe")
-                                    .toString(),
+                            ProcessHandle.current().info().command().orElseThrow(),
                             "-cp",
                             System.getProperty("java.class.path"),
                             VaultPersistenceTest.class.getName(),
