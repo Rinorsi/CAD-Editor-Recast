@@ -19,7 +19,7 @@
 
 CI 检出公开的 `Rinorsi/Oriel-UI` 并构建前置。仓库变量 `ORIEL_REPOSITORY`、`ORIEL_REF` 可指定维护者确认的来源；所选提交必须提供当前依赖的 0.16.0 API 和对应六目标瘦包。只有改用私有来源时才需要 `ORIEL_READ_TOKEN`（目标仓库只读权限）；外部 PR 无法读取 secret 时由维护者在可信环境复验。发行 JAR 内嵌 Oriel 解决的是玩家安装依赖，不能替代新 CI 运行器所需的构建输入。
 
-CI 仅对固定提交应用 `.github/oriel-016-rendering.patch` 和 `.github/oriel-mojang-freetype.patch`；后者补齐各平台的 Mojang 版 FreeType SHA-256，不放宽 Gradle 校验。更新固定提交前应确认它同时含渲染修复和校验条目。
+CI 仅对固定提交应用 `.github/oriel-016-rendering.patch` 和 `.github/oriel-mojang-freetype.patch`。前者回移渲染修复并同步两个加载器模板的 0.16 依赖范围；后者补齐各平台的 Mojang 版 FreeType SHA-256，不放宽校验。更新固定提交前应确认渲染修复、模板范围和校验条目一致。
 
 ## GT 分支移植范围
 

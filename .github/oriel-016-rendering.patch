@@ -200,3 +200,105 @@ index 0000000..4fc2839
 +        "defaultRequire": 1
 +    }
 +}
+diff --git a/template/fabric/build.gradle b/template/fabric/build.gradle
+index 245122d..b3b6c96 100644
+--- a/template/fabric/build.gradle
++++ b/template/fabric/build.gradle
+@@ -18,8 +18,8 @@ def embeddedOption = providers.gradleProperty('orielEmbedded').getOrElse('false'
+ if (!(embeddedOption in ['true', 'false'])) throw new GradleException('orielEmbedded must be true or false')
+ // Acceptance runs load their independently prepared parent jars from mods/.
+ def orielEmbedded = embeddedOption == 'true' && !project.hasProperty('jijAcceptance')
+-if (oriel_version != '0.15.0')
+-    throw new GradleException('Compile and embed against the slim version 0.15.0; full jars are player distributions')
++if (oriel_version != '0.16.0')
++    throw new GradleException('Compile and embed against the slim version 0.16.0; full jars are player distributions')
+ // Loom must invalidate its generated nested list when switching modes in one output directory.
+ tasks.named('processIncludeJars') { inputs.property('orielEmbedded', orielEmbedded) }
+ tasks.named('jar') { inputs.property('orielEmbedded', orielEmbedded) }
+@@ -35,7 +35,7 @@ dependencies {
+         include("dev.oriel:oriel-fabric-${minecraft_version}") {
+             transitive = false
+             version {
+-                strictly('[0.15.0,0.16.0)')
++                strictly('[0.16.0,0.17.0)')
+                 prefer(oriel_version)
+             }
+         }
+diff --git a/template/fabric/gradle.properties b/template/fabric/gradle.properties
+index fae7afd..9be8f93 100644
+--- a/template/fabric/gradle.properties
++++ b/template/fabric/gradle.properties
+@@ -9,7 +9,7 @@ fabric_loader_version=0.19.5
+ fabric_version=0.161.0+26.3
+ 
+ # Oriel from this repository's build/template-maven or publishToMavenLocal.
+-oriel_version=0.15.0
++oriel_version=0.16.0
+ # Slim default; full 0.12.1 also satisfies the 0.12 metadata range. See ../README.md.
+ 
+ # The mod
+diff --git a/template/fabric/src/main/resources/fabric.mod.json b/template/fabric/src/main/resources/fabric.mod.json
+index b413025..8e3e100 100644
+--- a/template/fabric/src/main/resources/fabric.mod.json
++++ b/template/fabric/src/main/resources/fabric.mod.json
+@@ -15,6 +15,6 @@
+         "fabric-api": "*",
+         "minecraft": "~${minecraft_version}",
+         "java": ">=25",
+-        "oriel": ">=0.15.0 <0.16.0"
++        "oriel": ">=0.16.0 <0.17.0"
+     }
+ }
+diff --git a/template/neoforge/build.gradle b/template/neoforge/build.gradle
+index dbcefdd..8df6886 100644
+--- a/template/neoforge/build.gradle
++++ b/template/neoforge/build.gradle
+@@ -42,8 +42,8 @@ def embeddedOption = providers.gradleProperty('orielEmbedded').getOrElse('false'
+ if (!(embeddedOption in ['true', 'false'])) throw new GradleException('orielEmbedded must be true or false')
+ // Acceptance runs load their independently prepared parent jars from mods/.
+ def orielEmbedded = embeddedOption == 'true' && !project.hasProperty('jijAcceptance')
+-if (oriel_version != '0.15.0')
+-    throw new GradleException('Compile and embed against the slim version 0.15.0; full jars are player distributions')
++if (oriel_version != '0.16.0')
++    throw new GradleException('Compile and embed against the slim version 0.16.0; full jars are player distributions')
+ 
+ dependencies {
+     def oriel = "dev.oriel:oriel-neoforge-${minecraft_version}:${oriel_version}"
+@@ -53,7 +53,7 @@ dependencies {
+         jarJar("dev.oriel:oriel-neoforge-${minecraft_version}") {
+             transitive = false
+             version {
+-                strictly('[0.15.0,0.16.0)')
++                strictly('[0.16.0,0.17.0)')
+                 prefer(oriel_version)
+             }
+         }
+diff --git a/template/neoforge/gradle.properties b/template/neoforge/gradle.properties
+index 7e05bc8..a5ad080 100644
+--- a/template/neoforge/gradle.properties
++++ b/template/neoforge/gradle.properties
+@@ -10,7 +10,7 @@ neoforge_version=26.3.0.26-beta
+ neoforge_loader_version_range=[4,)
+ 
+ # Oriel from this repository's build/template-maven or publishToMavenLocal.
+-oriel_version=0.15.0
++oriel_version=0.16.0
+ # Slim default; full 0.12.1 also satisfies the 0.12 metadata range. See ../README.md.
+ 
+ # The mod
+diff --git a/template/neoforge/src/main/resources/META-INF/neoforge.mods.toml b/template/neoforge/src/main/resources/META-INF/neoforge.mods.toml
+index b997179..49338f2 100644
+--- a/template/neoforge/src/main/resources/META-INF/neoforge.mods.toml
++++ b/template/neoforge/src/main/resources/META-INF/neoforge.mods.toml
+@@ -23,9 +23,9 @@ side = "BOTH"
+ 
+ # Required: launchers install Oriel along with your mod. Also list it as a required dependency on your Modrinth and
+ # CurseForge pages.
+-# The 0.15 range accepts slim 0.15.0 and full 0.15.1; older consumers must migrate and verify.
++# The 0.16 range accepts both slim and full builds for this minor.
+ [[dependencies.${mod_id}]]
+ modId = "oriel"
+ type = "required"
+-versionRange = "[0.15.0,0.16.0)"
++versionRange = "[0.16.0,0.17.0)"
+ side = "BOTH"
