@@ -54,7 +54,7 @@ class PublicationTests(unittest.TestCase):
     def setUp(self):
         self.items = [{'id': version_id, 'version_number': f'{release.VERSION}+{loader}-{mc}',
                        'sha512': 'a' * 128, 'sha256': 'b' * 64}
-                      for (loader, mc), version_id in (release.CLIENT_IDS | release.PAPER_IDS).items()]
+                      for (loader, mc), version_id in release.CLIENT_IDS.items()]
         self.payload = {'changelog': '中文发布说明\n\nEnglish release note.',
                         'status': 'listed', 'version_type': 'release'}
         self.client = FakeAPI(self.items)
@@ -70,12 +70,12 @@ class PublicationTests(unittest.TestCase):
             self.run_publish()
         result = self.run_publish()
         self.assertTrue(result['complete'])
-        self.assertEqual(len(self.client.writes), 9)
+        self.assertEqual(len(self.client.writes), 6)
         self.assertEqual(set(result['preflight_verified']), release.IDS)
-        self.assertEqual(result['listed_version_count'], 10)
+        self.assertEqual(result['listed_version_count'], 7)
         self.assertEqual(self.client.project['body'], 'User-edited text')
         self.run_publish()
-        self.assertEqual(len(self.client.writes), 9)
+        self.assertEqual(len(self.client.writes), 6)
 
     def test_file_mismatch_stops_all_writes(self):
         last_id = self.items[-1]['id']
@@ -84,13 +84,13 @@ class PublicationTests(unittest.TestCase):
             self.run_publish()
         self.assertEqual(self.client.writes, [])
 
-    def test_last_paper_download_mismatch_stops_all_writes(self):
+    def test_last_download_mismatch_stops_all_writes(self):
         checked = []
 
         def check_file(file, item):
             checked.append(item['id'])
-            if item['id'] == 'i796YL5I':
-                raise release.draft.DraftError('Paper JAR bytes did not match')
+            if item['id'] == self.items[-1]['id']:
+                raise release.draft.DraftError('JAR bytes did not match')
 
         with self.assertRaises(release.draft.DraftError):
             self.run_publish(check_file)
@@ -98,7 +98,7 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(self.client.writes, [])
 
     def test_missing_fabric_dependency_stops_all_writes(self):
-        self.client.versions['r2AD0X12']['dependencies'] = []
+        self.client.versions[self.items[0]['id']]['dependencies'] = []
         with self.assertRaises(release.draft.DraftError):
             self.run_publish()
         self.assertEqual(self.client.writes, [])
@@ -107,7 +107,7 @@ class PublicationTests(unittest.TestCase):
         client = release.Publisher('fake-token', self.payload)
         for path, payload in [('/version/other', self.payload),
                               ('/project/MJW1h2CF', {'body': 'overwrite'}),
-                              ('/version/Wtcje6WK', self.payload),
+                              ('/version/i796YL5I', self.payload),
                               ('/version/' + self.items[0]['id'], {'status': 'listed'})]:
             with self.assertRaises(release.draft.DraftError):
                 client.request('PATCH', path, payload)

@@ -1,4 +1,4 @@
-"""Publish the nine reviewed 0.100.2 drafts using their original upload receipts.
+"""Publish the six reviewed 0.100.3 drafts using their original upload receipt.
 
 No changes by default. --apply sets only changelog, version_type and status.
 Never creates versions, uploads new jars or edits the project page.
@@ -16,15 +16,13 @@ import urllib.request
 spec = importlib.util.spec_from_file_location('draft', Path(__file__).with_name('modrinth-draft.py'))
 draft = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(draft)
-VERSION = '0.100.2'
+VERSION = '0.100.3'
 FABRIC_API_ID = 'P7dR8mSH'
 CLIENT_IDS = dict(zip(draft.TARGETS,
-                      ('r2AD0X12', '5d7EIlXr', 'Ld9RQHKE', 'VHmOavdZ', 'BJOzFdt5', 'hsVVrwMU'),
+                      ('tJGpzdqt', 'erEIXDx6', 'A6ckHtuZ', 'IHaWzGx8', 'rwhfFota', 'bqdxh84b'),
                       strict=True))
-PAPER_IDS = dict(zip(draft.PAPER_TARGETS, ('Wni9poVu', 'sGTxN6II', 'i796YL5I'), strict=True))
-IDS = set(CLIENT_IDS.values()) | set(PAPER_IDS.values())
-RECEIPT_SHA256 = 'f9e498a40f473b87716e399cbfa3e5b7780fe142e9e733ca8eea5f7d6b2b511d'
-PAPER_RECEIPT_SHA256 = '37071d2c2731a6759cdddc2872cfd853c7fd66fff4eeb8b9641f39b80a112e60'
+IDS = set(CLIENT_IDS.values())
+RECEIPT_SHA256 = '2291d69f622da67db1ecc5357b6cec7cd6702b1ccf5d5a057ff1ab9ad623adb6'
 
 
 def read_receipt(manifest_path, expected_hash, targets):
@@ -46,12 +44,9 @@ def read_receipt(manifest_path, expected_hash, targets):
     return items
 
 
-def prepare(manifest_path, paper_manifest_path):
-    items = (read_receipt(manifest_path, RECEIPT_SHA256, CLIENT_IDS)
-             + read_receipt(paper_manifest_path, PAPER_RECEIPT_SHA256, PAPER_IDS))
-    notes = (draft.ROOT / f'docs/releases/{VERSION}-modrinth.md').read_text(encoding='utf-8').strip()
-    if not notes:
-        raise draft.DraftError('发布说明不能为空。')
+def prepare(manifest_path):
+    items = read_receipt(manifest_path, RECEIPT_SHA256, CLIENT_IDS)
+    notes = draft.release_notes(VERSION)
     return items, {'changelog': notes, 'version_type': 'release', 'status': 'listed'}
 
 
@@ -63,7 +58,7 @@ class Publisher(draft.Client):
     def request(self, method, path, payload=None, content_type='application/json'):
         if method != 'GET':
             if method != 'PATCH' or path not in {'/version/' + x for x in IDS} or payload != self.payload:
-                raise draft.DraftError('禁止修改九个已检查版本以外的内容。')
+                raise draft.DraftError('禁止修改六个已检查版本以外的内容。')
         return super().request(method, path, payload, content_type)
 
 
@@ -154,7 +149,7 @@ def publish(client, items, payload, record, save, check_file=verify_file):
     before_other = {v['id']: {k: v.get(k) for k in stable_keys} for v in before_list if v['id'] not in IDS}
     after_other = {v['id']: {k: v.get(k) for k in stable_keys} for v in after_list if v['id'] not in IDS}
     if before_other != after_other or not IDS <= {v['id'] for v in after_list}:
-        raise draft.DraftError('版本列表未包含九个新版或旧版发生变化，请核对。')
+        raise draft.DraftError('版本列表未包含六个新版或旧版发生变化，请核对。')
     record['complete'] = True
     record['listed_version_count'] = len(after_list)
     save()
@@ -163,7 +158,6 @@ def publish(client, items, payload, record, save, check_file=verify_file):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', type=Path, required=True)
-    parser.add_argument('--paper-manifest', type=Path, required=True)
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--output', type=Path, default=draft.ROOT / f'logs/modrinth/published-{VERSION}.json')
     args = parser.parse_args()
@@ -173,7 +167,7 @@ def main():
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     try:
-        items, payload = prepare(args.manifest, args.paper_manifest)
+        items, payload = prepare(args.manifest)
         print(f'原项目 MJW1h2CF：核对 {len(items)} 个 {VERSION} 包。', flush=True)
         print(payload['changelog'], flush=True)
         if not args.apply:
