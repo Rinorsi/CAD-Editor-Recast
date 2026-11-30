@@ -1,7 +1,9 @@
 """Exercise reviewed publication without contacting Modrinth."""
 import copy
 import importlib.util
+import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 spec = importlib.util.spec_from_file_location('release', Path(__file__).with_name('modrinth-publish-reviewed.py'))
@@ -102,6 +104,38 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaises(release.draft.DraftError):
             self.run_publish()
         self.assertEqual(self.client.writes, [])
+
+    def test_paper_publication_leaves_existing_clients_untouched(self):
+        paper_items = [{'id': f'paper-{mc}', 'version_number': f'{release.VERSION}+{loader}-{mc}',
+                        'sha512': 'c' * 128, 'sha256': 'd' * 64}
+                       for loader, mc in release.draft.PAPER_TARGETS]
+        self.run_publish()
+        old_versions = copy.deepcopy(self.client.versions)
+        self.client.versions.update(FakeAPI(paper_items).versions)
+        self.client.writes.clear()
+        record = {'versions': []}
+        release.publish(self.client, paper_items, self.payload, record, lambda: None,
+                        lambda file, item: None, protected_ids=release.IDS)
+        self.assertTrue(record['complete'])
+        self.assertEqual(self.client.writes, ['/version/' + item['id'] for item in paper_items])
+        self.assertEqual({key: self.client.versions[key] for key in old_versions}, old_versions)
+
+    def test_paper_receipt_rejects_duplicate_and_client_ids(self):
+        items = [{'id': f'paper00{index}', 'status': 'draft',
+                  'version_number': f'{release.VERSION}+{loader}-{mc}',
+                  'sha512': 'c' * 128, 'sha256': 'd' * 64}
+                 for index, (loader, mc) in enumerate(release.draft.PAPER_TARGETS)]
+        manifest = {'project_id': release.draft.PROJECT_ID, 'project_slug': release.draft.PROJECT_SLUG,
+                    'mode': 'apply', 'versions': items}
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / 'paper-draft-upload.json'
+            path.write_text(json.dumps(manifest), encoding='utf-8')
+            self.assertEqual(release.read_paper_receipt(path), items)
+            for invalid_id in (items[1]['id'], self.items[0]['id']):
+                items[0]['id'] = invalid_id
+                path.write_text(json.dumps(manifest), encoding='utf-8')
+                with self.assertRaises(release.draft.DraftError):
+                    release.read_paper_receipt(path)
 
     def test_scope_guard_blocks_other_versions_and_project_edits(self):
         client = release.Publisher('fake-token', self.payload)

@@ -1,0 +1,49 @@
+name: Publish reviewed Modrinth Paper 0.100.3 versions
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: modrinth-cad-editor-drafts
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Rinorsi/CAD-Editor-Recast'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PAPER_DRAFT_RUN: '46486429906'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify the Paper draft run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PAPER_DRAFT_RUN" | jq -e '
+            .conclusion == "success" and .event == "workflow_dispatch" and .head_branch == "main"
+            and .path == ".github/workflows/modrinth-paper-draft.yml"
+            and .head_sha == "c6e96bec80ef801510ebc17d8945c7f5e74dbe0f"'
+      - uses: actions/download-artifact@v5
+        with:
+          run-id: ${{ env.PAPER_DRAFT_RUN }}
+          github-token: ${{ github.token }}
+          name: modrinth-paper-0.100.3-draft-receipt
+          path: release/reviewed-modrinth
+      - name: Test publication safeguards and check the Paper receipt
+        run: |
+          python3 tools/modrinth-publish-reviewed-test.py
+          python3 tools/modrinth-publish-reviewed.py --paper --manifest release/reviewed-modrinth/paper-draft-upload.json
+      - name: Verify remote jars and publish only the three Paper versions
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN || secrets.MODRINTH }}
+        run: >-
+          python3 tools/modrinth-publish-reviewed.py --paper
+          --manifest release/reviewed-modrinth/paper-draft-upload.json
+          --output logs/modrinth/published-paper-0.100.3.json --apply
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: modrinth-published-paper-0.100.3-receipt
+          path: logs/modrinth/published-paper-0.100.3.json
+          if-no-files-found: ignore
