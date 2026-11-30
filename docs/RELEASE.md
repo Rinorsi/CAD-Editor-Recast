@@ -1,6 +1,6 @@
 # 发版清单
 
-当前版本：<!-- editor-version -->0.100.2<!-- /editor-version -->。唯一版本定义为根目录 `gradle.properties` 的 `version`；元数据 `${version}` 由 Gradle 展开。新的文档版本引用使用上述标记；历史版本、验收回执、已发布更新日志保持原样。
+当前版本：<!-- editor-version -->0.100.3<!-- /editor-version -->。唯一版本定义为根目录 `gradle.properties` 的 `version`；元数据 `${version}` 由 Gradle 展开。新的文档版本引用使用上述标记；历史版本、验收回执、已发布更新日志保持原样。
 
 当前版本的玩家改动见[更新日志](../CHANGELOG.md)，Paper 安装与权限迁移见[服务端配置](SERVER.md)。本地验收包不代表正式发布。
 
@@ -13,20 +13,19 @@
 
 ## CI 的 Oriel 依赖
 
-当前源码依赖 Oriel 0.15.0。本地构建使用正式 Maven 瘦包；云端默认固定至
-`49d0410a7a5dae7003b9972e24d7c3349e35fe5b`，已核对该远端提交的核心版本为0.15.0。
+当前源码依赖修复窗口裁剪的 Oriel 0.16.0 瘦包。本地使用维护者构建的 Maven 工件；云端默认固定至 `49d0410a7a5dae7003b9972e24d7c3349e35fe5b`，再应用项目内的 0.16.0 渲染补丁。
 2026-11-12 已核对 `Rinorsi/Oriel-UI` 为公开仓库，默认来源无需额外配置 `ORIEL_READ_TOKEN`。同步源码不代表云端六目标 CI 已通过，仍须查看对应提交的构建与检查结果。
 文末已有验收记录属于历史包，不代表新的提交已通过云端构建或已发布。
 
-CI 检出公开的 `Rinorsi/Oriel-UI` 并构建前置。仓库变量 `ORIEL_REPOSITORY`、`ORIEL_REF` 可指定维护者确认的来源；所选提交必须提供当前依赖的 0.15.0 API 和对应六目标瘦包。只有改用私有来源时才需要 `ORIEL_READ_TOKEN`（目标仓库只读权限）；外部 PR 无法读取 secret 时由维护者在可信环境复验。发行 JAR 内嵌 Oriel 解决的是玩家安装依赖，不能替代新 CI 运行器所需的构建输入。
+CI 检出公开的 `Rinorsi/Oriel-UI` 并构建前置。仓库变量 `ORIEL_REPOSITORY`、`ORIEL_REF` 可指定维护者确认的来源；所选提交必须提供当前依赖的 0.16.0 API 和对应六目标瘦包。只有改用私有来源时才需要 `ORIEL_READ_TOKEN`（目标仓库只读权限）；外部 PR 无法读取 secret 时由维护者在可信环境复验。发行 JAR 内嵌 Oriel 解决的是玩家安装依赖，不能替代新 CI 运行器所需的构建输入。
 
-固定提交缺少 Mojang 版 FreeType 的 Gradle 校验条目。CI 仅对该提交应用 `.github/oriel-mojang-freetype.patch`，不关闭或放宽校验。更新 Oriel 固定提交时，确认新提交已包含这些 SHA-256，再移除补丁。
+CI 仅对固定提交应用 `.github/oriel-016-rendering.patch` 和 `.github/oriel-mojang-freetype.patch`；后者补齐各平台的 Mojang 版 FreeType SHA-256，不放宽 Gradle 校验。更新固定提交前应确认它同时含渲染修复和校验条目。
 
 ## GT 分支移植范围
 
 对照 `4ebfc74`，当前分支按功能移植基础属性读取重试、实时战斗分类、等待分类时的中性预览、偏好写入重试和独立诊断。跨版本的键位、图集和声音访问仍沿用现有平台适配，不切换成仅用于 Fabric 分支的访问方式。
 
-不采用默认 100% 不透明度与全屏特效，保留暗色、60% 与局部磨砂。未引入全局重发队列或 `diag_batch`：设置重试只保留用户最新值，其他回执、失败日志与首屏计时维持各自的发送和处理时序。Oriel 0.16 仍未验收，不放宽现有 `>=0.15.0 <0.16.0` 依赖范围。这些是移植取舍，不表示全部运行验收已通过。
+不采用默认 100% 不透明度与全屏特效，保留暗色、60% 与局部磨砂。未引入全局重发队列或 `diag_batch`：设置重试只保留用户最新值，其他回执、失败日志与首屏计时维持各自的发送和处理时序。这些是移植取舍，不表示全部运行验收已通过。
 
 ## Modrinth 草稿上传
 
@@ -58,7 +57,7 @@ Oriel 默认已内嵌，不要求玩家另装或配置 Oriel 平台项目 ID。�
 
 ## Oriel 内嵌发行与开发热更新
 
-当前 <!-- editor-version -->0.100.2<!-- /editor-version --> 默认使用 Jar-in-Jar 内嵌未修改的 Oriel 0.15.0 瘦包。依赖范围为同 minor（低于0.16），保留库 mod id 及第三方声明。不内嵌完整版、模板、showcase 或开发探针。玩家无需另装 Oriel；Fabric API 仍需安装。
+当前 <!-- editor-version -->0.100.3<!-- /editor-version --> 默认使用 Jar-in-Jar 内嵌修复版 Oriel 0.16.0 瘦包。依赖范围为同 minor（低于0.17），保留库 mod id 及第三方声明。不内嵌完整版、模板、showcase 或开发探针。玩家无需另装 Oriel；Fabric API 仍需安装。
 
 开发环境继续使用官方热更新：Gradle runClient 配置 oriel.sourceRoot 指向 common；直接运行发行 jar 做开发，使用实例自己的 config/oriel/dev-sources.properties。开发路径和配置不放进发行目录。Java 库更新仍需重启。
 

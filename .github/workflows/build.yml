@@ -48,12 +48,13 @@ jobs:
           token: ${{ secrets.ORIEL_READ_TOKEN || github.token }}
           path: Oriel-UI
           persist-credentials: false
-      - name: Pin verified Mojang FreeType checksums for the fixed Oriel revision
+      - name: Apply the verified Oriel 0.16.0 slim backport to the pinned source
         working-directory: Oriel-UI
         shell: bash
         run: |
           if [[ "$(git rev-parse HEAD)" == 49d0410a7a5dae7003b9972e24d7c3349e35fe5b ]]; then
             git apply --whitespace=error ../Editor/.github/oriel-mojang-freetype.patch
+            git apply --ignore-space-change --whitespace=error ../Editor/.github/oriel-016-rendering.patch
           fi
       - name: Build and publish slim Oriel dependency to local Maven
         working-directory: Oriel-UI

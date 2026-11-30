@@ -39,7 +39,7 @@ CAD Editor（Component And Data Editor）的换代重写，界面基于 [Oriel U
 
 按键都在“控制”设置里的“CAD Editor”分类，可以改：编辑 = I，保险库 = O。按住 Shift 再按 I：只改手里的物品，空手就改自己。
 
-当前版本：<!-- editor-version -->0.100.2<!-- /editor-version --> · [更新日志](CHANGELOG.md) · [发版清单](docs/RELEASE.md)
+当前版本：<!-- editor-version -->0.100.3<!-- /editor-version --> · [更新日志](CHANGELOG.md) · [发版清单](docs/RELEASE.md)
 
 高级多行编辑、特殊浮点数、背包格完整编辑及窗口偏好见[操作说明](docs/EDITOR-INTERACTION.md)。页面背景默认 60% 不透明，可用 30%–100% 滑条或点击数字调整；半透明子窗口带磨砂，窗口化顶栏可拖动并记住位置。目前仅开放暗色模式，关于页跟随游戏语言。出错定位见[写回日志](docs/INVENTORY-WRITE-DIAGNOSTICS.md)。
 
@@ -51,13 +51,13 @@ CAD Editor（Component And Data Editor）的换代重写，界面基于 [Oriel U
 
 | Minecraft | Fabric | NeoForge | Java / 前置 |
 |---|---|---|---|
-| 26.1.2 | `cadeditor-fabric-26.1.2-<版本>.jar` | `cadeditor-neoforge-26.1.2-<版本>.jar` | Java 25 / 已内嵌 Oriel UI 0.15.0 |
+| 26.1.2 | `cadeditor-fabric-26.1.2-<版本>.jar` | `cadeditor-neoforge-26.1.2-<版本>.jar` | Java 25 / 已内嵌 Oriel UI 0.16.0 |
 | 26.2 | `cadeditor-fabric-26.2-<版本>.jar` | `cadeditor-neoforge-26.2-<版本>.jar` | 同上 |
 | 26.3 | `cadeditor-fabric-26.3-<版本>.jar` | `cadeditor-neoforge-26.3-<版本>.jar` | 同上 |
 
 ## 要求
 
-Minecraft 26.1.2 / 26.2 / 26.3 · Fabric 或 NeoForge · Java 25 · **对应版本的 Oriel UI 0.15.0（正式包已内嵌）**。Fabric 需 Loader ≥ 0.19.5 与匹配游戏版本的 Fabric API。
+Minecraft 26.1.2 / 26.2 / 26.3 · Fabric 或 NeoForge · Java 25 · **对应版本的 Oriel UI 0.16.0（正式包已内嵌）**。Fabric 需 Loader ≥ 0.19.5 与匹配游戏版本的 Fabric API。
 
 ## 安装
 
@@ -65,7 +65,7 @@ Minecraft 26.1.2 / 26.2 / 26.3 · Fabric 或 NeoForge · Java 25 · **对应版�
 
 服务端未安装 CAD Editor 时，也能打开交互距离内方块／实体的只读页面。顶部常驻“只读 · 服务端未安装 CAD Editor，无法编辑数据”，只显示打开时客户端已同步的信息及方块状态，无法修改、应用、撤销或恢复草稿。完整服务端 NBT 与世界写入仍需服务端模组。
 
-`mods/` 里放 与加载器及游戏版本匹配的 CAD Editor；正式包内嵌 Oriel 0.15.0，无需另装 Oriel，Fabric 还需 Fabric API。创造模式保留原版写回。服务端未装本模组时，获得原版 execute/item 命令权限的生存玩家也可修改自己的普通背包 0..35（第1～36格）；主手绑定打开时的槽位，装备、副手、容器及世界/其他玩家仍需服务端模组；有原版命令权限也可从本地保险库取出到自己的空槽。命令写回只在收到服务器同步后确认成功，部分匹配保护不等于完整 CAS；少量原版反馈可能通知本人、其他 OP 并记录控制台，不向普通非 OP 玩家广播，插件额外转发未知。详见[能力与限制](docs/client-only-hotbar.md)。
+`mods/` 里放 与加载器及游戏版本匹配的 CAD Editor；正式包内嵌 Oriel 0.16.0，无需另装 Oriel，Fabric 还需 Fabric API。创造模式保留原版写回。服务端未装本模组时，获得原版 execute/item 命令权限的生存玩家也可修改自己的普通背包 0..35（第1～36格）；主手绑定打开时的槽位，装备、副手、容器及世界/其他玩家仍需服务端模组；有原版命令权限也可从本地保险库取出到自己的空槽。命令写回只在收到服务器同步后确认成功，部分匹配保护不等于完整 CAS；少量原版反馈可能通知本人、其他 OP 并记录控制台，不向普通非 OP 玩家广播，插件额外转发未知。详见[能力与限制](docs/client-only-hotbar.md)。
 
 | 安装位置 | 必需文件 |
 |---|---|
@@ -98,7 +98,7 @@ Mods/
 **2. 准备**
 
 - JDK 25、Git Bash、Node.js 18+
-- 获取 Oriel 0.15.0 六目标瘦包的 Maven 工件，使用 `-PorielRepository=<本地Maven目录>`，或放入 `libs/oriel-maven/`，也可在 Oriel 工程运行 `publishToMavenLocal -Poriel_slim`。不要把完整版作为嵌入依赖。
+- 获取 Oriel 0.16.0 六目标瘦包的 Maven 工件，使用 `-PorielRepository=<本地Maven目录>`，或放入 `libs/oriel-maven/`，也可在 Oriel 工程运行 `publishToMavenLocal -Poriel_slim`。不要把完整版作为嵌入依赖。
 
 | 目标 | 命令 |
 |---|---|
@@ -116,7 +116,7 @@ bash tools/gw.sh build -PmcTest=false                       # 六目标构建与
 node tools/ui-contract-test.cjs                              # 界面测试（另有 ui-world-test / ui-compact-test）
 ```
 
-正式发行默认 `-PorielEmbedded=true`；外部依赖版用 `-PorielEmbedded=false`，该版需玩家另装 Oriel 0.15.x（低于 0.16）。两种模式均保留模组内部的 Oriel 必需依赖范围。嵌入版仍依赖 Oriel 的代码，只是玩家不需要另找一个文件；不修改 Oriel mod id 或做私有重定位。
+正式发行默认 `-PorielEmbedded=true`；外部依赖版用 `-PorielEmbedded=false`，该版需玩家另装 Oriel 0.16.x（低于 0.17）。两种模式均保留模组内部的 Oriel 必需依赖范围。嵌入版仍依赖 Oriel 的代码，只是玩家不需要另找一个文件；不修改 Oriel mod id 或做私有重定位。
 
 调试游戏：双击 `启动物品工坊预览.bat`，保存 CSS / JS 即可热更新。
 

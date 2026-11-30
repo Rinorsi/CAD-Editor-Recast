@@ -1,4 +1,4 @@
-param([ValidateSet('new','old')][string]$InputEngine='new', [string]$EvidenceRoot, [ValidateSet('smoke','pages','memory')][string]$Driver='smoke',
+param([ValidateSet('new','old')][string]$InputEngine='new', [string]$EvidenceRoot, [ValidateSet('smoke','pages','memory','item-vault')][string]$Driver='smoke',
  [ValidateRange(0.05,120)][double]$MemoryMinutes=3,
  [ValidateRange(1,60)][int]$MemoryIntervalSeconds=5,
  [ValidateRange(0,10000)][double]$MemoryGrowthPercent=30,

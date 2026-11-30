@@ -176,7 +176,10 @@ function xList(cfg) {
       if (cfg.context) onContext(rowEl, function () { return cfg.context(it, i); });
       list.appendChild(rowEl);
     });
-    if (!items.length && cfg.empty !== '') list.appendChild(xEmpty(cfg.empty || I18n.t("cadeditor.ui.world.590fdddd01")));
+    if (!items.length) {
+      var empty = typeof cfg.empty === 'function' ? cfg.empty() : cfg.empty;
+      if (empty !== '') list.appendChild(xEmpty(empty || I18n.t("cadeditor.ui.world.590fdddd01")));
+    }
   }
   api = { el: box, draw: draw, select: function (i) { selected = i; if (i >= 0) page.page = Math.floor(i / 24); draw(); }, selected: function () { return selected; } };
   box.appendChild(list); box.appendChild(pager);

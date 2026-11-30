@@ -152,7 +152,7 @@ function boot() {
   OrielEditor = { open: function (st) {
     if (!EditorInventorySessionStale) EditorInventoryCapability = st && typeof st.capability === 'string' ? st.capability : '';
     EditorDiag.phase('item.load', function () { loadStack(st); });
-    EditorDiag.phase('item.render', rebuild);
+    EditorDiag.phase('item.render', function () { rebuild(!Reg.preview()); });
     EditorDiag.phase('item.drafts', function () { if (typeof Drafts !== 'undefined') Drafts.offer(Store.doc()); });
     if (EditorInventoryCapability) toast(EditorInventoryCapability, 'info', 'inventory-capability');
   } };

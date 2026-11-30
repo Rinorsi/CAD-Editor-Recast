@@ -36,8 +36,10 @@ html, body { margin: 0; height: 100%; }
    窗口是一块居中的 Ore 面板：宽最多 600、高最多 320，四周至少留 10，不再铺满屏幕。 */
 .ew { position: absolute; display: flex; flex-direction: column; overflow: hidden; color: var(--tx);
   --ww: min(600px, 88%); --wh: min(320px, 86%);
-  left: max(10px, calc(50% - var(--ww) / 2)); right: max(10px, calc(50% - var(--ww) / 2));
-  top: max(10px, calc(50% - var(--wh) / 2)); bottom: max(10px, calc(50% - var(--wh) / 2));
+  --window-width: min(calc(100% - 20px), max(340px, var(--ww)));
+  --window-height: min(calc(100% - 20px), max(220px, var(--wh)));
+  left: calc(50% - var(--window-width) / 2); right: calc(50% - var(--window-width) / 2);
+  top: calc(50% - var(--window-height) / 2); bottom: calc(50% - var(--window-height) / 2);
   border: 2px solid transparent; border-image: url(oriel:textures/ore/panel.png) 2 fill;
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 0 24px rgba(0, 0, 0, 0.5); }
 [data-theme=light] .ew { border-image-source: url(oriel:textures/ore/panel_l.png); }
@@ -650,9 +652,9 @@ textarea.ed-multiline, textarea.k-input.ed-multiline { display: block; flex: non
 .ew { transition: left 280ms var(--m-out), right 280ms var(--m-out), top 280ms var(--m-out), bottom 280ms var(--m-out); animation: fx-pop var(--m-slow) var(--m-spring) both; }
 .ew.rs { transition: none; }
 .ew.max { left: 0; right: 0; top: 0; bottom: 0; }
-.ew.positioned:not(.max) { width: var(--ww); height: var(--wh); right: auto; bottom: auto;
-  left: clamp(10px, var(--wx), max(10px, calc(100% - var(--ww) - 10px)));
-  top: clamp(10px, var(--wy), max(10px, calc(100% - var(--wh) - 10px))); }
+.ew.positioned:not(.max) { width: var(--window-width); height: var(--window-height); right: auto; bottom: auto;
+  left: clamp(10px, var(--wx), max(10px, calc(100% - var(--window-width) - 10px)));
+  top: clamp(10px, var(--wy), max(10px, calc(100% - var(--window-height) - 10px))); }
 .ew:not(.max) > .eb { cursor: move; }
 .ew.max .ed-resize { display: none; }
 .ew.leave { animation: ed-leave 150ms var(--m-in) both; }
@@ -806,7 +808,6 @@ textarea.ed-code-in { min-height: 56px; }
 .k-modal { max-width: calc(100% - 8px); }
 
 /* ---- 最小尺寸：窗口再小，内容区也不会被挤成一条缝 ---- */
-.ew { min-width: min(340px, calc(100% - 20px)); min-height: min(220px, calc(100% - 20px)); }
 .k-modal.advwin { min-width: min(480px, calc(100% - 8px)); min-height: min(240px, calc(100% - 8px)); }
 .k-modal.addwin { min-width: min(420px, calc(100% - 8px)); min-height: min(220px, calc(100% - 8px)); }
 .adv-r { min-width: 0; }

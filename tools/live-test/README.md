@@ -1,5 +1,7 @@
 # Silent Live Client Checks
 
+`run.ps1 -Driver item-vault -EvidenceRoot <fresh-directory>` compares ordinary and multi-component items in a fresh Fabric 26.1.2 world, then checks the empty vault and reopening a populated vault without switching tabs. `item-vault-results.json` records probe timings; the client log separately records the engine's first-frame callback, not GPU presentation.
+
 P1-0 player-path effects tests are documented in [docs/live-effects.md](../../docs/live-effects.md). Static checks: `pwsh -NoProfile -File tools/live-test/effects.ps1 -Tier quick -DryRun`, the same with `-Tier full`, and `node tools/live-test/effects.selftest.mjs`. `-Only <case-name>` selects one case. The 2026-11-08 combined live run is complete with failures retained: effects 17/32 PASS, pages 48/48 PASS; see `logs/accept-all/FINAL.md`.
 
 The new effects driver uses only read-only DOM probes followed by actual MCTest clicks and paired per-character key/type input. It does not use the controller-level shortcuts in the older smoke below. Quick currently has 25 component cases plus 7 block/entity/player/vault cases; full lists the remaining 82 components as explicit pending SKIPs. Each run has its own `logs/live-test/effects/<time>/report.md`, step timings, RPC/page receipts and screenshots. This is implemented automation, not a claim of live acceptance or a measured six-minute runtime.

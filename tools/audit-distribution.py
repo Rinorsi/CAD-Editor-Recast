@@ -22,21 +22,21 @@ def audit(path, mode, inputs):
             loader = 'fabric'
             meta = json.loads(jar.read('fabric.mod.json'))
             assert meta['id'] == 'cadeditor'
-            assert meta['depends']['oriel'] == '>=0.15.0 <0.16.0'
+            assert meta['depends']['oriel'] == '>=0.16.0 <0.17.0'
             declared = [x['file'] for x in meta.get('jars', [])]
         else:
             loader = 'neoforge'
             meta = tomllib.loads(jar.read('META-INF/neoforge.mods.toml').decode())
             assert meta['mods'][0]['modId'] == 'cadeditor'
             dep = next(d for d in meta['dependencies']['cadeditor'] if d['modId'] == 'oriel')
-            assert dep['versionRange'] == '[0.15.0,0.16.0)'
+            assert dep['versionRange'] == '[0.16.0,0.17.0)'
             declared = []
             if 'META-INF/jarjar/metadata.json' in names:
                 entries = json.loads(jar.read('META-INF/jarjar/metadata.json'))['jars']
                 for entry in entries:
                     if entry['identifier']['group'] == 'dev.oriel':
-                        assert entry['version']['range'] == '[0.15.0,0.16.0)'
-                        assert entry['version']['artifactVersion'] == '0.15.0'
+                        assert entry['version']['range'] == '[0.16.0,0.17.0)'
+                        assert entry['version']['artifactVersion'] == '0.16.0'
                         declared.append(entry['path'])
         nested = [n for n in names if n.endswith('.jar')]
         if mode == 'external':

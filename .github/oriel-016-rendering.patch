@@ -1,0 +1,202 @@
+diff --git a/common/build.gradle b/common/build.gradle
+index 18fd17b..20df2c5 100644
+--- a/common/build.gradle
++++ b/common/build.gradle
+@@ -10,7 +10,15 @@ neoForge {
+             'build/stonecutter-processed/accesstransformer.cfg'))
+ }
+ 
++repositories {
++    maven {
++        url = uri('https://maven.fabricmc.net')
++        content { includeModule('net.fabricmc', 'sponge-mixin') }
++    }
++}
++
+ dependencies {
++    compileOnly('net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7') { transitive = false }
+     implementation(project(':engine'))
+     implementation(project(':script-rhino'))
+     implementation(project(':mc-extension'))
+diff --git a/common/src/main/java/dev/oriel/mod/internal/client/render/Layers.java b/common/src/main/java/dev/oriel/mod/internal/client/render/Layers.java
+index f92bef5..81ccf7d 100644
+--- a/common/src/main/java/dev/oriel/mod/internal/client/render/Layers.java
++++ b/common/src/main/java/dev/oriel/mod/internal/client/render/Layers.java
+@@ -124,6 +124,7 @@ public final class Layers {
+     private static int frame;
+     /** A layer was drawn since the pools were last handed out again. */
+     private static boolean drawn;
++    private static @Nullable GuiRenderer activeLayerRenderer;
+     /** Beyond this many layers in a frame, the pools are handed out again anyway (pictures that were never drawn). */
+     private static final int MAX_LAYERS = 512;
+ 
+@@ -227,6 +228,7 @@ public final class Layers {
+         drawn = true;
+         Minecraft mc = Minecraft.getInstance();
+         WindowRenderState window = window();
++        GuiRenderer previousLayerRenderer = activeLayerRenderer;
+         int windowWidth = window.width, windowHeight = window.height;
+         window.width = into.width;
+         window.height = into.height;
+@@ -238,12 +240,14 @@ public final class Layers {
+         mc.mainRenderTarget = into;
+         *///?}
+         try {
++            activeLayerRenderer = layer.renderer;
+             //? if >=26.2 {
+             layer.renderer.render();
+             //?} else
+             //layer.renderer.render(mc.gameRenderer.fogRenderer.getBuffer(net.minecraft.client.renderer.fog.FogRenderer.FogMode.NONE));
+             layer.renderer.endFrame();
+         } finally {
++            activeLayerRenderer = previousLayerRenderer;
+             //? if >=26.2 {
+             mc.gameRenderer.mainRenderTarget = main;
+             //?} else
+@@ -253,6 +257,17 @@ public final class Layers {
+         }
+     }
+ 
++    public static boolean isDrawingLayer(GuiRenderer renderer) {
++        return renderer == activeLayerRenderer;
++    }
++
++    public static @Nullable LayerScissor scissorFor(GuiRenderer renderer, ScreenRectangle clip) {
++        if (!isDrawingLayer(renderer)) return null;
++        WindowRenderState window = window();
++        return LayerScissor.fromGui(clip.left(), clip.top(), clip.right(), clip.bottom(),
++                window.guiScale, window.width, window.height);
++    }
++
+     /** Draws {@code from} over {@code into}, pixel for pixel, with {@code pipeline}'s blending. */
+     public static void blit(RenderTarget from, RenderTarget into, RenderPipeline pipeline) {
+         blit(from, into, pipeline, -1);
+diff --git a/fabric/src/main/resources/fabric.mod.json b/fabric/src/main/resources/fabric.mod.json
+index c46db6c..6e5ee70 100644
+--- a/fabric/src/main/resources/fabric.mod.json
++++ b/fabric/src/main/resources/fabric.mod.json
+@@ -19,6 +19,7 @@
+         ]
+     },
+     "accessWidener": "${mod_id}.accesswidener",
++    "mixins": ["oriel.mixins.json"],
+     "depends": {
+         "fabricloader": ">=${fabric_loader_version}",
+         "fabric-api": "*",
+diff --git a/gradle.properties b/gradle.properties
+index 7266273..a7f4606 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -3,9 +3,9 @@
+ # Per-Minecraft-version settings (Minecraft, Java, loader and API versions) are in stonecutter.properties.toml.
+ 
+ # Project
+-version=0.15.0
++version=0.16.0
+ # Full distribution patch; slim always uses the core version above.
+-oriel_full_patch=1
++oriel_full_patch=2
+ group=dev.oriel
+ # The toolchain of the version-independent modules (engine, rhino, preview).
+ java_version=25
+diff --git a/neoforge/src/main/resources/META-INF/neoforge.mods.toml b/neoforge/src/main/resources/META-INF/neoforge.mods.toml
+index be52b1b..0d3ec55 100644
+--- a/neoforge/src/main/resources/META-INF/neoforge.mods.toml
++++ b/neoforge/src/main/resources/META-INF/neoforge.mods.toml
+@@ -11,6 +11,8 @@ authors = "${mod_author}"
+ description = '''${description}'''
+ [[accessTransformers]]
+ file = "META-INF/accesstransformer.cfg"
++[[mixins]]
++config = "oriel.mixins.json"
+ [[dependencies.${mod_id}]]
+ modId = "neoforge"
+ type = "required"
+diff --git a/common/src/main/java/dev/oriel/mod/internal/client/render/LayerScissor.java b/common/src/main/java/dev/oriel/mod/internal/client/render/LayerScissor.java
+new file mode 100644
+index 0000000..8098058
+--- /dev/null
++++ b/common/src/main/java/dev/oriel/mod/internal/client/render/LayerScissor.java
+@@ -0,0 +1,12 @@
++package dev.oriel.mod.internal.client.render;
++
++public record LayerScissor(int x, int y, int width, int height) {
++    static LayerScissor fromGui(int guiLeft, int guiTop, int guiRight, int guiBottom,
++                               int scale, int targetWidth, int targetHeight) {
++        int left = Math.clamp(guiLeft * scale, 0, targetWidth);
++        int top = Math.clamp(guiTop * scale, 0, targetHeight);
++        int right = Math.clamp(guiRight * scale, left, targetWidth);
++        int bottom = Math.clamp(guiBottom * scale, top, targetHeight);
++        return new LayerScissor(left, targetHeight - bottom, right - left, bottom - top);
++    }
++}
+diff --git a/common/src/main/java/dev/oriel/mod/internal/client/render/mixin/LayerScissorMixin.java b/common/src/main/java/dev/oriel/mod/internal/client/render/mixin/LayerScissorMixin.java
+new file mode 100644
+index 0000000..7c0aad5
+--- /dev/null
++++ b/common/src/main/java/dev/oriel/mod/internal/client/render/mixin/LayerScissorMixin.java
+@@ -0,0 +1,47 @@
++package dev.oriel.mod.internal.client.render.mixin;
++
++//? if >=26.3 {
++import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
++import com.mojang.renderpearl.api.commands.RenderPass;
++//?} else {
++/*import com.mojang.blaze3d.buffers.GpuBufferSlice;
++import com.mojang.blaze3d.systems.RenderPass;
++*///?}
++import dev.oriel.mod.internal.client.render.Layers;
++import net.minecraft.client.gui.navigation.ScreenRectangle;
++import net.minecraft.client.gui.render.GuiRenderer;
++import net.minecraft.client.renderer.Projection;
++import net.minecraft.client.renderer.ProjectionMatrixBuffer;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.ModifyArg;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++@Mixin(value = GuiRenderer.class, priority = 1100)
++abstract class LayerScissorMixin {
++    @Shadow @Final private Projection guiProjection;
++    @Shadow @Final private ProjectionMatrixBuffer guiProjectionMatrixBuffer;
++
++    //? if >=26.3 {
++    @ModifyArg(method = "draw", index = 0, at = @At(value = "INVOKE", target =
++            "Lcom/mojang/blaze3d/systems/RenderSystem;setProjectionMatrix(Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lcom/mojang/blaze3d/ProjectionType;)V"))
++    //?} else {
++    /*@ModifyArg(method = "draw", index = 0, at = @At(value = "INVOKE", target =
++            "Lcom/mojang/blaze3d/systems/RenderSystem;setProjectionMatrix(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lcom/mojang/blaze3d/ProjectionType;)V"))
++    *///?}
++    private GpuBufferSlice oriel$useLayerProjection(GpuBufferSlice projection) {
++        if (!Layers.isDrawingLayer((GuiRenderer) (Object) this)) return projection;
++        return guiProjectionMatrixBuffer.getBuffer(guiProjection);
++    }
++
++    @Inject(method = "enableScissor", at = @At("HEAD"), cancellable = true, order = 950)
++    private void oriel$applyLayerScissor(ScreenRectangle clip, RenderPass pass, CallbackInfo callback) {
++        var scissor = Layers.scissorFor((GuiRenderer) (Object) this, clip);
++        if (scissor == null) return;
++        pass.enableScissor(scissor.x(), scissor.y(), scissor.width(), scissor.height());
++        callback.cancel();
++    }
++}
+diff --git a/common/src/main/resources/oriel.mixins.json b/common/src/main/resources/oriel.mixins.json
+new file mode 100644
+index 0000000..4fc2839
+--- /dev/null
++++ b/common/src/main/resources/oriel.mixins.json
+@@ -0,0 +1,11 @@
++{
++    "required": true,
++    "package": "dev.oriel.mod.internal.client.render.mixin",
++    "compatibilityLevel": "JAVA_25",
++    "client": [
++        "LayerScissorMixin"
++    ],
++    "injectors": {
++        "defaultRequire": 1
++    }
++}

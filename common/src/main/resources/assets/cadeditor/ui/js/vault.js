@@ -174,6 +174,7 @@ function openVault(opts) {
     view: VaultUi.view,
     pages: [],
     rows: [],
+    loaded: false,
     total: 0,
     next: null,
     token: 0,
@@ -400,6 +401,8 @@ function openVault(opts) {
     if (append && V.next === null) return;
     var tok = ++V.token;
     if (!append) {
+      V.loaded = false;
+      if (!V.rows.length) draw();
       clear(errBox);
       errBox.appendChild(kLoadingRow(I18n.t('cadeditor.ui.vault.loading_vault')));
     } // 读完（或失败）时 errBox 会被清掉 / 换成错误提示
@@ -417,11 +420,11 @@ function openVault(opts) {
       'list',
       f,
       function (r) {
-        if (tok !== V.token) return;
+        if (tok !== V.token || !inDocument(win)) return;
         if (!r.ok) {
           if (r.error === 'NOT_READY' && (tries || 0) < 8) {
             setTimeout(function () {
-              if (tok === V.token) load(append, (tries || 0) + 1);
+              if (tok === V.token && inDocument(win)) load(append, (tries || 0) + 1);
             }, r.retryAfterMs || 500);
             return;
           } // 文件还在加载：等一下再要，不把“还没读完”当成“是空的”
@@ -459,6 +462,7 @@ function openVault(opts) {
         } else V.legacy = false;
         r = Object.assign({}, r, { entries: mine, total: V.legacy ? 0 : r.total });
         V.rows = append ? V.rows.concat(r.entries) : r.entries;
+        V.loaded = true;
         V.total = r.total;
         V.next = r.done ? null : r.nextOffset;
         more.style.display = V.next === null ? 'none' : '';
@@ -547,6 +551,7 @@ function openVault(opts) {
     else Vault.take(e.id, received);
   }
   function emptyText() {
+    if (!V.loaded) return '';
     return V.legacy
       ? I18n.t('cadeditor.ui.vault.version_game_support_saving_mob')
       : V.query || V.tags.length || V.page
@@ -835,7 +840,8 @@ function openVault(opts) {
   function drawGrid() {
     clear(gridBox);
     if (!V.rows.length) {
-      gridBox.appendChild(xEmpty(emptyText()));
+      var message = emptyText();
+      if (message) gridBox.appendChild(xEmpty(message));
       return;
     }
     V.rows.forEach(function (e) {
@@ -1001,7 +1007,10 @@ function openVault(opts) {
   setTip(win.querySelector('b'), description);
   pickMask = openModal(win, !!opts.pick || opts.stacked !== false);
   windowify(win, 'vault'); // 默认保留打开保险库的父窗口；显式 false 才替换。
-  refresh();
+  if (document.readyState === 'interactive' || document.readyState === 'loading') {
+    errBox.appendChild(kLoadingRow(I18n.t('cadeditor.ui.vault.loading_vault')));
+    setTimeout(function () { if (inDocument(win)) refresh(); }, 0);
+  } else refresh();
   paintState();
 }
 
