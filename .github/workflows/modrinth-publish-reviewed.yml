@@ -1,35 +1,49 @@
-name: Publish reviewed Modrinth 0.99.8 versions
+name: Publish reviewed Modrinth 0.100.2 versions
 on:
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: modrinth-cad-editor-reviewed-publish
+  group: modrinth-cad-editor-drafts
   cancel-in-progress: false
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Rinorsi/CAD-Editor-Recast'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with:
-          run-id: 43226800259
+          run-id: 46384110729
           github-token: ${{ github.token }}
           name: modrinth-draft-receipt
           path: release/reviewed-modrinth
+      - uses: actions/download-artifact@v5
+        with:
+          run-id: 46385954908
+          github-token: ${{ github.token }}
+          name: modrinth-paper-draft-receipt
+          path: release/reviewed-modrinth
       - name: Check reviewed publication and interrupted-run recovery
         run: python3 tools/modrinth-publish-reviewed-test.py
-      - name: Check six exact reviewed targets and bilingual release note
-        run: python3 tools/modrinth-publish-reviewed.py --manifest release/reviewed-modrinth/draft-upload.json
-      - name: Publish reviewed versions with the approved short changelog
+      - name: Check all nine reviewed targets and bilingual release note
+        run: >-
+          python3 tools/modrinth-publish-reviewed.py
+          --manifest release/reviewed-modrinth/draft-upload.json
+          --paper-manifest release/reviewed-modrinth/paper-draft-upload.json
+      - name: Verify remote jars and publish all nine versions
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN || secrets.MODRINTH }}
-        run: python3 tools/modrinth-publish-reviewed.py --manifest release/reviewed-modrinth/draft-upload.json --apply
+        run: >-
+          python3 tools/modrinth-publish-reviewed.py
+          --manifest release/reviewed-modrinth/draft-upload.json
+          --paper-manifest release/reviewed-modrinth/paper-draft-upload.json
+          --apply
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: modrinth-published-0.99.8-receipt
-          path: logs/modrinth/published-0.99.8.json
+          name: modrinth-published-0.100.2-receipt
+          path: logs/modrinth/published-0.100.2.json
           if-no-files-found: ignore
