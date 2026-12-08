@@ -13,7 +13,6 @@ function onStoreEvent(ev) {
   }
   if (ev.type === 'docs') { rebuild(); return; }
   if (ev.structural || ev.type === 'restore') {
-    var body = $('edbody'); if (body && UI.tab) UI.bodyScroll[UI.tab] = body.scrollTop;
     drawHero(); drawTabbar(); drawTabBody(); drawTopbar(); drawFooter();
     if ($('advwin')) drawAdvContent();
     if ($('detailwin')) drawDetail();

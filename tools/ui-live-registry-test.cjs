@@ -39,6 +39,45 @@ for (const defaultLayout of [false, true]) test('late item category recolors the
   assert.equal(input.value, 'unfinished input');
 });
 test('live natural max button writes 9', () => { const {c} = host(); ench(c, [en()]); open(c, { enchantments: { 'minecraft:sharpness': 1 } }); button(c.CARDS.enchants('enchantments').el, '升到自然最高').fire('click'); assert.equal(c.Store.doc().comps.enchantments['minecraft:sharpness'], 9); });
+for (const defaultLayout of [false, true]) test('item refresh keeps the visible tab scroll, organized=' + defaultLayout, () => {
+  const {c} = H.create({skip: [], defaultLayout});
+  open(c, {custom_name:'Before'});
+  const body = c.$('edbody'), tab = c.UI.tab;
+  c.UI.bodyScroll[tab] = 12;
+  body.scrollTop = 96;
+  c.redrawRegistryPage(['enchantments']);
+  assert.equal(body.scrollTop, 96);
+  c.Store.set('custom_name','After');
+  assert.equal(body.scrollTop, 96);
+  c.UI.tab = 'item-stack'; c.drawTabbar(); c.drawTabBody();
+  assert.equal(body.scrollTop, 0);
+  c.UI.tab = tab; c.drawTabbar(); c.drawTabBody();
+  assert.equal(body.scrollTop, 96);
+});
+test('redrawing selected enchantments preserves the inner list scroll', () => {
+  const {c} = host();
+  const ids = Array.from({length:21}, (_,i) => 'custom:enchant' + i);
+  ench(c, ids.map(id => en(id)));
+  open(c, {enchantments:{[ids[0]]:1}});
+  let config;
+  c.openEnchantPicker = o => { config = o; };
+  const card = c.CARDS.enchants('enchantments');
+  const list = card.body.querySelector('.k-scrollbox');
+  card.body.querySelector('.k-addbig').fire('click');
+  config.onConfirm(ids, {}, null);
+  assert.equal(list.querySelectorAll('.k-enrow').length, 21);
+  const rows = list.firstChild, remove = rows.removeChild;
+  rows.removeChild = function (row) {
+    const removed = remove.call(this, row);
+    if (!this.firstChild) list.scrollTop = 0;
+    return removed;
+  };
+  list.scrollTop = 144;
+  card.body.querySelector('.k-addbig').fire('click');
+  config.onConfirm(ids.slice(1), {}, null);
+  assert.equal(list.querySelectorAll('.k-enrow').length, 20);
+  assert.equal(list.scrollTop, 144);
+});
 test('live max supports mod namespace and preserves unknown ID', () => { const {c} = host(); ench(c, [en('custom:sharpness', 12)]); open(c, { enchantments: { 'custom:sharpness': 2, 'other:unloaded': 7 } }); button(c.CARDS.enchants('enchantments').el, '升到自然最高').fire('click'); assert.equal(c.Store.doc().comps.enchantments['custom:sharpness'], 12); assert.equal(c.Store.doc().comps.enchantments['other:unloaded'], 7); });
 test('loading cannot write static max 5', () => { const {c} = host(); open(c, { enchantments: { 'minecraft:sharpness': 2 } }); const card = c.CARDS.enchants('enchantments'); assert.match(card.el.textContent, /正在读取/); button(card.el, '升到自然最高').fire('click'); assert.equal(c.Store.doc().comps.enchantments['minecraft:sharpness'], 2); });
 test('missing live max is unknown rather than 1', () => { const {c} = host(); const row = en(); delete row.max_level; ench(c, [row]); assert.equal(c.Reg.enchant(row.id).max, null); open(c, { enchantments: { [row.id]: 6 } }); button(c.CARDS.enchants('enchantments').el, '升到自然最高').fire('click'); assert.equal(c.Store.doc().comps.enchantments[row.id], 6); });

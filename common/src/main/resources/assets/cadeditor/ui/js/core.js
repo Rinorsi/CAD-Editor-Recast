@@ -275,9 +275,9 @@ function effectiveComps(d) {
   return out;
 }
 function makeDoc(spec) {
-  var d = { key: spec.key, id: spec.id, count: spec.count || 1, comps: clone(spec.comps || {}), removed: clone(spec.removed || {}), label: spec.label || '', src: spec.src || null, snbt: clone(spec.snbt || {}) };
-  d.comps = nbtHydrate(d.comps, d.snbt);
-  d.base = snapOf(d);
+  var d = { key: spec.key, id: spec.id, count: spec.count || 1, removed: clone(spec.removed || {}), label: spec.label || '', src: spec.src || null, snbt: clone(spec.snbt || {}) };
+  d.comps = nbtHydrate(spec.comps, d.snbt);
+  d.base = nbtSnapshot(d, true);
   if (typeof spec.nativeBaseline === 'string') d.nativeBaseline = spec.nativeBaseline;
   d.hist = [{ label: I18n.t("cadeditor.ui.core.c771248e51"), snap: d.base, t: 0 }];
   d.hi = 0;
@@ -492,6 +492,7 @@ function stateOf(o, cid) {
 function diffDoc(d) {
   var cache = docCache(d);
   if (cache.diff && cache.diffBase === d.base) return cache.diff;
+  if (snapOf(d) === d.base) { cache.diffBase = d.base; return cache.diff = []; }
   var b = baseOf(d), out = [], seen = {}, ids = [];
   [b.comps, b.removed, d.comps, d.removed].forEach(function (m) { for (var k in m) if (!seen[k]) { seen[k] = 1; ids.push(k); } });
   ids.sort();

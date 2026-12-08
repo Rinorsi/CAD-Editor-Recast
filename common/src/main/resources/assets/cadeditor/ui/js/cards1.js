@@ -322,7 +322,7 @@ CARDS.enchants = function (cid) {
     summary: function () { var m = Ctx.get(cid); if (!m) return ''; return Object.keys(m).slice(0, 4).map(function (k) { var e = Reg.enchant(k); return (e ? e.name : shortId(k)) + ' ' + levelText(m[k]); }).join('、') + (Object.keys(m).length > 4 ? '…' : ''); } }, Ctx);
   var map = Ctx.get(cid) || {};
   var sid = Ctx.id(), isBook = Ctx.kind() === 'ebook';
-  var selWrap = h('div', { class: 'k-sortlist' });
+  var selWrap = h('div', { class: 'k-sortlist' }), selectedBox = h('div', { class: 'k-scrollbox tall' }, [selWrap]);
   var f = { mode: isBook || stored ? 'all' : 'fit', q: '' };
   function fits(e) { return isBook || stored || Reg.enchantFits(e, sid) === true; }
   function commit() { Ctx.setSmart(cid, clone(map), { label: stored ? I18n.t("cadeditor.ui.cards1.54d8cfc5ba") : I18n.t("cadeditor.ui.cards1.5cfebda177") }); }
@@ -334,7 +334,7 @@ CARDS.enchants = function (cid) {
   function reorder(from, to) { var keys = Object.keys(map); var k = keys.splice(from, 1)[0]; keys.splice(to, 0, k); var n = {}; keys.forEach(function (x) { n[x] = map[x]; }); map = n; commit(); drawSel(); }
 
   function selRow(k) {
-    var id = shortId(k), e = Reg.enchant(k), rg = e, lv = map[k], cf = conflicts(id);
+    var id = shortId(k), e = Reg.enchant(k), rg = e, lv = map[k];
     var num = kNumber(lv, { min: 1, max: 2147483647, noSlider: true, step: 1, warnMax: 255, warnWhy: I18n.t("cadeditor.ui.cards1.f7936b4a3a"), onChange: function (v) { map[k] = v; commit(); paintMeta(); } });
     var meta = h('div', { class: 's' });
     function paintMeta() { var cur = map[k], txt = []; if (e && e.max !== null && cur > e.max) txt.push(I18n.t("cadeditor.ui.cards1.174d35cca8", (e.max))); var c2 = conflicts(id); if (c2.length) txt.push(I18n.t("cadeditor.ui.cards1.4d5eb938d8", (c2.join('、')))); if (!e || e.max === null) txt.push(I18n.t("cadeditor.ui.cards1.2846f9f898")); meta.textContent = txt.length ? txt.join('；') : (e ? e.desc : ''); meta.className = 's' + (txt.length ? ' w' : ''); rom.textContent = levelText(cur); rom.className = 'rom' + (e && e.max !== null && cur > e.max ? ' over' : ''); }
@@ -349,10 +349,12 @@ CARDS.enchants = function (cid) {
     return row;
   }
   function drawSel() {
+    var top = selectedBox.scrollTop;
     clear(selWrap);
     var keys = Object.keys(map);
     keys.forEach(function (k) { selWrap.appendChild(selRow(k)); });
     if (!keys.length) selWrap.appendChild(xEmpty(I18n.t("cadeditor.ui.cards1.9a2e6ee679")));
+    if (top) selectedBox.scrollTop = top;
   }
   kSortable(selWrap, { onMove: reorder });
 
@@ -398,7 +400,7 @@ CARDS.enchants = function (cid) {
       commit(); drawSel();
     } });
   }, { icon: 'plus', cls: 'k-addbig' });
-  card.body.appendChild(h('div', { class: 'k-scrollbox tall' }, [selWrap]));
+  card.body.appendChild(selectedBox);
   card.body.appendChild(openBtn); card.body.appendChild(bar);
   if (!Reg.preview() && !Reg.list('enchantments')) card.body.appendChild(kHint(I18n.t("cadeditor.ui.cards1.ac79d41915")));
   drawSel();

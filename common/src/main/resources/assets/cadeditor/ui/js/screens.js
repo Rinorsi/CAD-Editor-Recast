@@ -549,6 +549,7 @@ function ensureResize() {
 }
 function drawEdit(deferPreview) {
   migrateStackRoute();
+  rememberItemScroll($('edbody'));
   var host = clear($('screen')), d = Store.doc(), kind = kindOfItem(d.id), info = KIND_INFO[kind];
   var tabs = tabsOfKind(kind);
   resolveInitialItemTab(tabs);
@@ -694,16 +695,22 @@ function updateCrumb() {
     host.appendChild(sp);
   });
 }
+function rememberItemScroll(body) {
+  if (body && body._itemDoc === Store.doc() && body._itemTab) UI.bodyScroll[body._itemTab] = body.scrollTop;
+}
 function drawTabBody() {
   flushPendingCode();
   var hadCommandView = !!$('ed-command-preview');
   migrateStackRoute();
   if (typeof weDndReset === 'function') weDndReset();   // 上一页的格子和拿起状态不带过来
-  var body = clear($('edbody')), d = Store.doc(), kind = kindOfItem(d.id);
+  var body = $('edbody'), d = Store.doc(), kind = kindOfItem(d.id);
+  rememberItemScroll(body);
+  clear(body);
   if (KPop.owner && !inDocument(KPop.owner)) kPopClose();
   var tabs = tabsOfKind(kind); resolveInitialItemTab(tabs);
   var tab = tabs.filter(function (t) { return t.id === UI.tab; })[0];
   if (!tab) { tab = tabs.filter(function (t) { return t.id !== 'item-stack'; })[0]; UI.tab = tab.id; drawTabbar(); }
+  body._itemDoc = d; body._itemTab = tab.id;
   if (tab.id === 'item-stack') {
     UI.page = { tab:tab, cards:[] }; clear($('edtools')); $('edtools').classList.add('code-tools');
     advCmd(body);
@@ -826,11 +833,19 @@ function refreshItemHero(cids) {
     var stage = hero.querySelector('.ed-stage'), eff = effectiveView(d);
     if (stage) stage.classList.toggle('glint', !!((eff.enchantments && Object.keys(eff.enchantments).length) || (eff.stored_enchantments && Object.keys(eff.stored_enchantments).length) || eff.enchantment_glint_override === true));
   }
-  var tip = hero.querySelector('.k-scrollbox.tip'); if (tip) { clear(tip); tip.appendChild(buildTooltip(d, UI.tipAdv)); fitTip(); }
+  var tip = hero.querySelector('.k-scrollbox.tip');
+  if (tip) {
+    var top = tip.scrollTop;
+    clear(tip).appendChild(buildTooltip(d, UI.tipAdv)); fitTip();
+    if (top) tip.scrollTop = top;
+  }
 }
 function drawHero(deferPreview) {
   if (typeof weActive === 'function' && weActive()) { weHero(); return; }   // 世界编辑页的左栏另画（和物品页同一套预览 / 属性折叠）
-  var hero = $('hero'); if (!hero) return; var scrollTop = hero.scrollTop, oldEnt = hero.querySelector('.k-ent'); clear(hero);
+  var hero = $('hero'); if (!hero) return;
+  var scrollTop = hero.scrollTop, oldEnt = hero.querySelector('.k-ent'), oldTip = hero.querySelector('.k-scrollbox.tip');
+  var tipTop = oldTip ? oldTip.scrollTop : 0;
+  clear(hero);
   var d = Store.doc(), kind = kindOfItem(d.id), info = KIND_INFO[kind], eff = effectiveView(d);
   var ench = (eff.enchantments && Object.keys(eff.enchantments).length) || (eff.stored_enchantments && Object.keys(eff.stored_enchantments).length) || eff.enchantment_glint_override === true;
   var can3d = typeof ED_MC === 'undefined', view = can3d && UI.heroView === '3d' ? '3d' : '2d';
@@ -888,10 +903,14 @@ function drawHero(deferPreview) {
         if (tipBox && d.changeSerial === serial) {
           clear(tipBox).appendChild(buildTooltip(d, UI.tipAdv));
           fitTip();
+          if (tipTop) tipBox.scrollTop = tipTop;
         }
       });
     });
-  } else fitTip();
+  } else {
+    fitTip();
+    if (tipBox && tipTop) tipBox.scrollTop = tipTop;
+  }
 }
 /* 左栏的折叠区（预览 / 属性 / 提示框预览）：收起时先滑出再重画，展开时重画后滑入，和卡片的折叠动画一致 */
 function heroFold(sel, isOpen, apply) {
@@ -987,7 +1006,11 @@ function paintHostTip(box, r, originalName) {
 function buildTooltip(d, adv, view) {
   view = view || 'item-preview';
   var wrap = h('div', { class: 'k-tipwrap' }), box = null;
-  function show(node) { clear(wrap); wrap.appendChild(node); }
+  function show(node) {
+    var scroller = wrap.parentNode, top = scroller ? scroller.scrollTop : 0;
+    clear(wrap); wrap.appendChild(node);
+    if (top) scroller.scrollTop = top;
+  }
   function local() { show(buildTooltipLocal(d, adv)); }
   var originalName = nameRuns(d), last = HostTip.last[view];
   if (last && HostTip.supported === true && !originalName.runs.some(function (run) { return tcObjKind(run._object) === 'player'; })) { box = h('div', { class: 'ed-tip' }); paintHostTip(box, last); show(box); } else local();

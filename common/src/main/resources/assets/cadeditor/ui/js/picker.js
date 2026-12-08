@@ -159,7 +159,23 @@ function openPicker(o) {
   var LZ = !!(o.lazy || o.lazySources);   /* 大目录：页面里没有整张表，列表完全来自宿主搜索 */
   if (LZ) { var unsubLz = Reg.on(function (kind, kinds) { if (!$('modal')) { unsubLz(); return; } if ((kinds || []).some(function (k) { return k === 'item_meta' || k.indexOf('lookup:') === 0; })) paint(); }); }
   if (LZ) o.entries = o.entries || [];
-  if (o.entriesFn && !LZ) { o.entries = o.entriesFn(); var unsub = Reg.on(function () { if (!$('modal')) { unsub(); return; } o.entries = o.entriesFn(); byFull = null; paintCats(); paint(); }); }
+  if (o.entriesFn && !LZ) { o.entries = o.entriesFn(); var unsub = Reg.on(function (kind, kinds) {
+    if (!inDocument(list)) { unsub(); return; }
+    if (o.entriesKinds && !(kinds || []).some(function (k) { return o.entriesKinds.indexOf(k) >= 0; })) return;
+    var input = document.activeElement;
+    if (input && input.tagName && /^(input|textarea)$/i.test(input.tagName) && list.contains(input)) {
+      if (!input._pickerRefresh) {
+        input._pickerRefresh = true;
+        input.addEventListener('blur', function () {
+          delete input._pickerRefresh;
+          setTimeout(function () { if (inDocument(list)) refreshEntries(); }, 0);
+        }, { once: true });
+      }
+      return;
+    }
+    refreshEntries();
+  }); }
+  function refreshEntries() { o.entries = o.entriesFn(); byFull = null; paintCats(); paint(); }
   var search = h('input', { class: 'k-input', type: 'text', placeholder: (o.searchHint || I18n.t("cadeditor.ui.picker.5b46bc7bad")) + (o.custom && !o.custom.hash ? I18n.t("cadeditor.ui.picker.37fd174a5e") : ''), spellcheck: 'false' });
   function catOf(id) { for (var i = 0; i < o.cats.length; i++) if (o.cats[i].id === id) return o.cats[i]; return o.cats[0]; }
   function visible() {
@@ -200,7 +216,7 @@ function openPicker(o) {
   }
   /* 过滤：条目多时按时间片分批（kFilterSliced），每批都是一次新的脚本入口，不会触发单次入口指令预算而停页。
      分批期间旧列表保持原样，算完再换，不会闪空白。 */
-  var filterCancel = null, lastVis = [], hostMore = null, byFull = null, nsList = [], modCount = null, lazyErr = '';
+  var filterCancel = null, lastVis = [], hostMore = null, byFull = null, nsList = [], modCount = null, lazyErr = '', renderedCategory, renderedQuery;
   /* 宿主搜索：让游戏的后台索引排好序，只回来一小窗口。
      · 普通选择窗（有 hostKind，分类“全部”）：页面里已有整张表，宿主只负责排序，结果 ID 对回已有的行；宿主不可用时退回本地分批过滤。
      · 大目录（lazy / lazySources）：页面里没有整张表，列表完全来自宿主；宿主不可用时给出原因，仍可直接输入完整 ID。 */
@@ -278,6 +294,8 @@ function openPicker(o) {
   function render(vis, total) {
     lastVis = vis;
     var shown = vis.slice(0, limit);
+    var top = renderedCategory === catSel && renderedQuery === q ? list.scrollTop : 0;
+    renderedCategory = catSel; renderedQuery = q;
     clear(list);
     var qq = q.trim().toLowerCase();
     if (o.custom && (o.custom.hash ? /^#?[a-z0-9_.\-]+:[a-z0-9_.\/\-]+$/ : /^[a-z0-9_.\-]+:[a-z0-9_.\/\-]+$/).test(qq) && !o.entries.some(function (e) { return e.full === qq; })) {
@@ -307,6 +325,7 @@ function openPicker(o) {
     if (vis.length > shown.length) { var more = h('div', { class: 'k-add', text: I18n.t("cadeditor.ui.picker.81524d5247", (vis.length - shown.length)) }); activate(more, function () { limit += 120; render(lastVis, total); }); list.appendChild(more); }
     else if (hostMore) { var more2 = h('div', { class: 'k-add', text: I18n.t("cadeditor.ui.picker.cc4fd8f35c", (total)) }); activate(more2, hostNext); list.appendChild(more2); }
     if (!vis.length) list.appendChild(xEmpty(lazyErr ? I18n.t("cadeditor.ui.picker.aec61ae541", (lazyErr)) : emptyReason(q, openedAt, o.emptyReg)));
+    list.scrollTop = top;
   }
   var sbox = kSearchBox(search, function (v) { q = v; limit = 80; paint(); });   // 回车或点「搜索」才搜
   var top = [sbox.el];
@@ -360,7 +379,7 @@ function openEnchantPicker(o) {   /* o: { itemId, any, present:{full:1}, stored,
     var fit = Reg.enchantFits(e, item);
     return { src: e, full: e.full, max: e.max, name: e.name, sub: (e.max !== null ? I18n.t("cadeditor.ui.picker.e7b3999490", (e.max)) : I18n.t("cadeditor.ui.picker.796b938dd8")) + (ok ? '' : (fit === null ? I18n.t("cadeditor.ui.picker.4139fadd1a") : I18n.t("cadeditor.ui.picker.ffb2b05331"))) + (e.desc && e.desc !== e.name ? ' · ' + e.desc : ''), tag: (e.tags || []).indexOf('minecraft:curse') >= 0 ? I18n.t("cadeditor.ui.labels.aec92a8e68") : '', icon: function () { return itemIcon(ENCH_ICON[pathOf(e.full)] || 'enchanted_book', 16); } };
   }); }
-  openPicker({ kind: 'ench', emptyReg: 'enchantment', title: I18n.t("cadeditor.ui.cards1.f918baf5b3"), sub: o.stored ? I18n.t("cadeditor.ui.picker.4ebd28447b") : I18n.t("cadeditor.ui.picker.d96f8b3fb3"), icon: 'enchant', entriesFn: entries, cats: cats, selected: o.present, values: o.values, live: !Reg.preview(), params: [{ key: 'level', label: I18n.t("cadeditor.ui.labels.3377171738"), def: 1, min: 1, max: 255, maxOf: 'max', soft: true, unit: '' }], searchHint: I18n.t("cadeditor.ui.picker.432df78076"), custom: { placeholder: I18n.t("cadeditor.ui.picker.895c59cd3a") }, onConfirm: o.onConfirm });
+  openPicker({ kind: 'ench', emptyReg: 'enchantment', title: I18n.t("cadeditor.ui.cards1.f918baf5b3"), sub: o.stored ? I18n.t("cadeditor.ui.picker.4ebd28447b") : I18n.t("cadeditor.ui.picker.d96f8b3fb3"), icon: 'enchant', entriesFn: entries, entriesKinds: ['enchantments', 'minecraft:enchantment'], cats: cats, selected: o.present, values: o.values, live: !Reg.preview(), params: [{ key: 'level', label: I18n.t("cadeditor.ui.labels.3377171738"), def: 1, min: 1, max: 255, maxOf: 'max', soft: true, unit: '' }], searchHint: I18n.t("cadeditor.ui.picker.432df78076"), custom: { placeholder: I18n.t("cadeditor.ui.picker.895c59cd3a") }, onConfirm: o.onConfirm });
 }
 
 /* ---- 状态效果 ---- */

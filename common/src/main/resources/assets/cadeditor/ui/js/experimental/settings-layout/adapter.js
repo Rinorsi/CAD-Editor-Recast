@@ -38,12 +38,14 @@ var OrganizedSettings = (function (global) {
   var hadCommandView = !!$('ed-command-preview');
   migrateStackRoute();
   if (typeof weDndReset === 'function') weDndReset();   // 上一页的格子和拿起状态不带过来
-  var body = clear($('edbody')), d = Store.doc(), kind = kindOfItem(d.id);
+  var body = $('edbody'), d = Store.doc(), kind = kindOfItem(d.id);
+  rememberItemScroll(body); clear(body);
   if (KPop.owner && !inDocument(KPop.owner)) kPopClose();
 
   var tabs = tabsOfKind(kind); resolveInitialItemTab(tabs);
   var tab = tabs.filter(function (t) { return t.id === UI.tab; })[0];
   if (!tab) { tab = tabs.filter(function (t) { return t.id !== 'item-stack'; })[0]; UI.tab = tab.id; drawTabbar(); }
+  body._itemDoc = d; body._itemTab = tab.id;
   if (tab.id === 'item-stack') {
     $('edtools').classList.remove('settings-tools'); body.classList.remove('settings-body');
     UI.page = { tab:tab, cards:[] }; clear($('edtools')); $('edtools').classList.add('code-tools');
@@ -53,7 +55,8 @@ var OrganizedSettings = (function (global) {
   }
   $('edtools').classList.remove('code-tools');
   $('edtools').classList.remove('settings-tools'); body.classList.remove('settings-body');
-  if (tab.id === 'settings') { settingsToolbar(true); drawItemSettings(body); body.scrollTop = settingsState().query ? 0 : (UI.bodyScroll[tab.id] || 0); drawFooter(); return; }
+  if (tab.id === 'settings') { settingsToolbar(true); drawItemSettings(body); body.scrollTop = UI.bodyScroll[tab.id] || 0; drawFooter(); return; }
+
   var items = buildTabCards(kind, tab), cards = items.filter(function (c) { return !c.marker; });
   UI.page = { tab: tab, cards: cards };
   cards.forEach(function (c) { try { c.update(); } catch (e) { if (typeof EditorDiag !== 'undefined') EditorDiag.error('card.update', e); } });   // 卡片里的说明 / 效果提示要在第一次画出来时就有内容

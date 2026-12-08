@@ -242,12 +242,14 @@ function nbtMerge(v, ref) {
 function nbtHasTyped(text) { return nbtTypedNode(nbtParse(text)); }
 
 function nbtHydrate(comps, sidecar) {
-  var out = nbtClone(comps || {}), refs = Object.create(null);
-  var own = nbtMeta(out);
+  var out = {}, refs = Object.create(null), own = nbtMeta(comps);
   if (own && own.k === 'obj') Object.keys(own.map).forEach(function (cid) { refs[cid] = own.map[cid]; });
-  Object.keys(sidecar || {}).forEach(function (cid) {
-    if (!Object.prototype.hasOwnProperty.call(out, cid)) return;
-    refs[cid] = nbtParse(nbtMerge(nbtTake(out, cid), nbtParse(sidecar[cid])));
+  Object.keys(comps || {}).forEach(function (cid) {
+    if (!sidecar || !Object.prototype.hasOwnProperty.call(sidecar, cid)) {
+      nbtOwn(out, cid, nbtClone(comps[cid])); return;
+    }
+    var value = own ? nbtTake(comps, cid) : comps[cid];
+    refs[cid] = nbtParse(nbtMerge(value, nbtParse(sidecar[cid])));
     nbtOwn(out, cid, nbtToJson(refs[cid], true));
   });
   NBT_META.set(out, { k: 'obj', keys: Object.keys(refs), map: refs });
@@ -298,11 +300,16 @@ function nbtRestore(value, shape) {
   NBT_META.set(out, shape);
   return out;
 }
-function nbtSnapshot(d) {
+function nbtSnapshot(d, freshlyHydrated) {
   var cache = docCache(d); if (cache.snapshot !== undefined) return cache.snapshot;
-  var refs = Object.create(null);
+  var refs = Object.create(null), hydrated = freshlyHydrated && nbtMeta(d.comps).map;
   Object.keys(d.comps).forEach(function (cid) {
-    if (!Object.prototype.hasOwnProperty.call(cache.types, cid)) cache.types[cid] = nbtShape(nbtParse(nbtComponentText(d, cid)));
+    if (!Object.prototype.hasOwnProperty.call(cache.types, cid)) {
+      // Hydration just produced the AST for these exact values. On edits the
+      // stored AST is only a type reference, so rebuild the shape from current data.
+      var node = hydrated && Object.prototype.hasOwnProperty.call(d.snbt, cid) ? hydrated[cid] : nbtParse(nbtComponentText(d, cid));
+      cache.types[cid] = nbtShape(node);
+    }
     refs[cid] = cache.types[cid];
   });
   return cache.snapshot = JSON.stringify({ id: d.id, count: d.count, comps: d.comps, removed: d.removed, nbt_types: { k: 'obj', keys: Object.keys(refs), map: refs } });
