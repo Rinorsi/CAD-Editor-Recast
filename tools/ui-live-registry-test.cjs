@@ -55,16 +55,22 @@ for (const defaultLayout of [false, true]) test('item refresh keeps the visible 
   assert.equal(body.scrollTop, 96);
 });
 test('redrawing selected enchantments preserves the inner list scroll', () => {
-  const {c} = host();
+  const {c, root} = host();
   const ids = Array.from({length:21}, (_,i) => 'custom:enchant' + i);
   ench(c, ids.map(id => en(id)));
   open(c, {enchantments:{[ids[0]]:1}});
-  let config;
-  c.openEnchantPicker = o => { config = o; };
   const card = c.CARDS.enchants('enchantments');
   const list = card.body.querySelector('.k-scrollbox');
-  card.body.querySelector('.k-addbig').fire('click');
-  config.onConfirm(ids, {}, null);
+  const openPicker = () => card.body.querySelector('.k-addbig').fire('click');
+  const toggle = id => {
+    const row = root.querySelectorAll('.addrow').find(row => row.getAttribute('data-full') === id);
+    assert.ok(row, id);
+    row.fire('click');
+  };
+  const confirm = () => button(root, '确认修改').fire('click');
+  openPicker();
+  ids.slice(1).forEach(toggle);
+  confirm();
   assert.equal(list.querySelectorAll('.k-enrow').length, 21);
   const rows = list.firstChild, remove = rows.removeChild;
   rows.removeChild = function (row) {
@@ -73,8 +79,9 @@ test('redrawing selected enchantments preserves the inner list scroll', () => {
     return removed;
   };
   list.scrollTop = 144;
-  card.body.querySelector('.k-addbig').fire('click');
-  config.onConfirm(ids.slice(1), {}, null);
+  openPicker();
+  toggle(ids[0]);
+  confirm();
   assert.equal(list.querySelectorAll('.k-enrow').length, 20);
   assert.equal(list.scrollTop, 144);
 });
@@ -168,7 +175,24 @@ test('adding firework explosion never injects flight or optional flag defaults',
 test('missing max stack stays blank until actual prototype arrives', () => {const {c}=host();open(c);const card=c.CARDS.stack();assert.ok(card.el.querySelectorAll('input').some(x=>x.value===''));assert.equal(c.Store.doc().comps.max_stack_size,undefined);c.Reg.ingestDef({entries:[{id:'minecraft:diamond_sword',comps:{max_stack_size:9}}]});const resolved=c.CARDS.stack();assert.ok(resolved.el.querySelectorAll('input').some(x=>x.value==='9'));});
 test('real-host dye candidates wait for game enum but manual IDs remain editable', () => {const {c}=host();assert.equal(c.dyeList().length,0);let saved;c.pickFrom=(a,opts,pick,options)=>{assert.equal(opts.length,0);assert.ok(options.manual);pick({v:'custom:color'});};const root=c.wDye('custom:original',v=>saved=v);root.querySelector('.k-sel').fire('click');assert.equal(saved,'custom:color');entries(c,'enum:dye_color',[{id:'custom:live_color',name:'实时色',rgb:0x123456}]);assert.equal(c.dyeList()[0].v,'custom:live_color');assert.equal(c.dyeList()[0].rgb,0x123456);});
 test('rarity and modifier operation suggestions never fall back to bundled enums', () => {const {c}=host();assert.equal(c.Reg.enumOptions('rarity',c.RARITY).length,0);assert.equal(c.Reg.enumOptions('attribute_operation',c.OPS).length,0);entries(c,'enum:rarity',[{id:'custom:mythic',name:'实时神话'}]);assert.equal(c.Reg.enumOptions('rarity',c.RARITY)[0].v,'custom:mythic');let saved;c.pickFrom=(a,opts,pick,options)=>{assert.ok(options.manual);pick({v:'custom:manual_rarity'});};c.wRarity({},'custom:original',v=>saved=v).fire('click');assert.equal(saved,'custom:manual_rarity');});
-test('generic modifier add preserves unknown manual mod attribute', () => {const {c}=host();let saved;c.pickFrom=(a,opts,pick,options)=>{assert.ok(options.manual);pick({v:'custom:energy'});};const root=c.wAttrMods({},[],v=>saved=v,{});root.querySelector('.k-sel').fire('click');assert.equal(saved[0].type,'custom:energy');assert.equal(saved[0].id,'cadeditor:custom_energy_1');});
+test('generic modifier add preserves manual types and produces distinct IDs for separate items', () => {
+  const {c} = host();
+  c.pickFrom = (anchor, opts, pick, options) => { assert.ok(options.manual); pick({v:'custom:energy'}); };
+  const ids = [];
+  for (const item of ['minecraft:diamond_helmet', 'minecraft:diamond_chestplate']) {
+    const legacy = { type:'custom:energy', id:'cadeditor:custom_energy_1', amount:2, operation:'add_value', slot:'head' };
+    const explicit = { ...legacy, id:'custom:explicit' };
+    let saved;
+    const form = c.wAttrMods({}, [{...legacy}, {...explicit}], value => { saved = value; }, {doc:{id:item}});
+    form.querySelector('.ed-addrow').querySelector('.k-sel').fire('click');
+    assert.deepEqual(saved.slice(0, 2), [legacy, explicit]);
+    assert.equal(saved[2].type, 'custom:energy');
+    assert.match(saved[2].id, /^cadeditor:[a-z0-9_.\/-]+$/);
+    assert.notEqual(saved[2].id, legacy.id);
+    ids.push(saved[2].id);
+  }
+  assert.notEqual(ids[0], ids[1]);
+});
 test('editing firework shape preserves omitted optional lists and booleans', () => {const {c}=host();let saved;c.pickFrom=(a,opts,pick,options)=>{assert.ok(options.manual);pick({v:'custom:new_shape'});};const ex={shape:'custom:old_shape'},root=c.explosionEditor(ex,()=>saved=ex);root.querySelector('.k-sel').fire('click');assert.equal(saved.shape,'custom:new_shape');assert.equal(saved.colors,undefined);assert.equal(saved.fade_colors,undefined);assert.equal(saved.has_twinkle,undefined);});
 test('current schema defaults recover after stale schema rejection', () => {const {c}=host();c.Reg.ingest('registry.meta',{generation:'live-2'});const row=n=>({id:'minecraft:weapon',fields:[{fields:[{name:'item_damage_per_attack',path:'$.item_damage_per_attack',default:n}]}]});c.Reg.ingest('registry.component_schema',{generation:'live-1',entries:[row(99)],done:true});assert.equal(c.codecField({},'weapon','item_damage_per_attack',1),undefined);c.Reg.ingest('registry.component_schema',{generation:'live-2',entries:[row(9)],done:true});assert.equal(c.codecField({},'weapon','item_damage_per_attack',1),9);c.Reg.ingest('registry.component_schema',{generation:'live-1',entries:[row(99)],done:true});assert.equal(c.codecField({},'weapon','item_damage_per_attack',1),9);});
 test('swing keeps all original one-click actions after live schema arrives and in preview', () => {const {c}=host();open(c);assert.equal(c.CARDS.swing().el.querySelector('.k-seg'),null);c.Reg.ingest('registry.component_schema',{generation:'live-1',entries:[{id:'minecraft:swing_animation',fields:[{path:'$',fields:[{path:'$.type',name:'type',kind:'enum',values:['whack','stab','none']}]}]}],done:true});const live=c.CARDS.swing().el;assert.equal(live.querySelectorAll('.k-segi').length,3);live.querySelectorAll('.k-segi').find(x=>x.textContent==='刺击').fire('click');assert.equal(c.Store.doc().comps.swing_animation.type,'stab');assert.ok(live.querySelector('.k-sel'),'手动动作入口仍在');const t=H.create();t.c.window.EDITOR_PREVIEW=true;open(t.c);const preview=t.c.CARDS.swing().el;assert.equal(preview.querySelectorAll('.k-segi').length,3);assert.ok(preview.querySelector('.k-sel'));});
