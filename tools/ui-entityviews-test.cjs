@@ -11,6 +11,21 @@ const json = x => JSON.stringify(x);
 function open(views, schema) { c.WE.w = { kind: 'entity', type: 'minecraft:pig', views, schema: schema || {} }; c.WE.ent = {}; c.WE.offers = null; }
 const body = () => c.h('div');
 
+// A new drop chance has no original SNBT type to inherit.
+{
+  let data = c.parseSnbt('{equipment:{head:{id:"minecraft:leather_helmet",count:1}},drop_chances:{offhand:0.2f},unknown:[L;9007199254740993L]}');
+  const grid = c.esGearGrid({ equipment: [{ slot: 'head', canHold: true, nbtPath: ['equipment', 'head'], dropChancePath: ['drop_chances', 'head'], dropChance: 0.085 }] }, { get: () => data, set: value => { data = value; } });
+  let popup;
+  const popover = c.kPopover;
+  c.kPopover = (anchor, el) => { popup = el; };
+  grid.querySelector('.es-slot').fire('click');
+  const input = popup.querySelector('input');
+  input.value = '0.375'; input.fire('change');
+  assert.match(c.nbtMerge(data, null), /drop_chances:{offhand:0.2f,head:0.375f}/);
+  assert.ok(c.nbtMerge(data, null).includes('unknown:[L;9007199254740993L]'));
+  c.kPopover = popover;
+}
+
 // ---- 标签页：哪些视图出现就显示哪些页
 {
   open({ tnt: { fuse: 80 }, team: { name: null, options: [], available: true, readOnly: true } });

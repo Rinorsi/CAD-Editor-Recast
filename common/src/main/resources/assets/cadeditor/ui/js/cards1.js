@@ -392,12 +392,28 @@ CARDS.enchants = function (cid) {
   onKey(custom, { Enter: function () { var v = custom.value.trim(); if (!v) return; if (v.indexOf(':') < 0) v = 'minecraft:' + v; if (map[v] === undefined) map[v] = 1; custom.value = ''; commit(); drawSel(); drawCat(); } });
   /* 目录放进二级窗口：可多选，搜索、筛选、自定义 ID 都在里面 */
   var openBtn = kBtn(I18n.t("cadeditor.ui.cards1.f918baf5b3"), function () {
+    var owner = Ctx.doc();
+    map = Ctx.get(cid) || {};
     var present = {}, values = {}; Object.keys(map).forEach(function (k) { present[Reg.full(k)] = 1; values[Reg.full(k)] = { level: map[k] }; });
     openEnchantPicker({ itemId: sid, any: isBook || stored, stored: stored, present: present, values: values, onConfirm: function (ids, vals, edit) {
-      var wanted = {}, have = {}; ids.forEach(function (id) { wanted[Reg.full(id)] = 1; });
-      Object.keys(map).forEach(function (key) { var id = Reg.full(key); if (!wanted[id]) delete map[key]; else { have[id] = 1; if (edit && edit.changes[id] && edit.changes[id].level) map[key] = vals[id].level; } });
-      ids.forEach(function (id) { if (!have[id]) { map[id] = (vals && vals[id] && vals[id].level) || 1; have[id] = 1; } });
-      commit(); drawSel();
+      if (Ctx.doc() !== owner) return;
+      var current = Ctx.get(cid), removed = Object.create(null), have = Object.create(null);
+      map = clone(current) || {};
+      edit.removed.forEach(function (id) { removed[id] = true; });
+      Object.keys(map).forEach(function (key) {
+        var id = Reg.full(key);
+        if (removed[id]) delete map[key];
+        else {
+          have[id] = true;
+          if (edit.changes[id] && edit.changes[id].level) map[key] = vals[id].level;
+        }
+      });
+      ids.forEach(function (id) {
+        if (!have[id] && (!present[id] || (edit.changes[id] && edit.changes[id].level))) map[id] = vals[id].level;
+      });
+      // Registry defaults may arrive while the picker is open. An untouched picker must not write an override.
+      if (!deepEq(current || {}, map)) commit();
+      drawSel();
     } });
   }, { icon: 'plus', cls: 'k-addbig' });
   card.body.appendChild(selectedBox);

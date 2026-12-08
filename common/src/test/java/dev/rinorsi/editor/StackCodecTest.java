@@ -8,6 +8,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -145,9 +148,32 @@ public final class StackCodecTest {
         check(policy.allows(false, true), "permission allowed");
         check(!policy.allows(false, false), "unprivileged survival rejected");
         check(new EditorPolicy(2, true).allows(false, true), "gamemaster is independent of legacy creativeOnly");
+        equipmentModifiers(registries);
         System.out.println("PASS " + checks + " codec/policy checks; no game client or server started.");
         EditorSessionsTest.run(registries);
         TestKitTest.run(lookup);
+    }
+    private static void equipmentModifiers(RegistryAccess registries) {
+        var head = armorStack(registries, "diamond_helmet", "head", "cadeditor:armor/session_a/1", 2);
+        var chest = armorStack(registries, "diamond_chestplate", "chest", "cadeditor:armor/session_b/1", 3);
+        var armor = new AttributeInstance(Attributes.ARMOR, ignored -> {});
+        head.get(DataComponents.ATTRIBUTE_MODIFIERS).forEach(EquipmentSlot.HEAD, (type, modifier) -> armor.addOrUpdateTransientModifier(modifier));
+        chest.get(DataComponents.ATTRIBUTE_MODIFIERS).forEach(EquipmentSlot.CHEST, (type, modifier) -> armor.addOrUpdateTransientModifier(modifier));
+        check(armor.getValue() == 7 && armor.getModifiers().size() == 4, "saved same-attribute modifiers stack on and across equipment slots");
+    }
+
+    private static ItemStack armorStack(RegistryAccess registries, String item, String slot, String id, int amount) {
+        var edit = com.google.gson.JsonParser.parseString("""
+                {"id":"minecraft:%s","count":1,"removed":{},"comps":{"attribute_modifiers":[
+                    {"type":"minecraft:armor","id":"%s","amount":%d,"operation":"add_value","slot":"%s"},
+                    {"type":"minecraft:armor","id":"example:%s","amount":1,"operation":"add_value","slot":"%s"}
+                ]}}
+                """.formatted(item, id, amount, slot, slot, slot)).getAsJsonObject();
+        var stack = StackCodec.decode(edit, registries);
+        var ops = registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        var reloaded = ItemStack.CODEC.parse(ops, ItemStack.CODEC.encodeStart(ops, stack).getOrThrow()).getOrThrow();
+        check(ItemStack.matches(stack, reloaded), "same-attribute modifier and manual ID survive NBT reload: " + slot);
+        return reloaded;
     }
     private static void check(boolean condition, String label) { if (!condition) throw new AssertionError(label); checks++; }
     private static void rejects(Runnable action, String label) {

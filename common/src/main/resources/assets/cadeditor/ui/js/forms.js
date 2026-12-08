@@ -742,7 +742,7 @@ function wAttrMods(c, val, commit, ctx) {
     });
     if (!cur.length) list.appendChild(h('div', { class: 'ed-empty', text: I18n.t("cadeditor.ui.forms.afa66b08d9") }));
   }
-  var addIn = combo({ value: '', options: registryOptions('attribute'), free: true, reset: true, placeholder: I18n.t("cadeditor.ui.forms.3c2ac231e3"), onPick: function (v) { cur.push({ type: v, id: 'cadeditor:' + shortId(v).replace(/[^a-z0-9_./-]/g, '_') + '_' + (cur.length + 1), amount: 1, operation: 'add_value', slot: 'mainhand' }); commit(cur, {}); draw(); } });
+  var addIn = combo({ value: '', options: registryOptions('attribute'), free: true, reset: true, placeholder: I18n.t("cadeditor.ui.forms.3c2ac231e3"), onPick: function (v) { cur.push({ type: v, id: nextModId(v, cur), amount: 1, operation: 'add_value', slot: 'mainhand' }); commit(cur, {}); draw(); } });
   box.appendChild(list); box.appendChild(h('div', { class: 'ed-addrow' }, [icon('plus'), addIn])); draw();
   return box;
 }

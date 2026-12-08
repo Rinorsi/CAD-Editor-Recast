@@ -9,7 +9,11 @@ var ES_FLAG_ORDER = ['CustomName', 'CustomNameVisible', 'Health', 'Age', 'IsBaby
 var ES_SLOT = Labels.slotGear;
 
 function esGet(o, p) { for (var i = 0; i < p.length; i++) { if (!isObj(o)) return undefined; o = o[p[i]]; } return o; }
-function esSet(o, p, v) { for (var i = 0; i < p.length - 1; i++) { if (!isObj(o[p[i]])) o[p[i]] = {}; o = o[p[i]]; } o[p[p.length - 1]] = v; }
+function esSet(o, p, v, type) {
+  for (var i = 0; i < p.length - 1; i++) { if (!isObj(o[p[i]])) o[p[i]] = {}; o = o[p[i]]; }
+  if (type) nbtSetTyped(o, p[p.length - 1], v, type);
+  else o[p[p.length - 1]] = v;
+}
 function esDel(o, p) {
   var stack = [o];
   for (var i = 0; i < p.length - 1; i++) { o = o[p[i]]; if (!isObj(o)) return; stack.push(o); }
@@ -204,7 +208,7 @@ function esGearGrid(s, o, type) {
       kBtn(I18n.t("cadeditor.ui.cards3.7f559289d4"), function () { kPopClose(); editNestedStack(st, I18n.t("cadeditor.ui.eschema.ee43b6f443", ((ES_SLOT[q.slot] || [q.slot])[0])), function (next) { edit(function (obj) { esSet(obj, q.nbtPath, next); }, true); }, o.redraw); }, { icon: 'edit', title: I18n.t("cadeditor.ui.eschema.0575945b77") })]));
     if (q.dropChancePath) {
       var dc = esGet(o.get(), q.dropChancePath), d0 = typeof q.dropChance === 'number' ? q.dropChance : 0;
-      box.appendChild(fieldRow(I18n.t("cadeditor.ui.eschema.821ceece2c"), numField5(typeof dc === 'number' ? dc : d0, d0, { min: 0, max: 1, step: 0.05, dec: 3 }, function (x) { edit(function (obj) { esSet(obj, q.dropChancePath, x); }); })));
+      box.appendChild(fieldRow(I18n.t("cadeditor.ui.eschema.821ceece2c"), numField5(typeof dc === 'number' ? dc : d0, d0, { min: 0, max: 1, step: 0.05, dec: 3 }, function (x) { edit(function (obj) { esSet(obj, q.dropChancePath, x, 'f'); }); })));
     }
     box.appendChild(h('div', { class: 'es-gearact' }, [
       kBtn(I18n.t("cadeditor.ui.eschema.916afcd853"), function () { choose(q, cell); }, { icon: 'refresh' }),

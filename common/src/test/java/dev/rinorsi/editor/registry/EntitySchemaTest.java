@@ -55,11 +55,23 @@ public final class EntitySchemaTest {
             System.out.println(id+" variants="+schema.getAsJsonArray("variants").size()+" equipment="+schema.getAsJsonArray("equipment").size()+" warnings="+schema.get("warnings"));
         }
         applyChecks(level,access);
+        if (!level.isClientSide()) checkEquipmentDropChance(level, access);
         var playerSchema=EntitySchema.describe(net.minecraft.world.entity.EntityTypes.PLAYER,level,access);check(playerSchema.get("available").getAsBoolean()&&!playerSchema.get("canBePreviewed").getAsBoolean()&&playerSchema.getAsJsonArray("attributes").size()>0,"player schema uses Player.createAttributes without a factory");
         Path output=Path.of(args.length==0?"logs/entity-schema/captured.json":args[0]);Files.createDirectories(output.toAbsolutePath().getParent());Files.writeString(output,new GsonBuilder().serializeNulls().setPrettyPrinting().create().toJson(captured));
         System.out.println("PASS "+assertions+" assertions; "+options+" empirical variant option egg load/save checks; "+captured.size()+" entity factories; level.isClientSide="+level.isClientSide()+"; no client/server started");
     }
     static void check(boolean b,String label){assertions++;if(!b)throw new AssertionError(label);}
+    private static void checkEquipmentDropChance(EntitySchemaTestLevel level, RegistryAccess access) {
+        var type = net.minecraft.world.entity.EntityTypes.ZOMBIE;
+        var before = EntitySchema.save(EntitySchema.create(type, level), access);
+        var requested = before.copy();
+        requested.put("drop_chances", new CompoundTag());
+        requested.getCompound("drop_chances").orElseThrow().putFloat("head", 0.375f);
+        var prepared = EntitySchema.loadSave(type, level, access, requested);
+        dev.rinorsi.editor.world.WorldNbt.requireEditedFieldsRetained(before, requested, prepared);
+        check(prepared.getCompound("drop_chances").orElseThrow().getFloat("head").orElseThrow() == 0.375f,
+                "real mob load/save retains a new float drop chance");
+    }
     private static void soundChecks(EntitySchemaTestLevel level, RegistryAccess access) {
         for (String id : List.of("pig", "cow", "wolf", "cat", "zombie", "armor_stand", "item_frame", "item")) {
             var type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse("minecraft:" + id)).orElseThrow();

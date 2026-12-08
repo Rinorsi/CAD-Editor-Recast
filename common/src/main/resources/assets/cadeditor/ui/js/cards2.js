@@ -37,10 +37,13 @@ var AMT_LIMIT = 2048;
 
 function modsList() { return Ctx.get('attribute_modifiers') || []; }
 function saveMods(list) { Ctx.setSmart('attribute_modifiers', list, { label: I18n.t("cadeditor.ui.cards2.7fbf16993d") }); }
+// Minecraft keys active modifiers by attribute and ID across equipment slots.
+var modIdSession = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+var modIdSequence = 0;
 function nextModId(type, list) {
-  var base = 'cadeditor:' + shortId(type).replace(/[^a-z0-9_./-]/g, '_') + '_', n = list.length + 1;
-  while (list.some(function (m) { return m.id === base + n; })) n++;
-  return base + n;
+  var prefix = 'cadeditor:' + shortId(type).replace(/[^a-z0-9_./-]/g, '_') + '/' + modIdSession + '/', id;
+  do { id = prefix + (++modIdSequence).toString(36); } while (list.some(function (m) { return m.id === id; }));
+  return id;
 }
 function slotHit(m, slots) { var s = m.slot || 'any'; return s === 'any' || slots.indexOf(s) >= 0; }
 function attrSum(type, slots) { var s = 0; modsList().forEach(function (m) { if (shortId(m.type) === type && m.operation === 'add_value' && slotHit(m, slots)) s += nbtNumberValue(m.amount); }); return s; }
@@ -63,7 +66,7 @@ function setAttrTotal(type, slots, target, base, make) {
     if (!sc || !(isNaN(amt) ? sc.allowNaN : amt > 0 ? sc.allowPositiveInfinity : sc.allowNegativeInfinity)) throw new Error(I18n.t("cadeditor.ui.cards2.5fb881460a"));
     amt = nbtSpecialScalar(amt, sc.nbtType);
   }
-  if (prim >= 0) list[prim].amount = amt; else list.push({ type: attrFull(type), id: list.some(function (m) { return m.id === make.id; }) ? nextModId(type, list) : make.id, amount: amt, operation: 'add_value', slot: make.slot });
+  if (prim >= 0) list[prim].amount = amt; else list.push({ type: attrFull(type), id: nextModId(type, list), amount: amt, operation: 'add_value', slot: make.slot });
   saveMods(list);
 }
 

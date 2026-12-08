@@ -99,6 +99,18 @@ assert.equal(mods()[0].amount, 6); assert.equal(mods()[0].slot, 'head');
 assert.equal(c.attrSum('attack_damage', ['mainhand']) + 1, 10);
 assert.equal(new Set(mods().map(m => m.id)).size, mods().length);
 
+// The same added attribute on separate items must get a separate ID even with identical list lengths.
+const equippedIds = [];
+for (const [item, slot] of [['diamond_helmet', 'head'], ['diamond_chestplate', 'chest'], ['diamond_helmet', 'head']]) {
+  const legacy = { type: 'minecraft:armor', id: 'cadeditor:armor_1', amount: 2, operation: 'add_value', slot };
+  open('minecraft:' + item, { attribute_modifiers: [legacy] });
+  card = pageAttrs('armor', 'def'); add(card, 'minecraft:armor');
+  assert.deepEqual(plain(mods()[0]), legacy, 'saved legacy ID survives reading and editing');
+  assert.equal(mods()[1].slot, slot);
+  equippedIds.push(mods()[1].id);
+}
+assert.equal(new Set(equippedIds).size, 3, 'distinct items and slots get unique IDs');
+
 // The actual main-page card always opens the existing independent detail page, even without a component.
 const integration = H.create(), ci = integration.c;
 ci.window.EDITOR_PREVIEW = true; ci.Reg.meta = {}; ci.snd = () => {}; ci.toast = () => {}; ci.windowify = () => {};
