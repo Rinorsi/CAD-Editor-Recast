@@ -156,7 +156,12 @@ var HIDE_PARTS = [['enchantments', I18n.t("cadeditor.ui.cards1.5cfebda177")], ['
 CARDS.tooltip = function () {
   var card = kCard({ id: 'tooltip', icon: 'eye_off', title: I18n.t("cadeditor.ui.cards1.8ff91d4ca8"), desc: I18n.t("cadeditor.ui.cards1.1efe8b1398"), comps: ['tooltip_display'] }, Ctx);
   var v = Ctx.get('tooltip_display') || {};
-  function save() { var o = {}; if (v.hide_tooltip) o.hide_tooltip = true; if (v.hidden_components && v.hidden_components.length) o.hidden_components = v.hidden_components; Ctx.setSmart('tooltip_display', o, { label: I18n.t("cadeditor.ui.cards1.8ff91d4ca8") }); }
+  function save() {
+    var o = Object.assign({}, v);
+    if (!o.hide_tooltip) delete o.hide_tooltip;
+    if (!o.hidden_components || !o.hidden_components.length) delete o.hidden_components;
+    Ctx.setSmart('tooltip_display', o, { label: I18n.t("cadeditor.ui.cards1.8ff91d4ca8") });
+  }
   var tg = kToggle(!!v.hide_tooltip, function (on) { v.hide_tooltip = on; save(); }, I18n.t("cadeditor.ui.cards1.1e24a72ea8"));
   var chips = h('div', { class: 'k-chips' });
   function paint() {

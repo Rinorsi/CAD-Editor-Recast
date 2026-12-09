@@ -4,7 +4,7 @@ param(
     [switch]$Menu,
     [switch]$PlanOnly,
     [ValidateSet('fabric','neoforge')][string]$Loader='fabric',
-    [ValidateSet('26.1','26.1.2','26.2','26.3')][string]$Minecraft='26.1.2'
+    [ValidateSet('26.1','26.1.2','26.2','26.3','26.4')][string]$Minecraft='26.1.2'
 )
 $ErrorActionPreference='Stop'
 $Editor=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
@@ -12,8 +12,8 @@ $Workspace=[IO.Path]::GetFullPath((Join-Path $Editor '../Oriel-UI-Workspace'))
 $Assets=Join-Path $Editor 'common/src/main/resources/assets/cadeditor'
 if($Menu -and !$CheckOnly -and !$PlanOnly){
     $Targets=@(
-        @('fabric','26.1.2'),@('fabric','26.2'),@('fabric','26.3'),
-        @('neoforge','26.1.2'),@('neoforge','26.2'),@('neoforge','26.3')
+        @('fabric','26.1.2'),@('fabric','26.2'),@('fabric','26.3'),@('fabric','26.4'),
+        @('neoforge','26.1.2'),@('neoforge','26.2'),@('neoforge','26.3'),@('neoforge','26.4')
     )
     Write-Host '选择 CAD Editor 开发启动方案（包含源码热更新）' -ForegroundColor Cyan
     for($i=0;$i -lt $Targets.Count;$i++){
@@ -21,10 +21,10 @@ if($Menu -and !$CheckOnly -and !$PlanOnly){
     }
     Write-Host '  Q. 退出'
     do {
-        $Choice=(Read-Host '输入 1–6，或 Q 退出').Trim()
+        $Choice=(Read-Host "输入 1–$($Targets.Count)，或 Q 退出").Trim()
         if($Choice -match '^[qQ]$'){exit 0}
-        if($Choice -match '^[1-6]$'){break}
-        Write-Host '请输入 1–6 或 Q。' -ForegroundColor Yellow
+        if($Choice -match '^\d+$' -and [int]::TryParse($Choice, [ref]$i) -and $i -ge 1 -and $i -le $Targets.Count){break}
+        Write-Host "请输入 1–$($Targets.Count) 或 Q。" -ForegroundColor Yellow
     } while($true)
     $Loader=$Targets[[int]$Choice-1][0]
     $Minecraft=$Targets[[int]$Choice-1][1]

@@ -119,6 +119,8 @@ jobs:
           path: release/modrinth-review
       - name: Test draft-only safeguards
         run: python3 tools/modrinth-draft-test.py
+      - name: Test compact editor forms
+        run: node tools/ui-compact-test.cjs
       - name: Preflight all eight jars without uploading
         run: python3 tools/modrinth-draft.py --artifact-dir release/modrinth-review
   release:

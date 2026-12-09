@@ -6,6 +6,10 @@ def daily = rootProject.file('../Oriel-UI-Workspace/daily/' + java.time.LocalDat
 def clientRun = new File(daily, project.name == '26.1' ? 'run/editor-mod-client' : "run/editor-fabric-${minecraft_version}-client")
 repositories {
     mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.fabricmc.net' } }
+        filter { includeGroupAndSubgroups('net.fabricmc') }
+    }
     maven {
         url = 'https://maven.coolerpromc.com/releases/'
         content { includeGroup('com.coolerpromc.mctest') }

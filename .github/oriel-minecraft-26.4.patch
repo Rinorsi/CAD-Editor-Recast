@@ -209,7 +209,42 @@ diff --git a/build-logic/src/main/groovy/multiloader-common.gradle b/build-logic
 diff --git a/common/src/main/java/dev/oriel/mod/client/OrielContainerScreen.java b/common/src/main/java/dev/oriel/mod/client/OrielContainerScreen.java
 --- a/common/src/main/java/dev/oriel/mod/client/OrielContainerScreen.java
 +++ b/common/src/main/java/dev/oriel/mod/client/OrielContainerScreen.java
-@@ -111,6 +111,7 @@
+@@ -85,9 +85,34 @@
+         return driver;
+     }
+ 
++    //? if >=26.4 {
++    /*private int[] slotWidgetPositions;
++    private int slotWidgetWidth;
++
++    private void refreshSlotWidgets() {
++        int length = menu.slots.size() * 2;
++        boolean changed = slotWidgetPositions == null || slotWidgetPositions.length != length
++                || slotWidgetWidth != imageWidth;
++        if (slotWidgetPositions == null || slotWidgetPositions.length != length) slotWidgetPositions = new int[length];
++        for (int index = 0; index < menu.slots.size(); index++) {
++            Slot slot = menu.slots.get(index);
++            int x = leftPos + slot.x, y = topPos + slot.y;
++            changed |= slotWidgetPositions[index * 2] != x || slotWidgetPositions[index * 2 + 1] != y;
++            slotWidgetPositions[index * 2] = x;
++            slotWidgetPositions[index * 2 + 1] = y;
++        }
++        if (changed) {
++            slotWidgetWidth = imageWidth;
++            updateSlotWidgets();
++        }
++    }
++    *///?}
++
+     @Override
+     protected void init() {
+         super.init();
++        //? if >=26.4
++        //slotWidgetPositions = null;
+         setGuiArea(0, 0, width, height); // the whole screen until the page has laid out
+         driver.resize(width, height);
+     }
+@@ -111,6 +136,7 @@
          imageHeight = height;
      }
  
@@ -217,7 +252,7 @@ diff --git a/common/src/main/java/dev/oriel/mod/client/OrielContainerScreen.java
      @Override
      public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
          for (Slot slot : menu.slots) hide(slot); // painting puts back the slots it draws
-@@ -124,6 +125,17 @@
+@@ -124,6 +150,17 @@
          super.extractTooltip(g, mouseX, mouseY);
          if (hoveredSlot == null || !hoveredSlot.hasItem()) driver.extractTooltip(g, mouseX, mouseY);
      }
@@ -226,7 +261,7 @@ diff --git a/common/src/main/java/dev/oriel/mod/client/OrielContainerScreen.java
 +    public void extractRenderState(GuiGraphicsExtractor g) {
 +        for (Slot slot : menu.slots) hide(slot);
 +        driver.extractPage(g, g.mouseX(), g.mouseY());
-+        updateSlotWidgets();
++        refreshSlotWidgets();
 +        super.extractRenderState(g);
 +        var hovered = getHoveredSlot();
 +        if (hovered == null || !hovered.slot().hasItem()) driver.extractTooltip(g, g.mouseX(), g.mouseY());
@@ -235,7 +270,7 @@ diff --git a/common/src/main/java/dev/oriel/mod/client/OrielContainerScreen.java
  
      @Override
      public DocumentDriver.SlotSink slots() {
-@@ -207,7 +219,11 @@
+@@ -207,7 +244,11 @@
      }
  
      @Override
@@ -247,7 +282,7 @@ diff --git a/common/src/main/java/dev/oriel/mod/client/OrielContainerScreen.java
          // The page draws its own titles.
      }
  
-@@ -229,7 +245,11 @@
+@@ -229,7 +270,11 @@
  
      /** Dropping the carried stack happens outside the page's content: where only html or body is under the pointer. */
      @Override
@@ -448,7 +483,7 @@ diff --git a/common/src/main/java/dev/oriel/mod/internal/client/TourCursor.java 
  import net.minecraft.resources.Identifier;
  import net.minecraft.util.ARGB;
  import net.minecraft.util.Util;
-@@ -227,7 +231,13 @@
+@@ -227,13 +231,23 @@
          }
          String name = "tour_cursor/" + kind.name().toLowerCase(Locale.ROOT) + "_" + step;
          Identifier id = Constants.id(name);
@@ -462,6 +497,16 @@ diff --git a/common/src/main/java/dev/oriel/mod/internal/client/TourCursor.java 
          return steps[step] = new Sprite(id, art.width(), art.height(), art.hotX(), art.hotY());
      }
  
+     private static void releaseSprites() {
+         for (Sprite[] steps : SPRITES.values()) {
++            //? if <26.4 {
+             for (Sprite sprite : steps) if (sprite != null) Minecraft.getInstance().getTextureManager().release(sprite.id);
++            //?} else {
++            /*for (Sprite sprite : steps) if (sprite != null) dev.oriel.mod.internal.client.render.DocumentTexture.release(sprite.id);
++            *///?}
+         }
+         SPRITES.clear();
+     }
 diff --git a/common/src/main/java/dev/oriel/mod/internal/client/TourPointer.java b/common/src/main/java/dev/oriel/mod/internal/client/TourPointer.java
 --- a/common/src/main/java/dev/oriel/mod/internal/client/TourPointer.java
 +++ b/common/src/main/java/dev/oriel/mod/internal/client/TourPointer.java
@@ -481,33 +526,45 @@ diff --git a/common/src/main/java/dev/oriel/mod/internal/client/render/DocumentT
 new file mode 100644
 --- /dev/null
 +++ b/common/src/main/java/dev/oriel/mod/internal/client/render/DocumentTexture.java
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,42 @@
 +//? if >=26.4 {
 +/*package dev.oriel.mod.internal.client.render;
 +
 +import com.mojang.blaze3d.platform.NativeImage;
 +import net.minecraft.client.Minecraft;
 +import net.minecraft.client.renderer.texture.ExternalTextureProvider;
-+import net.minecraft.client.renderer.texture.TextureHandle;
 +import net.minecraft.client.renderer.texture.TextureResources;
 +import net.minecraft.resources.Identifier;
 +
++import java.util.HashMap;
++import java.util.Map;
++
 +public final class DocumentTexture {
++    private static final Map<Identifier, TextureResources> OWNED = new HashMap<>();
++
 +    private DocumentTexture() {}
 +
 +    public static TextureResources register(Identifier id, NativeImage pixels) {
 +        TextureResources texture = TextureResources.from2dImage(() -> "Oriel " + id, pixels);
 +        try {
-+            Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture) {
-+                @Override
-+                public void releaseTexture(TextureHandle handle) {
-+                    texture.close();
-+                }
-+            });
-+            return texture;
++            Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
 +        } catch (RuntimeException | Error failure) {
 +            texture.close();
 +            throw failure;
++        }
++        TextureResources previous = OWNED.put(id, texture);
++        if (previous != null) previous.close();
++        return texture;
++    }
++
++    // ExternalTextureProvider retains the same handle across Minecraft's resource reload.
++    public static void release(Identifier id) {
++        TextureResources texture = OWNED.remove(id);
++        if (texture == null) return;
++        try {
++            Minecraft.getInstance().getTextureManager().release(id);
++        } finally {
++            texture.close();
 +        }
 +    }
 +}
@@ -515,9 +572,11 @@ new file mode 100644
 diff --git a/common/src/main/java/dev/oriel/mod/internal/client/render/FolderTextures.java b/common/src/main/java/dev/oriel/mod/internal/client/render/FolderTextures.java
 --- a/common/src/main/java/dev/oriel/mod/internal/client/render/FolderTextures.java
 +++ b/common/src/main/java/dev/oriel/mod/internal/client/render/FolderTextures.java
-@@ -5,7 +5,11 @@
+@@ -4,8 +4,13 @@
+ import com.mojang.blaze3d.platform.NativeImage;
  import dev.oriel.mod.internal.Constants;
  import dev.oriel.mod.internal.client.OrielResources;
++//? if <26.4
  import net.minecraft.client.Minecraft;
 +//? if <26.4 {
  import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -527,7 +586,7 @@ diff --git a/common/src/main/java/dev/oriel/mod/internal/client/render/FolderTex
  import net.minecraft.resources.Identifier;
  
  import java.io.ByteArrayInputStream;
-@@ -15,7 +19,7 @@
+@@ -15,7 +20,7 @@
  
  /**
   * Images from folder namespaces ({@code OrielPages}), which the texture manager can't load itself: each is read
@@ -536,7 +595,7 @@ diff --git a/common/src/main/java/dev/oriel/mod/internal/client/render/FolderTex
   * dropped when files change or resources reload. Render thread only.
   */
  public final class FolderTextures {
-@@ -33,9 +37,15 @@
+@@ -33,9 +38,15 @@
          byte[] bytes = OrielResources.loadFolderBytes(id);
          if (bytes == null) return false;
          try {
@@ -552,6 +611,19 @@ diff --git a/common/src/main/java/dev/oriel/mod/internal/client/render/FolderTex
              return true;
          } catch (IOException e) {
              Constants.LOG.warn("Oriel: {} is not a PNG image: {}", id, e.toString());
+@@ -45,8 +56,12 @@
+ 
+     /** Files changed or resources reloaded: every folder image is read again when next drawn. */
+     public static void clear() {
++        //? if <26.4 {
+         var textures = Minecraft.getInstance().getTextureManager();
+         for (var e : LOADED.entrySet()) if (e.getValue()) textures.release(e.getKey());
++        //?} else {
++        /*for (var e : LOADED.entrySet()) if (e.getValue()) DocumentTexture.release(e.getKey());
++        *///?}
+         LOADED.clear();
+     }
+ }
 diff --git a/common/src/main/java/dev/oriel/mod/internal/client/render/Layers.java b/common/src/main/java/dev/oriel/mod/internal/client/render/Layers.java
 --- a/common/src/main/java/dev/oriel/mod/internal/client/render/Layers.java
 +++ b/common/src/main/java/dev/oriel/mod/internal/client/render/Layers.java
@@ -726,20 +798,22 @@ diff --git a/common/src/main/java/dev/oriel/mod/internal/client/render/McSurface
                  pixels.getPixelBytes().slice(dirtyTop * rowBytes, rows * rowBytes), 0, 0, 0, dirtyTop, width(), rows);
          //?} else
          //RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.getTexture(), pixels, 0, 0, 0, dirtyTop, width(), rows, 0, dirtyTop);
-@@ -101,7 +122,13 @@
+@@ -101,8 +122,15 @@
      /** Releases the texture, which frees the image too. */
      @Override
      public void dispose() {
 +        //? if <26.4 {
          if (LIVE.remove(id) && METRICS) liveBytes -= allocatedBytes;
+         Minecraft.getInstance().getTextureManager().release(id);
 +        //?} else {
 +        /*if (!LIVE.remove(id)) return;
 +        if (METRICS) liveBytes -= allocatedBytes;
 +        pixels.close();
++        DocumentTexture.release(id);
 +        *///?}
-         Minecraft.getInstance().getTextureManager().release(id);
      }
  
+     private void written(int y, int height) {
 diff --git a/common/src/main/java/dev/oriel/mod/internal/client/render/QuadsRenderState.java b/common/src/main/java/dev/oriel/mod/internal/client/render/QuadsRenderState.java
 --- a/common/src/main/java/dev/oriel/mod/internal/client/render/QuadsRenderState.java
 +++ b/common/src/main/java/dev/oriel/mod/internal/client/render/QuadsRenderState.java
@@ -1031,6 +1105,23 @@ diff --git a/common/src/main/resources/oriel.mixins.json b/common/src/main/resou
      ],
      "injectors": {
          "defaultRequire": 1
+diff --git a/fabric/build.gradle b/fabric/build.gradle
+--- a/fabric/build.gradle
++++ b/fabric/build.gradle
+@@ -4,6 +4,13 @@
+ 
+ // All supported Minecraft versions are unobfuscated.
+ apply plugin: 'net.fabricmc.fabric-loom'
++
++repositories {
++    exclusiveContent {
++        forRepository { maven { url = 'https://maven.fabricmc.net' } }
++        filter { includeGroupAndSubgroups('net.fabricmc') }
++    }
++}
+ 
+ // Access widening changes module names and generated bytes; exclude only local Loom output.
+ def minecraftPins = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/generated-minecraft.json'))
 diff --git a/fabric/src/main/java/dev/oriel/fabric/client/OrielFabricClient.java b/fabric/src/main/java/dev/oriel/fabric/client/OrielFabricClient.java
 --- a/fabric/src/main/java/dev/oriel/fabric/client/OrielFabricClient.java
 +++ b/fabric/src/main/java/dev/oriel/fabric/client/OrielFabricClient.java

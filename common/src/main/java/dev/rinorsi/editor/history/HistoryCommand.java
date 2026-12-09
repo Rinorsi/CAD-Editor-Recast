@@ -190,13 +190,13 @@ public final class HistoryCommand {
                         || source.permissions()
                                 .hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER))
                 //?}
-                .executes(c -> permissions(c, null))
+                .executes(c -> permissions(c, false))
                 .then(Commands.argument("player", EntityArgument.player())
                         //? if <26.4 {
                         .requires(source -> !(source.getEntity() instanceof ServerPlayer)
                                 || can(source, EditorPermission.HISTORY_VIEW))
                         //?}
-                        .executes(c -> permissions(c, EntityArgument.getPlayer(c, "player"))));
+                        .executes(c -> permissions(c, true)));
         return Commands.literal("cadeditor").then(history).then(permissions);
     }
 
@@ -270,15 +270,15 @@ public final class HistoryCommand {
         });
     }
 
-    private static int permissions(CommandContext<CommandSourceStack> c, ServerPlayer target) {
+    private static int permissions(CommandContext<CommandSourceStack> c, boolean otherPlayer) {
         return run(c, actor -> {
             var source = c.getSource();
             if (source.getEntity() instanceof ServerPlayer) {
-                if (target != null && !actor.can(EditorPermission.HISTORY_VIEW)) throw new EditorHistory.HistoryDenied(EditorPermission.HISTORY_VIEW.node);
+                if (otherPlayer && !actor.can(EditorPermission.HISTORY_VIEW)) throw new EditorHistory.HistoryDenied(EditorPermission.HISTORY_VIEW.node);
             } else if (!source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER)) {
                 throw new EditorHistory.HistoryDenied(EditorPermission.HISTORY_VIEW.node);
             }
-            var player = target != null ? target : source.getPlayerOrException();
+            var player = otherPlayer ? EntityArgument.getPlayer(c, "player") : source.getPlayerOrException();
             source.sendSuccess(
                     () -> tr(
                                     "cadeditor.message.permission.header",

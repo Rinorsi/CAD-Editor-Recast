@@ -36,8 +36,8 @@ function Get-Commands([string]$Id) {
         java {
             'gradlew.bat --console=plain --max-workers=2 -PmcTest=false :fabric:26.1:build'
             'gradlew.bat --console=plain --max-workers=2 -PmcTest=false :fabric:26.1:check --rerun-tasks :fabric:26.1:autotestClasses :fabric:26.1:exportAutotestClasspath'
-            'gradlew.bat --console=plain --max-workers=2 -PmcTest=false :fabric:26.2:entitySchemaTransportTest :fabric:26.3:entitySchemaTransportTest'
-            'node tools/ui-registry-fragments-test.cjs <native reports from 26.1.2, 26.2 and 26.3>'
+            'gradlew.bat --console=plain --max-workers=2 -PmcTest=false :fabric:26.2:entitySchemaTransportTest :fabric:26.3:entitySchemaTransportTest :fabric:26.4:entitySchemaTransportTest'
+            'node tools/ui-registry-fragments-test.cjs <native reports from 26.1.2, 26.2, 26.3 and 26.4>'
             'Inspect current release jar: gradle.properties version; no test/probe/evidence entries (including nested jars)'
         }
         world { 'pwsh -NoProfile -File tools/live-test/world-gates.ps1 -EvidenceRoot "' + $Out + '/world" -BuildDirectory "' + $Build + '"' }
@@ -157,9 +157,9 @@ function Invoke-JavaStage([string]$Evidence) {
             $Tasks = if ($Task -eq 'build') { ':fabric:26.1:build' } else { ':fabric:26.1:check --rerun-tasks :fabric:26.1:autotestClasses :fabric:26.1:exportAutotestClasspath' }
             Invoke-CommandLog $env:ComSpec @('/d','/s','/c', ('""' + (Join-Path $Root 'gradlew.bat') + '" --console=plain --max-workers=2 -PmcTest=false ' + $Tasks + '"')) (Join-Path $Evidence ($Task + '.log'))
         }
-        $SchemaTasks=':fabric:26.2:entitySchemaTransportTest :fabric:26.3:entitySchemaTransportTest'
+        $SchemaTasks=':fabric:26.2:entitySchemaTransportTest :fabric:26.3:entitySchemaTransportTest :fabric:26.4:entitySchemaTransportTest'
         Invoke-CommandLog $env:ComSpec @('/d','/s','/c', ('""' + (Join-Path $Root 'gradlew.bat') + '" --console=plain --max-workers=2 -PmcTest=false ' + $SchemaTasks + '"')) (Join-Path $Evidence 'native-registry-fixtures.log')
-        $SchemaReports=foreach ($Version in '26.1.2','26.2','26.3') {
+        $SchemaReports=foreach ($Version in '26.1.2','26.2','26.3','26.4') {
             Join-Path (Split-Path $Build -Parent) ('fabric-' + $Version + '/reports/entity-schema-transport.json')
         }
         Invoke-CommandLog 'node' (@('tools/ui-registry-fragments-test.cjs') + $SchemaReports) (Join-Path $Evidence 'ui-registry-fragments-test.log')
