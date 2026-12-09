@@ -82,7 +82,7 @@ public final class CommandChannel {
 
     //? if <26.4 {
     private static CompletableFuture<List<CommandAssistLogic.Hint>> complete(
-            ClientPacketListener connection, net.minecraft.commands.SharedSuggestionProvider source, Pending pending) {
+            ClientPacketListener connection, ClientSuggestionProvider source, Pending pending) {
     //?} else {
     /*private static CompletableFuture<List<CommandAssistLogic.Hint>> complete(
             ClientPacketListener connection, net.minecraft.commands.suggestions.SuggestionContext source, Pending pending) {

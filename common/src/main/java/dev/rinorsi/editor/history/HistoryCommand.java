@@ -48,37 +48,71 @@ public final class HistoryCommand {
 
     static LiteralArgumentBuilder<CommandSourceStack> tree() {
         var history = Commands.literal("history")
+                //? if <26.4 {
                 .requires(source ->
                         can(source, EditorPermission.HISTORY_OWN) || can(source, EditorPermission.HISTORY_VIEW))
+                //?}
                 .executes(c -> list(c, 1, ""))
                 .then(Commands.literal("list")
                         .executes(c -> list(c, 1, ""))
+                        //? if <26.4 {
                         .then(Commands.argument("page", IntegerArgumentType.integer(1))
+                        //?} else {
+                        /*.then(Commands.argument("page", net.minecraft.commands.arguments.IntegerArgument.integer(1))
+                        *///?}
                                 .executes(c -> list(c, IntegerArgumentType.getInteger(c, "page"), ""))
+                                //? if <26.4 {
                                 .then(Commands.argument("query", StringArgumentType.greedyString())
+                                //?} else {
+                                /*.then(Commands.argument("query", net.minecraft.commands.arguments.StringArgument.greedyString())
+                                *///?}
                                         .executes(c -> list(
                                                 c,
                                                 IntegerArgumentType.getInteger(c, "page"),
                                                 StringArgumentType.getString(c, "query"))))))
                 .then(Commands.literal("search")
+                        //? if <26.4 {
                         .then(Commands.argument("query", StringArgumentType.greedyString())
+                        //?} else {
+                        /*.then(Commands.argument("query", net.minecraft.commands.arguments.StringArgument.greedyString())
+                        *///?}
                                 .executes(c -> list(c, 1, StringArgumentType.getString(c, "query")))))
                 .then(Commands.literal("view")
+                        //? if <26.4 {
                         .then(Commands.argument("id", LongArgumentType.longArg(1))
+                        //?} else {
+                        /*.then(Commands.argument("id", net.minecraft.commands.arguments.LongArgument.longArg(1))
+                        *///?}
                                 .executes(HistoryCommand::view)))
                 .then(Commands.literal("add")
+                        //? if <26.4 {
                         .requires(source -> can(source, EditorPermission.HISTORY_EDIT))
+                        //?}
+                        //? if <26.4 {
                         .then(Commands.argument("note", StringArgumentType.greedyString())
-                                .executes(c -> run(c, actor -> {
+                        //?} else {
+                        /*.then(Commands.argument("note", net.minecraft.commands.arguments.StringArgument.greedyString())
+                        *///?}
+                                .executes(c -> runHistory(c, actor -> {
                                     var record = EditorHistory.addNote(
                                             actor, "", StringArgumentType.getString(c, "note"), List.of());
                                     return tr("cadeditor.message.history.added", record.id);
                                 }))))
                 .then(Commands.literal("note")
+                        //? if <26.4 {
                         .requires(source -> can(source, EditorPermission.HISTORY_EDIT))
+                        //?}
+                        //? if <26.4 {
                         .then(Commands.argument("id", LongArgumentType.longArg(1))
+                        //?} else {
+                        /*.then(Commands.argument("id", net.minecraft.commands.arguments.LongArgument.longArg(1))
+                        *///?}
+                                //? if <26.4 {
                                 .then(Commands.argument("note", StringArgumentType.greedyString())
-                                        .executes(c -> run(c, actor -> {
+                                //?} else {
+                                /*.then(Commands.argument("note", net.minecraft.commands.arguments.StringArgument.greedyString())
+                                *///?}
+                                        .executes(c -> runHistory(c, actor -> {
                                             String note = StringArgumentType.getString(c, "note");
                                             var record = EditorHistory.edit(
                                                     actor,
@@ -88,18 +122,38 @@ public final class HistoryCommand {
                                             return tr("cadeditor.message.history.edited", record.id);
                                         })))))
                 .then(Commands.literal("tag")
+                        //? if <26.4 {
                         .requires(source -> can(source, EditorPermission.HISTORY_EDIT))
+                        //?}
+                        //? if <26.4 {
                         .then(Commands.argument("id", LongArgumentType.longArg(1))
+                        //?} else {
+                        /*.then(Commands.argument("id", net.minecraft.commands.arguments.LongArgument.longArg(1))
+                        *///?}
                                 .then(Commands.literal("add")
+                                        //? if <26.4 {
                                         .then(Commands.argument("tag", StringArgumentType.word())
+                                        //?} else {
+                                        /*.then(Commands.argument("tag", net.minecraft.commands.arguments.StringArgument.word())
+                                        *///?}
                                                 .executes(c -> tag(c, true))))
                                 .then(Commands.literal("remove")
+                                        //? if <26.4 {
                                         .then(Commands.argument("tag", StringArgumentType.word())
+                                        //?} else {
+                                        /*.then(Commands.argument("tag", net.minecraft.commands.arguments.StringArgument.word())
+                                        *///?}
                                                 .executes(c -> tag(c, false))))))
                 .then(Commands.literal("delete")
+                        //? if <26.4 {
                         .requires(source -> can(source, EditorPermission.HISTORY_DELETE))
+                        //?}
+                        //? if <26.4 {
                         .then(Commands.argument("id", LongArgumentType.longArg(1))
-                                .executes(c -> run(c, actor -> {
+                        //?} else {
+                        /*.then(Commands.argument("id", net.minecraft.commands.arguments.LongArgument.longArg(1))
+                        *///?}
+                                .executes(c -> runHistory(c, actor -> {
                                     var removed =
                                             EditorHistory.delete(actor, List.of(LongArgumentType.getLong(c, "id")));
                                     if (removed.isEmpty())
@@ -113,9 +167,15 @@ public final class HistoryCommand {
                                             "#" + removed.getFirst());
                                 }))))
                 .then(Commands.literal("purge")
+                        //? if <26.4 {
                         .requires(source -> can(source, EditorPermission.HISTORY_DELETE))
+                        //?}
+                        //? if <26.4 {
                         .then(Commands.argument("query", StringArgumentType.greedyString())
-                                .executes(c -> run(c, actor -> {
+                        //?} else {
+                        /*.then(Commands.argument("query", net.minecraft.commands.arguments.StringArgument.greedyString())
+                        *///?}
+                                .executes(c -> runHistory(c, actor -> {
                                     var query = HistoryQuery.parse(
                                             StringArgumentType.getString(c, "query"),
                                             System.currentTimeMillis(),
@@ -125,13 +185,17 @@ public final class HistoryCommand {
                                             EditorHistory.purge(actor, query).size());
                                 }))));
         var permissions = Commands.literal("permissions")
+                //? if <26.4 {
                 .requires(source -> source.getEntity() instanceof ServerPlayer
                         || source.permissions()
                                 .hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER))
+                //?}
                 .executes(c -> permissions(c, null))
                 .then(Commands.argument("player", EntityArgument.player())
+                        //? if <26.4 {
                         .requires(source -> !(source.getEntity() instanceof ServerPlayer)
                                 || can(source, EditorPermission.HISTORY_VIEW))
+                        //?}
                         .executes(c -> permissions(c, EntityArgument.getPlayer(c, "player"))));
         return Commands.literal("cadeditor").then(history).then(permissions);
     }
@@ -141,7 +205,7 @@ public final class HistoryCommand {
     }
 
     private static int list(CommandContext<CommandSourceStack> c, int page, String query) {
-        return run(c, actor -> {
+        return runHistory(c, actor -> {
             var filter = HistoryQuery.parse(query, System.currentTimeMillis(), ZoneId.systemDefault());
             var result = EditorHistory.list(actor, filter, page - 1, PAGE);
             var source = c.getSource();
@@ -161,7 +225,7 @@ public final class HistoryCommand {
     }
 
     private static int view(CommandContext<CommandSourceStack> c) {
-        return run(c, actor -> {
+        return runHistory(c, actor -> {
             long id = LongArgumentType.getLong(c, "id");
             var record = EditorHistory.get(actor, id).orElse(null);
             if (record == null)
@@ -191,7 +255,7 @@ public final class HistoryCommand {
     }
 
     private static int tag(CommandContext<CommandSourceStack> c, boolean add) {
-        return run(c, actor -> {
+        return runHistory(c, actor -> {
             long id = LongArgumentType.getLong(c, "id");
             var record = EditorHistory.get(actor, id)
                     .orElseThrow(() -> new IllegalArgumentException(
@@ -208,8 +272,13 @@ public final class HistoryCommand {
 
     private static int permissions(CommandContext<CommandSourceStack> c, ServerPlayer target) {
         return run(c, actor -> {
-            var player = target != null ? target : c.getSource().getPlayerOrException();
             var source = c.getSource();
+            if (source.getEntity() instanceof ServerPlayer) {
+                if (target != null && !actor.can(EditorPermission.HISTORY_VIEW)) throw new EditorHistory.HistoryDenied(EditorPermission.HISTORY_VIEW.node);
+            } else if (!source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER)) {
+                throw new EditorHistory.HistoryDenied(EditorPermission.HISTORY_VIEW.node);
+            }
+            var player = target != null ? target : source.getPlayerOrException();
             source.sendSuccess(
                     () -> tr(
                                     "cadeditor.message.permission.header",
@@ -230,6 +299,13 @@ public final class HistoryCommand {
                         false);
             }
             return null;
+        });
+    }
+
+    private static int runHistory(CommandContext<CommandSourceStack> context, CommandAction action) {
+        return run(context, actor -> {
+            if (!actor.can(EditorPermission.HISTORY_OWN) && !actor.can(EditorPermission.HISTORY_VIEW)) throw new EditorHistory.HistoryDenied(EditorPermission.HISTORY_VIEW.node);
+            return action.run(actor);
         });
     }
 

@@ -20,4 +20,9 @@ public class SmokeWindowMixin {
     @ModifyArg(method="createWindow",at=@At(value="INVOKE",target="Lcom/mojang/renderpearl/api/device/GpuBackend;createWindow(Ljava/lang/String;IIJ)J"),index=3)
     private long hidden(long flags){return flags|org.lwjgl.sdl.SDLVideo.SDL_WINDOW_HIDDEN|org.lwjgl.sdl.SDLVideo.SDL_WINDOW_NOT_FOCUSABLE;}
     //?}
+
+    //? if >=26.4 {
+    /*@Redirect(method="show", at=@At(value="INVOKE", target="Lorg/lwjgl/sdl/SDLVideo;SDL_ShowWindow(J)Z"))
+    private boolean keepHidden(long handle) { return true; }
+    *///?}
 }

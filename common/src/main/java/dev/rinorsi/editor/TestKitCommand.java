@@ -19,7 +19,9 @@ final class TestKitCommand {
     }
     static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> tree(Supplier<EditorPolicy> policy) {
         return Commands.literal("cadeditor").then(Commands.literal("testkit")
+                        //? if <26.4 {
                         .requires(source -> allowed(source, policy))
+                        //?}
                         .executes(context -> run(context.getSource(), policy, "all"))
                         .then(Commands.literal("all").executes(context -> run(context.getSource(), policy, "all")))
                         .then(Commands.literal("hotbar").executes(context -> run(context.getSource(), policy, "hotbar")))

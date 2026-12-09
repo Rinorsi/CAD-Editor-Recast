@@ -43,7 +43,7 @@ stonecutter.parameters { sc ->
         replace('accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen hoveredSlot Lnet/minecraft/world/inventory/Slot;',
             'accessible method net/minecraft/client/gui/screens/inventory/AbstractContainerScreen getHoveredSlot ()Lnet/minecraft/client/gui/components/inventory/SlotWidget;')
         replace('public net.minecraft.client.gui.screens.inventory.AbstractContainerScreen hoveredSlot',
-            'public net.minecraft.client.gui.screens.inventory.AbstractContainerScreen getHoveredSlot()Lnet/minecraft/client/gui/components/inventory/SlotWidget;')
+            'public net.minecraft.client.gui.screens.inventory.AbstractContainerScreen getHoveredSlot()Lnet/minecraft/client/gui/components/inventory/SlotWidget;\npublic net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen getHoveredSlot()Lnet/minecraft/client/gui/components/inventory/SlotWidget;')
         replace('ClientSuggestionProvider', 'ClientSuggestionContext')
         replace('SpawnEggItem.getType(', 'net.minecraft.world.item.component.TypedEntityData.getType(')
         replace('color.getTextureDiffuseColor()', 'net.minecraft.util.CommonColors.TEXTURE_TINT_COLORS.pick(color)')
