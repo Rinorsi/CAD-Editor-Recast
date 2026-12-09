@@ -45,7 +45,7 @@ CAD Editor（Component And Data Editor）的换代重写，界面基于 [Oriel U
 
 ## 下载
 
-从本仓库 GitHub **Releases** 获取附件；尚未公开的版本以维护者本地分发为准。每版提供六个 jar 与 `SHA256SUMS.txt`，只安装一个匹配目标的 jar。Modrinth / CurseForge 项目待维护者填写 ID 后启用。
+从本仓库 GitHub **Releases** 获取附件；尚未公开的版本以维护者本地分发为准。根据游戏版本和加载器选择一个 jar，可用同批的 `SHA256SUMS.txt` 校验。
 
 ## 支持的版本
 
@@ -54,10 +54,11 @@ CAD Editor（Component And Data Editor）的换代重写，界面基于 [Oriel U
 | 26.1.2 | `cadeditor-fabric-26.1.2-<版本>.jar` | `cadeditor-neoforge-26.1.2-<版本>.jar` | Java 25 / 已内嵌 Oriel UI 0.16.0 |
 | 26.2 | `cadeditor-fabric-26.2-<版本>.jar` | `cadeditor-neoforge-26.2-<版本>.jar` | 同上 |
 | 26.3 | `cadeditor-fabric-26.3-<版本>.jar` | `cadeditor-neoforge-26.3-<版本>.jar` | 同上 |
+| 26.4（开发分支） | `cadeditor-fabric-26.4-<版本>.jar` | `cadeditor-neoforge-26.4-<版本>.jar` | Java 25 / 已内嵌 Oriel UI 0.16.0 |
 
 ## 要求
 
-Minecraft 26.1.2 / 26.2 / 26.3 · Fabric 或 NeoForge · Java 25 · **对应版本的 Oriel UI 0.16.0（正式包已内嵌）**。Fabric 需 Loader ≥ 0.19.5 与匹配游戏版本的 Fabric API。
+Minecraft 26.1.2 / 26.2 / 26.3 / 26.4 · Fabric 或 NeoForge · Java 25 · **对应版本的 Oriel UI 0.16.0（默认内嵌）**。Fabric 需要匹配游戏版本的 Fabric API。26.4 使用 Fabric Loader 0.20.1 与 Fabric API 0.169.2+26.4，NeoForge 使用 26.4.0.0-beta。
 
 ## 安装
 
@@ -72,7 +73,7 @@ Minecraft 26.1.2 / 26.2 / 26.3 · Fabric 或 NeoForge · Java 25 · **对应版�
 | 客户端 `mods/` | 一个匹配目标的 CAD Editor jar（内含 Oriel）；Fabric 另放 Fabric API |
 | 需要完整编辑能力的服务器 `mods/`（选装） | 相同游戏版本与加载器的 CAD Editor（内含 Oriel）和对应依赖；管理员授予写入权限 |
 
-Paper 服务端可选用同一 Minecraft 版本的 CAD Editor 插件，放入 `plugins/`；客户端仍使用 Fabric 或 NeoForge 模组。Paper 下载包独立于六个模组包，安装、权限与迁移见[服务端配置](docs/SERVER.md)。
+Minecraft 26.1.2、26.2 和 26.3 的 Paper 服务端可安装对应的 CAD Editor 插件，放入 `plugins/`。客户端使用 Fabric 或 NeoForge 模组。[服务端配置](docs/SERVER.md)
 
 房主选择安装完整后端时，还需考虑 Oriel 的客户端前置要求：Fabric 26.1.2 / Oriel 0.11 实测中，未安装 Oriel 的旁观客户端会因缺少 `oriel` 注册表项被拒绝连接。此时其他玩家也应安装匹配的 Oriel；这与“房主完全不装 Editor/Oriel、操作者仅在客户端安装”的场景不同，后者已完成真实 LAN 库存/Vault 验证。其他版本和加载器的这一连接组合尚未实测。
 
@@ -98,21 +99,21 @@ Mods/
 **2. 准备**
 
 - JDK 25、Git Bash、Node.js 18+
-- 获取 Oriel 0.16.0 六目标瘦包的 Maven 工件，使用 `-PorielRepository=<本地Maven目录>`，或放入 `libs/oriel-maven/`，也可在 Oriel 工程运行 `publishToMavenLocal -Poriel_slim`。不要把完整版作为嵌入依赖。
+- 获取 Oriel 0.16.0 八目标瘦包的 Maven 工件，使用 `-PorielRepository=<本地Maven目录>`，或放入 `libs/oriel-maven/`。从源码准备依赖时，使用 CI 固定的 Oriel 源码和补丁。[CI 的 Oriel 依赖](docs/RELEASE.md#ci-的-oriel-依赖)
 
 | 目标 | 命令 |
 |---|---|
 | 单目标与检查 | `./gradlew :fabric:26.1:build :fabric:26.1:check -PmcTest=false` |
-| 六目标与检查 | `./gradlew build -PmcTest=false` |
-| 本地发行目录（六 jar + SHA256） | `pwsh -File tools/build-all.ps1` |
+| 八目标与检查 | `./gradlew build -PmcTest=false` |
+| 本地发行目录（八个 jar + SHA256） | `pwsh -File tools/build-all.ps1` |
 | 版本同步预览 | `pwsh -File tools/bump-version.ps1 -Version <新版本> -DryRun` |
 
 **3. 常用命令**（Git Bash，仓库根目录）
 
 ```bash
 bash tools/gw.sh :fabric:26.1:build --no-problems-report   # 构建
-bash tools/gw.sh build -PmcTest=false                       # 六目标构建与 JVM 检查
-# PowerShell: pwsh -File tools/build-all.ps1                  # 六 jar + SHA256SUMS
+bash tools/gw.sh build -PmcTest=false                       # 八目标构建与 JVM 检查
+# PowerShell: pwsh -File tools/build-all.ps1                  # 八个 jar + SHA256SUMS
 node tools/ui-contract-test.cjs                              # 界面测试（另有 ui-world-test / ui-compact-test）
 ```
 

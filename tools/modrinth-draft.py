@@ -23,7 +23,7 @@ PROJECT_SLUG = 'cad-editor'
 OWNER = 'Rinorsi'
 API = 'https://api.modrinth.com/v2'
 TARGETS = [(loader, mc) for loader in ('fabric', 'neoforge')
-           for mc in ('26.1.2', '26.2', '26.3')]
+           for mc in ('26.1.2', '26.2', '26.3', '26.4')]
 PAPER_TARGETS = [('paper', mc) for mc in ('26.1.2', '26.2', '26.3')]
 
 

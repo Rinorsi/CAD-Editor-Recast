@@ -1,7 +1,7 @@
 plugins {
     id 'dev.kikugie.stonecutter'
-    id 'net.fabricmc.fabric-loom' version '1.18.2' apply false
-    id 'net.neoforged.moddev' version '2.0.147' apply false
+    id 'net.fabricmc.fabric-loom' version '1.19.7' apply false
+    id 'net.neoforged.moddev' version '2.0.150' apply false
 }
 stonecutter.active '26.3'
 layout.buildDirectory.set(file('../Oriel-UI-Workspace/daily/' + java.time.LocalDate.now() + '/scratch/editor-mod/build/root'))
@@ -39,4 +39,14 @@ stonecutter.parameters { sc ->
     sc.replacements.string(sc.current.parsed >= '26.3') { replace('SignText.DIRECT_CODEC', 'SignText.CODEC') }
     sc.replacements.string(sc.current.parsed >= '26.3') { replace('Recipe.CODEC.encodeStart', 'Recipe.DIRECT_CODEC.encodeStart') }
     sc.replacements.string(sc.current.parsed >= '26.3') { replace('InputConstants.isKeyDown(mc.getWindow(),', 'InputConstants.isKeyDown(') }
+    sc.replacements.string(sc.current.parsed >= '26.4') {
+        replace('accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen hoveredSlot Lnet/minecraft/world/inventory/Slot;',
+            'accessible method net/minecraft/client/gui/screens/inventory/AbstractContainerScreen getHoveredSlot ()Lnet/minecraft/client/gui/components/inventory/SlotWidget;')
+        replace('public net.minecraft.client.gui.screens.inventory.AbstractContainerScreen hoveredSlot',
+            'public net.minecraft.client.gui.screens.inventory.AbstractContainerScreen getHoveredSlot()Lnet/minecraft/client/gui/components/inventory/SlotWidget;')
+        replace('ClientSuggestionProvider', 'ClientSuggestionContext')
+        replace('SpawnEggItem.getType(', 'net.minecraft.world.item.component.TypedEntityData.getType(')
+        replace('color.getTextureDiffuseColor()', 'net.minecraft.util.CommonColors.TEXTURE_TINT_COLORS.pick(color)')
+        replace('!problems.isEmpty()', 'problems.hasAnyProblems()')
+    }
 }

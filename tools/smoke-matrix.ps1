@@ -1,4 +1,4 @@
-param([string[]]$Targets=@('fabric:26.2','fabric:26.3','neoforge:26.1','neoforge:26.2','neoforge:26.3'),[string]$World,[switch]$UiRetest)
+param([string[]]$Targets=@('fabric:26.2','fabric:26.3','fabric:26.4','neoforge:26.1','neoforge:26.2','neoforge:26.3','neoforge:26.4'),[string]$World,[switch]$UiRetest)
 $ErrorActionPreference='Stop'
 $Root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $Workspace=[IO.Path]::GetFullPath((Join-Path $Root '../Oriel-UI-Workspace'))
@@ -10,7 +10,7 @@ if(!(Test-Path -LiteralPath (Join-Path $World 'level.dat'))){throw 'Missing isol
 $env:JAVA_HOME=Join-Path $env:USERPROFILE '.jdks/jdk-25.0.5+8'
 $Results=@()
 foreach($Target in $Targets){
-    if($Target -notmatch '^(fabric|neoforge):26[.][123]$'){throw ('Invalid target '+$Target)}
+    if($Target -notmatch '^(fabric|neoforge):26[.][1234]$'){throw ('Invalid target '+$Target)}
     $Name=$Target.Replace(':','-')
     $Evidence=Join-Path $Out $Name
     $Run=Join-Path $Workspace ('daily/'+$Day+'/scratch/editor-smoke/'+[guid]::NewGuid().ToString('N')+'/'+$Name)

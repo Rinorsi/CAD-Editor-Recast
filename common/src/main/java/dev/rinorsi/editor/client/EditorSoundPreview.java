@@ -151,11 +151,17 @@ public final class EditorSoundPreview {
             session = next;
             var result = manager.play(next.instance);
             var sound = next.instance.getSound();
+            //? if <26.4 {
             if (sound == net.minecraft.client.sounds.SoundManager.INTENTIONALLY_EMPTY_SOUND)
                 next.failure = EditorI18n.tr("cadeditor.message.editorsoundpreview.7c23a43a30");
             else if (sound == net.minecraft.client.sounds.SoundManager.EMPTY_SOUND)
                 next.failure = EditorI18n.tr("cadeditor.message.editorsoundpreview.a906c5a95a");
             else if (result == SoundEngine.PlayResult.NOT_STARTED) {
+            //?} else {
+            /*if (sound == null)
+                next.failure = EditorI18n.tr("cadeditor.message.editorsoundpreview.a906c5a95a");
+            else if (result == SoundEngine.PlayResult.NOT_STARTED) {
+            *///?}
                 next.failure = volume == 0 || client.options.getFinalSoundSourceVolume(SoundSource.UI) == 0
                         ? EditorI18n.tr("cadeditor.message.editorsoundpreview.8cad328c3d")
                         : EditorI18n.tr("cadeditor.message.editorsoundpreview.cccb1309aa");

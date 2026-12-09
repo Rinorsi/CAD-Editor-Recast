@@ -62,7 +62,7 @@ final class SelfPlayerCommands {
     private boolean connected(Minecraft mc) { return mc.getConnection()==connection && mc.player==player && mc.level==level; }
     static boolean command(Minecraft mc,String... path) {
         if(mc.getConnection()==null)return false;
-        com.mojang.brigadier.tree.CommandNode<?> node=mc.getConnection().getCommands().getRoot();
+        com.mojang.brigadier.tree.CommandNode<?> node=dev.rinorsi.editor.registry.CommandChannel.commandRoot(mc.getConnection());
         for(String name:path){node=node.getChild(name);if(node==null)return false;}
         return true;
     }

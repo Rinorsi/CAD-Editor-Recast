@@ -1,6 +1,7 @@
 * text=auto
 *.bat text eol=crlf
 *.sh text eol=lf
+*.patch text eol=lf whitespace=-blank-at-eol
 gradlew text eol=lf
 *.png binary
 *.jar binary

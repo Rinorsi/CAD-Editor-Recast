@@ -33,7 +33,7 @@ public final class ClientInventoryCommands {
             EditorSessions.fail("command_unavailable", EditorI18n.tr("cadeditor.message.clientinventorycommands.4c3c5e0d14"));
         if (leaseBlocks(inFlight, mc.getConnection() == leaseConnection, System.nanoTime(), leaseUntil))
             EditorSessions.fail("request_pending", EditorI18n.tr("cadeditor.message.clientinventorycommands.fbd7f99936"));
-        var root = mc.player.connection.getCommands().getRoot();
+        var root = dev.rinorsi.editor.registry.CommandChannel.commandRoot(mc.player.connection);
         requireCommands(root.getChild("execute") != null, root.getChild("item") != null);
     }
 
@@ -49,14 +49,14 @@ public final class ClientInventoryCommands {
 
     public static String capabilityHint(Minecraft mc) {
         if (mc.player == null || mc.level == null || mc.getConnection() == null) return EditorI18n.tr("cadeditor.message.clientinventorycommands.ef313e0f44");
-        var root = mc.player.connection.getCommands().getRoot();
+        var root = dev.rinorsi.editor.registry.CommandChannel.commandRoot(mc.player.connection);
         if (root.getChild("execute") == null || root.getChild("item") == null)
             return EditorI18n.tr("cadeditor.message.clientinventorycommands.db8c1818da");
         return EditorI18n.tr("cadeditor.message.clientinventorycommands.358ee572e7");
     }
 
     public static void send(Minecraft mc, HotbarCommandSession session, String id, ItemStack original, ItemStack next) {
-        var commands = mc.player == null ? null : mc.player.connection.getCommands().getRoot();
+        var commands = mc.player == null ? null : dev.rinorsi.editor.registry.CommandChannel.commandRoot(mc.player.connection);
         EditorWriteLog.event("client.command.preflight", id, "inventory_index=" + session.index()
                 + " execute_visible=" + (commands != null && commands.getChild("execute") != null)
                 + " item_visible=" + (commands != null && commands.getChild("item") != null));

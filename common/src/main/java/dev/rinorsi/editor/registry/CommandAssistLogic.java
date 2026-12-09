@@ -52,14 +52,24 @@ final class CommandAssistLogic {
             String text,
             Function<CommandSyntaxException, String> messages,
             String incompleteMessage) {
+        return check(root -> dispatcher.getRoot().getChild(root) != null,
+                command -> dispatcher.parse(new StringReader(command), source), text, messages, incompleteMessage);
+    }
+
+    static <S> Check check(
+            java.util.function.Predicate<String> hasRoot,
+            Function<String, ParseResults<S>> parser,
+            String text,
+            Function<CommandSyntaxException, String> messages,
+            String incompleteMessage) {
         if (text.length() > MAX_LENGTH) return new Check(Status.UNCHECKED, "", -1, "too_long", null);
         int offset = offset(text);
         String command = text.substring(offset);
         if (command.isBlank()) return new Check(Status.EMPTY, "", -1, null, null);
         String root = rootLiteral(command);
-        if (dispatcher.getRoot().getChild(root) == null)
+        if (!hasRoot.test(root))
             return new Check(Status.UNCHECKED, "", offset, "unknown_root", root);
-        ParseResults<S> parse = dispatcher.parse(new StringReader(command), source);
+        ParseResults<S> parse = parser.apply(command);
         CommandSyntaxException error = parseException(parse);
         if (error != null) {
             int cursor = error.getCursor() < 0 ? -1 : offset + Math.min(error.getCursor(), command.length());
@@ -104,12 +114,21 @@ final class CommandAssistLogic {
             String text,
             int cursor,
             Function<com.mojang.brigadier.Message, String> tooltips) {
+        return suggest((command, cursorPosition) ->
+                dispatcher.getCompletionSuggestions(dispatcher.parse(new StringReader(command), source), cursorPosition),
+                text, cursor, tooltips);
+    }
+
+    static CompletableFuture<List<Hint>> suggest(
+            java.util.function.BiFunction<String, Integer, CompletableFuture<Suggestions>> complete,
+            String text,
+            int cursor,
+            Function<com.mojang.brigadier.Message, String> tooltips) {
         if (text.length() > MAX_LENGTH) return CompletableFuture.completedFuture(List.of());
         int offset = offset(text);
         String command = text.substring(offset);
         int at = Math.max(0, Math.min(command.length(), cursor - offset));
-        ParseResults<S> parse = dispatcher.parse(new StringReader(command), source);
-        return dispatcher.getCompletionSuggestions(parse, at).thenApply(s -> hints(s, offset, tooltips));
+        return complete.apply(command, at).thenApply(s -> hints(s, offset, tooltips));
     }
 
     static List<Hint> hints(

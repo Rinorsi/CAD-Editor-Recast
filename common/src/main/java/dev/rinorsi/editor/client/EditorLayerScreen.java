@@ -5,7 +5,6 @@ import dev.rinorsi.editor.EditorI18n;
 import dev.oriel.mod.client.OrielScreen;
 import dev.rinorsi.editor.EditorWriteLog;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
@@ -49,11 +48,6 @@ public final class EditorLayerScreen extends OrielScreen {
     @Override protected void init() {
         if (parent.width != width || parent.height != height) parent.resize(width, height);
         super.init();
-    }
-
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        // The inventory page stays suspended (menu and slots remain bound) but is no longer drawn behind the Editor.
-        super.extractRenderState(g, mouseX, mouseY, a);
     }
 
     @Override public void tick() {

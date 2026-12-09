@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_run_id:
-        description: Successful main-branch Build and release run containing all six jars
+        description: Successful main-branch Build and release run containing all eight jars
         required: true
         type: string
 permissions:
@@ -45,7 +45,7 @@ jobs:
           path: release/modrinth-upload
       - name: Test draft-only upload behavior
         run: python3 tools/modrinth-draft-test.py
-      - name: Preflight all six jars
+      - name: Preflight all eight jars
         run: python3 tools/modrinth-draft.py --artifact-dir release/modrinth-upload
       - name: Upload and read back draft versions only
         env:

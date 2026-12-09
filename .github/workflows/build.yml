@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         loader: [fabric, neoforge]
-        mc: ['26.1', '26.2', '26.3']
+        mc: ['26.1', '26.2', '26.3', '26.4']
     steps:
       - uses: actions/checkout@v5
         with:
@@ -48,21 +48,26 @@ jobs:
           token: ${{ secrets.ORIEL_READ_TOKEN || github.token }}
           path: Oriel-UI
           persist-credentials: false
-      - name: Apply the verified Oriel 0.16.0 slim backport to the pinned source
+      - name: Apply the Oriel 0.16.0 slim and Minecraft 26.4 backports
         working-directory: Oriel-UI
         shell: bash
         run: |
           if [[ "$(git rev-parse HEAD)" == 49d0410a7a5dae7003b9972e24d7c3349e35fe5b ]]; then
             git apply --whitespace=error ../Editor/.github/oriel-mojang-freetype.patch
             git apply --ignore-space-change --whitespace=error ../Editor/.github/oriel-016-rendering.patch
+            git apply --ignore-space-change --whitespace=error ../Editor/.github/oriel-minecraft-26.4.patch
           fi
       - name: Build and publish slim Oriel dependency to local Maven
         working-directory: Oriel-UI
         shell: bash
         run: |
           chmod +x gradlew
-          # Gradle 配置阶段会解析三个 Minecraft 版本的 Oriel 依赖，所以每个任务都要把六个目标发布到本地 Maven，只发布当前矩阵的版本会在配置 fabric:26.1 时找不到 oriel-fabric-26.1.2
-          ./gradlew :fabric:26.1:publishToMavenLocal :fabric:26.2:publishToMavenLocal :fabric:26.3:publishToMavenLocal :neoforge:26.1:publishToMavenLocal :neoforge:26.2:publishToMavenLocal :neoforge:26.3:publishToMavenLocal -Poriel_slim --console=plain --stacktrace
+          # Editor's eager configuration resolves the Fabric inputs for every version.
+          targets=()
+          for loader in fabric neoforge; do
+            for mc in 26.1 26.2 26.3 26.4; do targets+=(":$loader:$mc:publishToMavenLocal"); done
+          done
+          ./gradlew "${targets[@]}" -Poriel_slim --console=plain --max-workers=2 --stacktrace
       - name: Preserve Oriel Maven inputs for the release runner
         if: startsWith(github.ref, 'refs/tags/') && matrix.loader == 'fabric' && matrix.mc == '26.1'
         uses: actions/upload-artifact@v5
@@ -114,7 +119,7 @@ jobs:
           path: release/modrinth-review
       - name: Test draft-only safeguards
         run: python3 tools/modrinth-draft-test.py
-      - name: Preflight all six jars without uploading
+      - name: Preflight all eight jars without uploading
         run: python3 tools/modrinth-draft.py --artifact-dir release/modrinth-review
   release:
     if: startsWith(github.ref, 'refs/tags/')
@@ -129,15 +134,15 @@ jobs:
           pattern: jar-*
           merge-multiple: true
           path: release
-      - name: Verify six targets, write and check SHA256 sums
+      - name: Verify eight targets, write and check SHA256 sums
         shell: bash
         run: |
           set -euo pipefail
           version=$(sed -n 's/^version=//p' gradle.properties | tr -d '\r')
           test "$GITHUB_REF_NAME" = "v$version"
-          test "$(find release -maxdepth 1 -name '*.jar' | wc -l)" -eq 6
+          test "$(find release -maxdepth 1 -name '*.jar' | wc -l)" -eq 8
           for loader in fabric neoforge; do
-            for mc in 26.1.2 26.2 26.3; do test -s "release/cadeditor-$loader-$mc-$version.jar"; done
+            for mc in 26.1.2 26.2 26.3 26.4; do test -s "release/cadeditor-$loader-$mc-$version.jar"; done
           done
           (cd release && sha256sum *.jar > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           python3 tools/release-notes.py "$version" > release-notes.md

@@ -22,9 +22,19 @@ class EntitySchemaTestLevel extends Level {
  public java.util.List<? extends net.minecraft.world.entity.player.Player> players(){return java.util.List.of();}
  public net.minecraft.world.flag.FeatureFlagSet enabledFeatures(){return net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS;}
  public int getSeaLevel(){return 63;}
+ //? if <26.4 {
  public net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> getUncachedNoiseBiome(int x,int y,int z){return registryAccess().lookupOrThrow(Registries.BIOME).listElements().findFirst().orElseThrow();}
+ //?} else {
+ /*public Holder<net.minecraft.world.level.biome.Biome> getUncachedBiome(int x, int y, int z) { return getBiome(new BlockPos(x, y, z)); }
+ *///?}
  EntitySchemaTestLevel(RegistryAccess access){this(access,true);}
+ //? if <26.4 {
  EntitySchemaTestLevel(RegistryAccess access,boolean client){super(data(),Level.OVERWORLD,access,access.lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD),client,false,0,0);}
+ //?} else {
+ /*EntitySchemaTestLevel(RegistryAccess access, boolean client) {
+     super(data(), Level.OVERWORLD, access, access.lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD), client, 0);
+ }
+ *///?}
  private static WritableLevelData data(){return (WritableLevelData)java.lang.reflect.Proxy.newProxyInstance(WritableLevelData.class.getClassLoader(),new Class[]{WritableLevelData.class},(p,m,a)->{if(m.getReturnType()==boolean.class)return false;if(m.getReturnType()==int.class)return 0;if(m.getReturnType()==long.class)return 0L;if(m.getReturnType()==net.minecraft.world.Difficulty.class)return net.minecraft.world.Difficulty.NORMAL;return null;});}
 public void sendBlockUpdated(net.minecraft.core.BlockPos a0,net.minecraft.world.level.block.state.BlockState a1,net.minecraft.world.level.block.state.BlockState a2,int a3) {}
 public void playSeededSound(net.minecraft.world.entity.Entity a0,double a1,double a2,double a3,net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> a4,net.minecraft.sounds.SoundSource a5,float a6,float a7,long a8) {}

@@ -71,6 +71,32 @@ public final class CommandChannel {
 
     private CommandChannel() {}
 
+    /** The command tree the server sent to this connection. Parsing an empty string never sends a request. */
+    public static com.mojang.brigadier.tree.CommandNode<?> commandRoot(ClientPacketListener connection) {
+        //? if <26.4 {
+        return connection.getCommands().getRoot();
+        //?} else {
+        /*return connection.commandSuggestions().parse("", connection.getSuggestionsProvider()).parseResults().getContext().getRootNode();
+        *///?}
+    }
+
+    //? if <26.4 {
+    private static CompletableFuture<List<CommandAssistLogic.Hint>> complete(
+            ClientPacketListener connection, net.minecraft.commands.SharedSuggestionProvider source, Pending pending) {
+    //?} else {
+    /*private static CompletableFuture<List<CommandAssistLogic.Hint>> complete(
+            ClientPacketListener connection, net.minecraft.commands.suggestions.SuggestionContext source, Pending pending) {
+    *///?}
+        //? if <26.4 {
+        return CommandAssistLogic.suggest(connection.getCommands(), source, pending.text(), pending.cursor(),
+                message -> ComponentUtils.fromMessage(message).getString());
+        //?} else {
+        /*return CommandAssistLogic.suggest(
+                (command, cursor) -> connection.commandSuggestions().parse(command, source).computeSuggestions(cursor),
+                pending.text(), pending.cursor(), message -> ComponentUtils.fromMessage(message).getString());
+        *///?}
+    }
+
     public static void attach(DocumentDriver driver) {
         if (driver.serverSession() || STATES.containsKey(driver)) return;
         STATES.put(driver, new State());
@@ -196,12 +222,22 @@ public final class CommandChannel {
     }
 
     private static void check(DocumentDriver driver, Minecraft mc, ClientPacketListener connection, Pending pending) {
+        //? if <26.4 {
         var result = CommandAssistLogic.check(
                 connection.getCommands(),
                 local(mc, connection),
                 pending.text(),
                 error -> ComponentUtils.fromMessage(error.getRawMessage()).getString(),
                 EditorI18n.tr("cadeditor.message.commandchannel.incomplete"));
+        //?} else {
+        /*var source = local(mc, connection);
+        var result = CommandAssistLogic.check(
+                root -> commandRoot(connection).getChild(root) != null,
+                command -> connection.commandSuggestions().parse(command, source).parseResults(),
+                pending.text(),
+                error -> ComponentUtils.fromMessage(error.getRawMessage()).getString(),
+                EditorI18n.tr("cadeditor.message.commandchannel.incomplete"));
+        *///?}
         JsonObject out = base(pending.id(), "check");
         out.addProperty("ok", true);
         out.addProperty("status", result.status().name().toLowerCase(java.util.Locale.ROOT));
@@ -227,21 +263,11 @@ public final class CommandChannel {
         CompletableFuture<List<CommandAssistLogic.Hint>> future;
         if (pending.server()) {
             // Explicit request only: the vanilla provider may send this command text to the server for completion.
-            future = CommandAssistLogic.suggest(
-                    connection.getCommands(),
-                    connection.getSuggestionsProvider(),
-                    pending.text(),
-                    pending.cursor(),
-                    message -> ComponentUtils.fromMessage(message).getString());
+            future = complete(connection, connection.getSuggestionsProvider(), pending);
         } else {
             LocalSuggestions source = local(mc, connection);
             source.skipped = false;
-            future = CommandAssistLogic.suggest(
-                    connection.getCommands(),
-                    source,
-                    pending.text(),
-                    pending.cursor(),
-                    message -> ComponentUtils.fromMessage(message).getString());
+            future = complete(connection, source, pending);
             skipped[0] = source.skipped;
         }
         state.waiting.put(view, new Waiting(pending.id(), future, pending.server(), skipped, System.nanoTime()));

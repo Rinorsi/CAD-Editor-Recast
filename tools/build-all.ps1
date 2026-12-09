@@ -8,7 +8,7 @@ $Day = Get-Date -Format 'yyyy-MM-dd'
 $Logs = Join-Path $Workspace ('daily/' + $Day + '/logs/editor-matrix')
 $Destination = Join-Path $Workspace ('dist/editor-' + $Version + '-' + $Date)
 if ($DryRun) {
-    Write-Output ('DRY RUN: build/check six targets including Codec; version='+$Version+'; distribution='+$Destination+'; wait for owned Gradle lock; no writes or processes')
+    Write-Output ('DRY RUN: build/check eight targets including Codec; version='+$Version+'; distribution='+$Destination+'; wait for owned Gradle lock; no writes or processes')
     exit 0
 }
 New-Item -ItemType Directory -Force $Logs | Out-Null
@@ -37,7 +37,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $Logs 'build-all.log'),[IO.File]::ReadAllText($Stdout)+[Environment]::NewLine+[IO.File]::ReadAllText($Stderr))
     if ($Code) { throw ('Matrix build failed (exit ' + $Code + '); see ' + $Stdout + ' and ' + $Stderr) }
     $Jars = foreach ($Loader in @('fabric','neoforge')) {
-        foreach ($MC in @('26.1.2','26.2','26.3')) {
+        foreach ($MC in @('26.1.2','26.2','26.3','26.4')) {
             $Name = 'cadeditor-' + $Loader + '-' + $MC + '-' + $Version + '.jar'
             $Source = Join-Path $Workspace ('daily/' + $Day + '/scratch/editor-mod/build/' + $Loader + '-' + $MC + '/libs/' + $Name)
             if (!(Test-Path -LiteralPath $Source)) { throw ('Missing target: ' + $Source) }
@@ -53,11 +53,11 @@ try {
     } | Set-Content -LiteralPath (Join-Path $Destination 'SHA256SUMS.txt') -Encoding utf8NoBOM
     @(('# CAD Editor ' + $Version), '',
       '选择与 Minecraft 版本和加载器对应的一个 jar。已内嵌 Oriel UI 0.16.0 瘦包，无需另装 Oriel；Fabric 仍需安装对应版本的 Fabric API。',
-      '', '目标版本：Fabric / NeoForge × Minecraft 26.1.2、26.2、26.3。',
-      '六个 jar 放在同一目录；只安装与你当前环境匹配的一个。',
+      '', '目标版本：Fabric / NeoForge × Minecraft 26.1.2、26.2、26.3、26.4。',
+      '八个 jar 放在同一目录；只安装与你当前环境匹配的一个。',
       '游戏内打开编辑器 → 设置 → 更新日志，可按版本与分类折叠阅读；完整日志也在本目录 CHANGELOG.md。') |
       Set-Content -LiteralPath (Join-Path $Destination 'README.md') -Encoding utf8NoBOM
-    Write-Output ('PASS: six jars and SHA256SUMS.txt in ' + $Destination)
+    Write-Output ('PASS: eight jars and SHA256SUMS.txt in ' + $Destination)
 } finally {
     Pop-Location
     if ($Held -and (Test-Path -LiteralPath $OwnerFile) -and (Get-Content -LiteralPath $OwnerFile -Raw) -eq $Owner) {

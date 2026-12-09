@@ -5,21 +5,21 @@
 当前版本的玩家改动见[更新日志](../CHANGELOG.md)，Paper 安装与权限迁移见[服务端配置](SERVER.md)。本地验收包不代表正式发布。
 
 1. 改版本：大批功能更新交付时推进版本；用户明确指定保持版本时优先遵守。当前修订见页首，原包原样补发无需升版。执行 `pwsh -File tools/bump-version.ps1 -Version <新版本> -DryRun`，审阅后去掉 `-DryRun`。同步 README、docs 当前版本标记、CHANGELOG 未发布章节、元数据模板。补全中文玩家更新日志，删掉开发中占位描述。
-2. 全部功能合并后统一验收：`pwsh -File tools/accept-all.ps1 -Full`（PowerShell 7）；六个客户端目标运行 `tools/smoke-matrix.ps1 -UiRetest`，默认列表不含 Fabric 26.1，显式传入该目标可补齐。按[服务端适配](SERVER.md)分别留存三个 Paper 版本的握手、保存和重开回读，另验命令权限允许与拒绝。保留失败、重试和最终证据；效果测试的 SKIP 不是通过。可选内存采样：`pwsh -File tools/live-test/run.ps1 -Driver memory -MemoryMinutes 3 -EvidenceRoot <新的独立目录>`。
-3. 打包：`pwsh -File tools/build-all.ps1`，等待共享 Gradle 锁，不结束别人的进程。构建开始时会打印本轮日志目录，可直接读 Gradle 的输出和错误；失败回执附原始退出码。输出 `../Oriel-UI-Workspace/dist/editor-<版本>-<日期>/`，六个目标 jar 平铺同一目录，附 CHANGELOG.md、README.md 与 SHA256SUMS.txt。
-4. 发行目录运行 `sha256sum -c SHA256SUMS.txt`（Git Bash / Linux），确认恰好六项全部通过；检查 metadata 版本、UI、平台 services 与测试代码隔离。图标/作者/链接元数据与 docs/branding 一致。
-5. 提交并审核，确认 CI 六目标 build/check（含 codecVerification）和 REVIEW 通过，玩家日志与已验收功能一致。
-6. 有发布授权的维护者创建并推送 `v<版本>` tag。tag 必须与 gradle.properties 一致；工作流从同一 tag 重建六个 jar，发布 GitHub Release 与 SHA256SUMS.txt。本地脚本不会主动 push。
+2. 全部功能合并后统一验收：`pwsh -File tools/accept-all.ps1 -Full`（PowerShell 7）；八个客户端目标运行 `tools/smoke-matrix.ps1 -UiRetest`，默认列表不含 Fabric 26.1，显式传入该目标可补齐。按[服务端适配](SERVER.md)分别留存三个 Paper 版本的握手、保存和重开回读，另验命令权限允许与拒绝。保留失败、重试和最终证据；效果测试的 SKIP 不是通过。可选内存采样：`pwsh -File tools/live-test/run.ps1 -Driver memory -MemoryMinutes 3 -EvidenceRoot <新的独立目录>`。
+3. 打包：`pwsh -File tools/build-all.ps1`，等待共享 Gradle 锁，不结束别人的进程。构建开始时会打印本轮日志目录，可直接读 Gradle 的输出和错误；失败回执附原始退出码。输出 `../Oriel-UI-Workspace/dist/editor-<版本>-<日期>/`，八个目标 jar 平铺同一目录，附 CHANGELOG.md、README.md 与 SHA256SUMS.txt。
+4. 发行目录运行 `sha256sum -c SHA256SUMS.txt`（Git Bash / Linux），确认恰好八项全部通过；检查 metadata 版本、UI、平台 services 与测试代码隔离。图标/作者/链接元数据与 docs/branding 一致。
+5. 提交并审核，确认 CI 八目标 build/check（含 codecVerification）和 REVIEW 通过，玩家日志与已验收功能一致。
+6. 有发布授权的维护者创建并推送 `v<版本>` tag。tag 必须与 gradle.properties 一致；工作流从同一 tag 重建八个 jar，发布 GitHub Release 与 SHA256SUMS.txt。本地脚本不会主动 push。
 
 ## CI 的 Oriel 依赖
 
 当前源码依赖修复窗口裁剪的 Oriel 0.16.0 瘦包。本地使用维护者构建的 Maven 工件；云端默认固定至 `49d0410a7a5dae7003b9972e24d7c3349e35fe5b`，再应用项目内的 0.16.0 渲染补丁。
-2026-11-12 已核对 `Rinorsi/Oriel-UI` 为公开仓库，默认来源无需额外配置 `ORIEL_READ_TOKEN`。同步源码不代表云端六目标 CI 已通过，仍须查看对应提交的构建与检查结果。
+2026-11-12 已核对 `Rinorsi/Oriel-UI` 为公开仓库，默认来源无需额外配置 `ORIEL_READ_TOKEN`。同步源码不代表云端八目标 CI 已通过，仍须查看对应提交的构建与检查结果。
 文末已有验收记录属于历史包，不代表新的提交已通过云端构建或已发布。
 
-CI 检出公开的 `Rinorsi/Oriel-UI` 并构建前置。仓库变量 `ORIEL_REPOSITORY`、`ORIEL_REF` 可指定维护者确认的来源；所选提交必须提供当前依赖的 0.16.0 API 和对应六目标瘦包。只有改用私有来源时才需要 `ORIEL_READ_TOKEN`（目标仓库只读权限）；外部 PR 无法读取 secret 时由维护者在可信环境复验。发行 JAR 内嵌 Oriel 解决的是玩家安装依赖，不能替代新 CI 运行器所需的构建输入。
+CI 检出公开的 `Rinorsi/Oriel-UI` 并构建前置。仓库变量 `ORIEL_REPOSITORY`、`ORIEL_REF` 可指定维护者确认的来源；所选提交必须提供当前依赖的 0.16.0 API 和对应八目标瘦包。只有改用私有来源时才需要 `ORIEL_READ_TOKEN`（目标仓库只读权限）；外部 PR 无法读取 secret 时由维护者在可信环境复验。发行 JAR 内嵌 Oriel 解决的是玩家安装依赖，不能替代新 CI 运行器所需的构建输入。
 
-CI 仅对固定提交应用 `.github/oriel-016-rendering.patch` 和 `.github/oriel-mojang-freetype.patch`。前者回移渲染修复并同步两个加载器模板的 0.16 依赖范围；后者补齐各平台的 Mojang 版 FreeType SHA-256，不放宽校验。更新固定提交前应确认渲染修复、模板范围和校验条目一致。
+CI 从固定提交依次应用 `.github/oriel-mojang-freetype.patch`、`.github/oriel-016-rendering.patch` 和 `.github/oriel-minecraft-26.4.patch`。第三个补丁增加两个 26.4 目标，包含渲染接口迁移、API 快照和新依赖的 SHA-256。自行构建时按 CI 的顺序应用，再用 `-Poriel_slim` 构建 Maven 工件。
 
 ## GT 分支移植范围
 

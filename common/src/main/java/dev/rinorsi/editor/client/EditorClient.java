@@ -26,6 +26,15 @@ import net.minecraft.world.item.ItemStack;
 import com.mojang.blaze3d.platform.InputConstants;
 
 public final class EditorClient  {
+    private static net.minecraft.world.inventory.Slot hoveredSlot(AbstractContainerScreen<?> container) {
+        //? if <26.4 {
+        return container.hoveredSlot;
+        //?} else {
+        /*var hovered = container.getHoveredSlot();
+        return hovered == null ? null : hovered.slot();
+        *///?}
+    }
+
     private KeyMapping key;
     private final dev.rinorsi.editor.EditorWire.Receiver transfer = new dev.rinorsi.editor.EditorWire.Receiver();
     private OrielScreen screen;
@@ -107,7 +116,8 @@ public final class EditorClient  {
             openNextTick = true;
             return;
         }
-        boolean hasHoveredItem=mc.gui.screen() instanceof AbstractContainerScreen<?> container&&container.hoveredSlot!=null&&container.hoveredSlot.hasItem();
+        var hovered = mc.gui.screen() instanceof AbstractContainerScreen<?> container ? hoveredSlot(container) : null;
+        boolean hasHoveredItem = hovered != null && hovered.hasItem();
         boolean shift=mc.options.keyShift.isDown()||com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)||com.mojang.blaze3d.platform.InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
         var action=EditDispatch.decide(hasHoveredItem,shift,WorldEditorClient.hit(),mc.player.getMainHandItem().isEmpty());
         if(action==EditDispatch.Action.SELF){WorldEditorClient.openSelf();return;}
@@ -120,8 +130,7 @@ public final class EditorClient  {
             JsonObject target = new JsonObject();
             ItemStack stack = mc.player.getMainHandItem();
             int inventoryIndex = mc.player.getInventory().getSelectedSlot();
-            if (mc.gui.screen() instanceof AbstractContainerScreen<?> container && container.hoveredSlot != null && container.hoveredSlot.hasItem()) {
-                var hovered = container.hoveredSlot;
+            if (hasHoveredItem && mc.gui.screen() instanceof AbstractContainerScreen<?> container) {
                 if (container instanceof CreativeModeInventoryScreen creative && creative.isInventoryOpen()
                         && hovered.container == mc.player.getInventory()) {
                     // Creative inventory wrappers store the inventory-menu slot number, not the backing inventory index.

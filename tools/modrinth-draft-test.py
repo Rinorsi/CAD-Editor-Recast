@@ -83,10 +83,10 @@ class DraftTests(unittest.TestCase):
         draft.upload(self.api, self.items, '0.99.8', '中文玩家更新日志', record)
         return record
 
-    def test_upload_six_then_repeat_without_duplicate(self):
+    def test_upload_all_targets_then_repeat_without_duplicate(self):
         first = self.upload()
         second = self.upload()
-        self.assertEqual(len(self.api.writes), 6)
+        self.assertEqual(len(self.api.writes), 8)
         self.assertEqual(first['project_status'], 'approved')
         self.assertTrue(all(v['status'] == 'draft' for v in first['versions']))
         self.assertTrue(all(v['action'] == 'already_exists' for v in second['versions']))
@@ -97,7 +97,7 @@ class DraftTests(unittest.TestCase):
         with self.assertRaises(draft.DraftError):
             self.upload()
         record = self.upload()
-        self.assertEqual(len(self.api.writes), 6)
+        self.assertEqual(len(self.api.writes), 8)
         self.assertEqual(record['versions'][0]['action'], 'already_exists')
 
     def test_public_version_blocks_all_writes(self):

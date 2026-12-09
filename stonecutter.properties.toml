@@ -1,6 +1,19 @@
 # Per-version build settings, read by Stonecutter into each version's subprojects as project properties.
 # Everything shared by all versions is in gradle.properties.
 
+["26.4"]
+minecraft_version = "26.4"
+minecraft_version_range = "[26.4, 26.5)"
+fabric_minecraft_version = "~26.4"
+java_version = "25"
+oriel_version = "0.16.0"
+neo_form_version = "26.4-1"
+fabric_version = "0.169.2+26.4"
+fabric_loader_version = "0.20.1"
+neoforge_version = "26.4.0.0-beta"
+neoforge_loader_version_range = "[13,)"
+neoforge_logo_key = "iconFile"
+
 ["26.3"]
 minecraft_version = "26.3"
 minecraft_version_range = "[26.3, 26.4)"
