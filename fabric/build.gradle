@@ -2,7 +2,7 @@ plugins { id 'multiloader-loader' }
 apply plugin: 'net.fabricmc.fabric-loom'
 tasks.named('processIncludeJars') { inputs.property('orielEmbedded', orielEmbedded) }
 tasks.named('jar') { inputs.property('orielEmbedded', orielEmbedded) }
-def daily = rootProject.file('../Oriel-UI-Workspace/daily/' + java.time.LocalDate.now())
+def daily = rootProject.file(providers.gradleProperty('editorDaily').getOrElse('../Oriel-UI-Workspace/daily/' + java.time.LocalDate.now()))
 def clientRun = new File(daily, project.name == '26.1' ? 'run/editor-mod-client' : "run/editor-fabric-${minecraft_version}-client")
 repositories {
     mavenCentral()

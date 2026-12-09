@@ -1,6 +1,6 @@
 # 发版清单
 
-当前版本：<!-- editor-version -->0.100.3<!-- /editor-version -->。唯一版本定义为根目录 `gradle.properties` 的 `version`；元数据 `${version}` 由 Gradle 展开。新的文档版本引用使用上述标记；历史版本、验收回执、已发布更新日志保持原样。
+当前版本：<!-- editor-version -->0.101.1<!-- /editor-version -->。唯一版本定义为根目录 `gradle.properties` 的 `version`；元数据 `${version}` 由 Gradle 展开。新的文档版本引用使用上述标记；历史版本、验收回执、已发布更新日志保持原样。
 
 当前版本的玩家改动见[更新日志](../CHANGELOG.md)，Paper 安装与权限迁移见[服务端配置](SERVER.md)。本地验收包不代表正式发布。
 
@@ -13,13 +13,21 @@
 
 ## CI 的 Oriel 依赖
 
-当前源码依赖修复窗口裁剪的 Oriel 0.16.0 瘦包。本地使用维护者构建的 Maven 工件；云端默认固定至 `49d0410a7a5dae7003b9972e24d7c3349e35fe5b`，再应用项目内的 0.16.0 渲染补丁。
+当前源码依赖 Oriel UI 0.16.0 瘦包。CI 默认固定至 Oriel UI `main` 的 `91f202a097d9471cbf4d9c22100c773f18ba2b9e`，直接构建八个目标。
 2026-11-12 已核对 `Rinorsi/Oriel-UI` 为公开仓库，默认来源无需额外配置 `ORIEL_READ_TOKEN`。同步源码不代表云端八目标 CI 已通过，仍须查看对应提交的构建与检查结果。
 文末已有验收记录属于历史包，不代表新的提交已通过云端构建或已发布。
 
 CI 检出公开的 `Rinorsi/Oriel-UI` 并构建前置。仓库变量 `ORIEL_REPOSITORY`、`ORIEL_REF` 可指定维护者确认的来源；所选提交必须提供当前依赖的 0.16.0 API 和对应八目标瘦包。只有改用私有来源时才需要 `ORIEL_READ_TOKEN`（目标仓库只读权限）；外部 PR 无法读取 secret 时由维护者在可信环境复验。发行 JAR 内嵌 Oriel 解决的是玩家安装依赖，不能替代新 CI 运行器所需的构建输入。
 
-CI 从固定提交依次应用 `.github/oriel-mojang-freetype.patch`、`.github/oriel-016-rendering.patch` 和 `.github/oriel-minecraft-26.4.patch`。第三个补丁增加两个 26.4 目标，包含渲染接口迁移、API 快照和新依赖的 SHA-256。自行构建时按 CI 的顺序应用，再用 `-Poriel_slim` 构建 Maven 工件。
+本地准备依赖时，在该提交的 Oriel UI 仓库运行下面的命令。CAD Editor 的 Gradle 和开发启动器会从 Maven Local 解析八套 `dev.oriel:oriel-<loader>-<mc>:0.16.0`。
+
+```bash
+./gradlew -Poriel_slim \
+  :fabric:26.1:publishToMavenLocal :fabric:26.2:publishToMavenLocal \
+  :fabric:26.3:publishToMavenLocal :fabric:26.4:publishToMavenLocal \
+  :neoforge:26.1:publishToMavenLocal :neoforge:26.2:publishToMavenLocal \
+  :neoforge:26.3:publishToMavenLocal :neoforge:26.4:publishToMavenLocal
+```
 
 ## GT 分支移植范围
 
@@ -31,10 +39,10 @@ CI 从固定提交依次应用 `.github/oriel-mojang-freetype.patch`、`.github/
 
 目标为原 CAD Editor 项目：`MJW1h2CF`（https://modrinth.com/mod/cad-editor），新建的 Recast 项目 `kR9FVdqy` 暂停使用，不删除。GitHub 继续使用 Rinorsi/CAD-Editor-Recast。
 
-- 本地预检：`python tools/modrinth-draft.py --artifact-dir <六包目录>`，不联网写入。
-- GitHub REVIEW：非 tag 的 Build and release 在六目标通过后下载同次构建的 JAR，执行同一预检。该步骤不读取 Modrinth 令牌、不上传。
-- 本地直传：`pwsh -File tools/upload-modrinth-draft.ps1 -ArtifactDir <六包目录>`。从环境读取 MODRINTH_TOKEN / MODRINTH；缺少时隐藏输入，不保存令牌。
-- 复用 Actions Secret：`pwsh -File tools/upload-modrinth-draft.ps1 -GitHub`。上传当前提交已成功通过 Build and release 的六目标 CI 产物；它不上传本机目录。支持现有 MODRINTH 和 MODRINTH_TOKEN Secret，无须读取或复制秘密值。
+- 本地预检：`python tools/modrinth-draft.py --artifact-dir <八包目录>`，不联网写入。
+- GitHub REVIEW：非 tag 的 Build and release 在八目标通过后下载同次构建的 JAR，执行同一预检。该步骤不读取 Modrinth 令牌、不上传。
+- 本地直传：`pwsh -File tools/upload-modrinth-draft.ps1 -ArtifactDir <八包目录>`。从环境读取 MODRINTH_TOKEN / MODRINTH；缺少时隐藏输入，不保存令牌。
+- 复用 Actions Secret：`pwsh -File tools/upload-modrinth-draft.ps1 -GitHub`。上传当前提交已成功通过 Build and release 的八目标 CI 产物；它不上传本机目录。支持现有 MODRINTH 和 MODRINTH_TOKEN Secret，无须读取或复制秘密值。
 
 两条上传路径共用同一 Python API 脚本，只创建 status=draft 的版本，逐个读回验证项目、加载器、游戏版本和 SHA512。目标账号必须是 Rinorsi。发现同名公开版本或不同文件时，整批在写入前停止；上传中断后重跑会识别已完成的同文件草稿。脚本不修改旧版、不改项目状态、不公开版本、不提交审核、不创建 tag。查看：https://modrinth.com/mod/cad-editor/settings/versions 。
 
@@ -57,7 +65,7 @@ Oriel 默认已内嵌，不要求玩家另装或配置 Oriel 平台项目 ID。�
 
 ## Oriel 内嵌发行与开发热更新
 
-当前 <!-- editor-version -->0.100.3<!-- /editor-version --> 默认使用 Jar-in-Jar 内嵌修复版 Oriel 0.16.0 瘦包。依赖范围为同 minor（低于0.17），保留库 mod id 及第三方声明。不内嵌完整版、模板、showcase 或开发探针。玩家无需另装 Oriel；Fabric API 仍需安装。
+当前 <!-- editor-version -->0.101.1<!-- /editor-version --> 默认使用 Jar-in-Jar 内嵌修复版 Oriel 0.16.0 瘦包。依赖范围为同 minor（低于0.17），保留库 mod id 及第三方声明。不内嵌完整版、模板、showcase 或开发探针。玩家无需另装 Oriel；Fabric API 仍需安装。
 
 开发环境继续使用官方热更新：Gradle runClient 配置 oriel.sourceRoot 指向 common；直接运行发行 jar 做开发，使用实例自己的 config/oriel/dev-sources.properties。开发路径和配置不放进发行目录。Java 库更新仍需重启。
 

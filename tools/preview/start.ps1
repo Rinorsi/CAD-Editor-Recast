@@ -8,7 +8,6 @@ param(
 )
 $ErrorActionPreference='Stop'
 $Editor=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$Workspace=[IO.Path]::GetFullPath((Join-Path $Editor '../Oriel-UI-Workspace'))
 $Assets=Join-Path $Editor 'common/src/main/resources/assets/cadeditor'
 if($Menu -and !$CheckOnly -and !$PlanOnly){
     $Targets=@(
@@ -29,21 +28,35 @@ if($Menu -and !$CheckOnly -and !$PlanOnly){
     $Loader=$Targets[[int]$Choice-1][0]
     $Minecraft=$Targets[[int]$Choice-1][1]
 }
+$Workspace=$null
+for($Parent=[IO.Directory]::GetParent($Editor); $null -ne $Parent; $Parent=$Parent.Parent){
+    $Candidate=Join-Path $Parent.FullName 'Oriel-UI-Workspace'
+    if((Test-Path -LiteralPath (Join-Path $Candidate 'tools/new-day.sh') -PathType Leaf) -and
+       (Test-Path -LiteralPath (Join-Path $Candidate 'tools/env.sh') -PathType Leaf)){
+        $Workspace=$Candidate
+        break
+    }
+}
+if(!$Workspace){throw ('找不到 Oriel-UI-Workspace 的 tools/new-day.sh 和 tools/env.sh。起始目录：'+$Editor)}
 if($Minecraft -eq '26.1'){$Minecraft='26.1.2'}
 $ProjectVersion=if($Minecraft -eq '26.1.2'){'26.1'}else{$Minecraft}
 $Task=':'+ $Loader + ':' + $ProjectVersion + ':runClient'
 $RunName=if($Loader -eq 'fabric' -and $Minecraft -eq '26.1.2'){'editor-mod-client'}else{'editor-'+$Loader+'-'+$Minecraft+'-client'}
 $LaunchArgs=@($Task,'-PmcTest=false','--no-problems-report')
 if($PlanOnly){
-    [pscustomobject]@{loader=$Loader;minecraft=$Minecraft;task=$Task;runDirectory=(Join-Path $Workspace ('daily/'+(Get-Date -Format 'yyyy-MM-dd')+'/run/'+$RunName));arguments=$LaunchArgs} | ConvertTo-Json -Depth 3
+    $Day=Join-Path $Workspace ('daily/'+(Get-Date -Format 'yyyy-MM-dd'))
+    $RunRoot=Join-Path $Day ('run/'+$RunName)
+    $LaunchArgs+=('-PeditorDaily='+$Day)
+    [pscustomobject]@{loader=$Loader;minecraft=$Minecraft;task=$Task;runDirectory=$RunRoot;arguments=$LaunchArgs} | ConvertTo-Json -Depth 3
     exit 0
 }
 $Bash=Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
 if(!(Test-Path $Bash)){$Bash=(Get-Command bash -ErrorAction Stop).Source}
 foreach($Required in @($Assets,(Join-Path $Editor 'tools/gw.sh'))){if(!(Test-Path -LiteralPath $Required)){throw ('缺少文件：'+$Required)}}
 # Oriel 版本和 Maven 来源由 Gradle 解析，开发入口不依赖历史独立整包。
-$Day=(& $Bash (Join-Path $Workspace 'tools/new-day.sh')).Trim()
-if($LASTEXITCODE -ne 0){throw '无法创建当天运行目录'}
+$Day=& $Bash (Join-Path $Workspace 'tools/new-day.sh')
+if($LASTEXITCODE -ne 0 -or !$Day){throw '无法创建当天运行目录'}
+$Day=$Day.Trim()
 if($Day -match '^/([a-zA-Z])/(.*)$'){$Day=$Matches[1].ToUpper()+':/'+$Matches[2]}
 $Day=[IO.Path]::GetFullPath($Day)
 $RunRoot=Join-Path $Day ('run/'+$RunName)
@@ -62,6 +75,7 @@ Push-Location $Editor
 try{
     $ErrorActionPreference='Continue'
     Write-Host '[2/3] 正在启动 Gradle：请保持此窗口开启。'
+    $LaunchArgs+=('-PeditorDaily='+$Day)
     if($env:EDITOR_LAUNCHER_DEBUG -eq '1'){$LaunchArgs+='-PeditorLauncherDebug=true'}
     $GameStarting=$false
     & $Bash 'tools/gw.sh' @LaunchArgs 2>&1 | ForEach-Object {

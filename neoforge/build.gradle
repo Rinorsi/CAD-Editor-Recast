@@ -14,16 +14,17 @@ configurations.jarJar.incoming.afterResolve {
             throw new GradleException("Refusing to embed non-slim Oriel ${id.version}")
     }
 }
+def daily = rootProject.file(providers.gradleProperty('editorDaily').getOrElse('../Oriel-UI-Workspace/daily/' + java.time.LocalDate.now()))
 neoForge {
     version = neoforge_version
     accessTransformers.from(stonecutter.process(rootProject.file('common/src/main/resources/META-INF/accesstransformer.cfg'), 'build/stonecutter-processed/accesstransformer.cfg'))
     runs {
         client {
             client()
-            gameDirectory = rootProject.file('../Oriel-UI-Workspace/daily/' + java.time.LocalDate.now() + "/run/editor-neoforge-${minecraft_version}-client")
+            gameDirectory = new File(daily, "run/editor-neoforge-${minecraft_version}-client")
             if (!providers.gradleProperty('editorSmokeRun').isPresent()) systemProperty('oriel.sourceRoot', rootProject.file('common').absolutePath)
         }
-        server { server(); programArguments.add('--nogui'); gameDirectory = rootProject.file('../Oriel-UI-Workspace/daily/' + java.time.LocalDate.now() + "/run/editor-neoforge-${minecraft_version}-server") }
+        server { server(); programArguments.add('--nogui'); gameDirectory = new File(daily, "run/editor-neoforge-${minecraft_version}-server") }
     }
     mods { cadeditor { sourceSet sourceSets.main } }
 }

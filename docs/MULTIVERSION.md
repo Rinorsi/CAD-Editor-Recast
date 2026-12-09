@@ -1,8 +1,8 @@
-> 当前构建配置（<!-- editor-version -->0.100.3<!-- /editor-version -->）：六目标使用 Oriel 0.16.0 瘦包 Maven 工件；默认 Jar-in-Jar，`-PorielEmbedded=false` 生成外部依赖版。开发热更新仍使用官方 sourceRoot/dev-sources。下方历史验收按原版本和产物记录，不代表当前包已实测。
+> 当前构建配置（<!-- editor-version -->0.101.1<!-- /editor-version -->）：八目标使用 Oriel 0.16.0 瘦包 Maven 工件。默认 Jar-in-Jar，`-PorielEmbedded=false` 生成外部依赖版。开发热更新使用官方 sourceRoot/dev-sources。下方验收记录对应各自版本和产物。
 
 # 多版本、多加载器架构
 
-目标：**同一份源码**，一个命令导出 Fabric / NeoForge × 26.1.2 / 26.2 / 26.3 共六个 jar。
+目标：**同一份源码**，一个命令导出 Fabric / NeoForge × 26.1.2 / 26.2 / 26.3 / 26.4 共八个 jar。
 一个 bug 只在一处修，不在三个版本里各改一遍。
 
 ## 参照
@@ -31,22 +31,22 @@ stonecutter.properties.toml   每个游戏版本的 MC / 加载器 / API / Oriel
 2. `common` 里**不得 import `net.fabricmc.*` 或 `net.neoforged.*`**。需要加载器能力时在 `common` 定义一个小接口
    （例如 `Platform`：是否装了某模组、配置目录、发送网络包、注册按键），由两个加载器各实现一次。
 3. 游戏版本之间的差异**只用 Stonecutter**（`stonecutter.parameters` 里的 `replacements` 优先，其次 `//? if >=26.2` 条件注释），
-   每处差异旁边写一行注释说明是哪个版本改了什么。源码以 vcs 版本（最新，26.3）为准。
+   每处差异旁边写一行注释说明是哪个版本改了什么。版本库中的源码以 vcs 版本（26.3）为准。
 4. 每个版本的 MC / 加载器 / API / Oriel jar 版本写在 `stonecutter.properties.toml`，不散落在各 build.gradle。
-5. Oriel 依赖：每个目标使用对应 `dev.oriel:oriel-<loader>-<mc>:0.16.0` 瘦包，默认从 `libs/oriel-maven/` 解析，可用 `-PorielRepository=<目录>` 指定已核验的 Maven 来源。
+5. Oriel 依赖：每个目标使用对应 `dev.oriel:oriel-<loader>-<mc>:0.16.0` 瘦包，默认查找 `libs/oriel-maven/` 和 Maven Local，可用 `-PorielRepository=<目录>` 指定已核验的 Maven 来源。
 
 ## 构建与输出
 
-- `./gradlew build` 一次构建全部六个目标；单个目标 `:fabric:26.2:build`。
+- `./gradlew build` 一次构建全部八个目标；单个目标 `:fabric:26.2:build`。
 - jar 命名：`cadeditor-<loader>-<mc>-<版本>.jar`。
-- 发行目录：`Oriel-UI-Workspace/dist/editor-<版本>-<日期>/`，含六个 jar、`SHA256SUMS.txt`、README。
+- 发行目录：`Oriel-UI-Workspace/dist/editor-<版本>-<日期>/`，含八个 jar、`SHA256SUMS.txt`、README。
 - 构建输出仍放 `Oriel-UI-Workspace/daily/<日期>/scratch/...`，不污染仓库。
 
 ## 验收
 
 - 现有全套验收（`tools/accept-all`、`tools/ui-check-all.sh`、codecVerification、autotest、world 门禁）必须在
   **Fabric 26.1.2 上与改造前一样全过**，这是回归基线。
-- 其余五个目标至少要：编译通过、`codecVerification` 通过、能起隐藏客户端并通过 smoke（打开编辑器、改一个物品并保存）。
+- 其余七个目标至少要：编译通过、`codecVerification` 通过、能起隐藏客户端并通过 smoke（打开编辑器、改一个物品并保存）。
 - 不同版本的差异要在文档里列表：`docs/MULTIVERSION.md` 末尾「版本差异清单」。
 
 ## 版本差异清单
@@ -98,7 +98,7 @@ stonecutter.properties.toml   每个游戏版本的 MC / 加载器 / API / Oriel
 
 - VCS 活动版本固定 26.3；开发切换后提交前恢复 26.3。原生产文件通过 git mv 迁移到 common。
 - Fabric 原有自动化探针包含 Fabric 入口/Mixin，保留 fabric/src/autotest；公共 test/testFixtures 在 common；matrix smoke 在 common/src/smoke，独立测试 jar，不进入发行包。
-- tools/build-all.ps1 执行根 build（六目标完整 check），收集六个发行 jar 并写 SHA256SUMS；不会把测试 jar 放进 dist。
+- tools/build-all.ps1 执行根 build（八目标完整 check），收集八个发行 jar 并写 SHA256SUMS；不会把测试 jar 放进 dist。
 - tools/smoke-matrix.ps1 使用独立世界副本、隐藏窗口和游戏内部调用验证打开→页面发送保存→服务端物品→关闭重开；每目标输出 matrix-smoke.json，禁止操作外部输入。
 - 实机测试的初始化脚本跳过 included build-logic；live-test 使用独立保险库目录。测试 Mixin 仅模拟隐藏客户端的逻辑鼠标捕获状态以运行原版持续挖掘，不执行原生捕获；页面检查仍断言窗口不可见且无焦点。
 - effects 等到可见服务器保存回执与草稿防抖结束才关闭页面；每个夹具通过真实按钮丢弃前一案例草稿；挖掘需在原时限内收到服务端方块确认，并读取服务端 typed NBT 校验实际耐久。

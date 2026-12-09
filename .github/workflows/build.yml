@@ -44,19 +44,10 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: ${{ vars.ORIEL_REPOSITORY || 'Rinorsi/Oriel-UI' }}
-          ref: ${{ vars.ORIEL_REF || '49d0410a7a5dae7003b9972e24d7c3349e35fe5b' }}
+          ref: ${{ vars.ORIEL_REF || '91f202a097d9471cbf4d9c22100c773f18ba2b9e' }}
           token: ${{ secrets.ORIEL_READ_TOKEN || github.token }}
           path: Oriel-UI
           persist-credentials: false
-      - name: Apply the Oriel 0.16.0 slim and Minecraft 26.4 backports
-        working-directory: Oriel-UI
-        shell: bash
-        run: |
-          if [[ "$(git rev-parse HEAD)" == 49d0410a7a5dae7003b9972e24d7c3349e35fe5b ]]; then
-            git apply --whitespace=error ../Editor/.github/oriel-mojang-freetype.patch
-            git apply --ignore-space-change --whitespace=error ../Editor/.github/oriel-016-rendering.patch
-            git apply --ignore-space-change --whitespace=error ../Editor/.github/oriel-minecraft-26.4.patch
-          fi
       - name: Build and publish slim Oriel dependency to local Maven
         working-directory: Oriel-UI
         shell: bash
@@ -70,7 +61,7 @@ jobs:
           ./gradlew "${targets[@]}" -Poriel_slim --console=plain --max-workers=2 --stacktrace
       - name: Preserve Oriel Maven inputs for the release runner
         if: startsWith(github.ref, 'refs/tags/') && matrix.loader == 'fabric' && matrix.mc == '26.1'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: oriel-maven
           path: ~/.m2/repository/dev/oriel/
@@ -94,12 +85,12 @@ jobs:
           test "${#jars[@]}" -eq 1
           mkdir -p release
           cp "${jars[0]}" release/
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: jar-${{ matrix.loader }}-${{ matrix.mc }}
           path: Editor/release/*.jar
           if-no-files-found: error
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: reports-${{ matrix.loader }}-${{ matrix.mc }}
@@ -112,7 +103,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: jar-*
           merge-multiple: true
@@ -131,7 +122,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: jar-*
           merge-multiple: true
@@ -158,7 +149,7 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v5
       - name: Restore pinned Oriel inputs for Gradle publishing configuration
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v7
         with:
           name: oriel-maven
           path: ~/.m2/repository/dev/oriel/

@@ -39,7 +39,7 @@ CAD Editor（Component And Data Editor）的换代重写，界面基于 [Oriel U
 
 按键都在“控制”设置里的“CAD Editor”分类，可以改：编辑 = I，保险库 = O。按住 Shift 再按 I：只改手里的物品，空手就改自己。
 
-当前版本：<!-- editor-version -->0.100.3<!-- /editor-version --> · [更新日志](CHANGELOG.md) · [发版清单](docs/RELEASE.md)
+当前版本：<!-- editor-version -->0.101.1<!-- /editor-version --> · [更新日志](CHANGELOG.md) · [发版清单](docs/RELEASE.md)
 
 高级多行编辑、特殊浮点数、背包格完整编辑及窗口偏好见[操作说明](docs/EDITOR-INTERACTION.md)。页面背景默认 60% 不透明，可用 30%–100% 滑条或点击数字调整；半透明子窗口带磨砂，窗口化顶栏可拖动并记住位置。目前仅开放暗色模式，关于页跟随游戏语言。出错定位见[写回日志](docs/INVENTORY-WRITE-DIAGNOSTICS.md)。
 
@@ -54,7 +54,7 @@ CAD Editor（Component And Data Editor）的换代重写，界面基于 [Oriel U
 | 26.1.2 | `cadeditor-fabric-26.1.2-<版本>.jar` | `cadeditor-neoforge-26.1.2-<版本>.jar` | Java 25 / 已内嵌 Oriel UI 0.16.0 |
 | 26.2 | `cadeditor-fabric-26.2-<版本>.jar` | `cadeditor-neoforge-26.2-<版本>.jar` | 同上 |
 | 26.3 | `cadeditor-fabric-26.3-<版本>.jar` | `cadeditor-neoforge-26.3-<版本>.jar` | 同上 |
-| 26.4（开发分支） | `cadeditor-fabric-26.4-<版本>.jar` | `cadeditor-neoforge-26.4-<版本>.jar` | Java 25 / 已内嵌 Oriel UI 0.16.0 |
+| 26.4 | `cadeditor-fabric-26.4-<版本>.jar` | `cadeditor-neoforge-26.4-<版本>.jar` | Java 25 / 已内嵌 Oriel UI 0.16.0 |
 
 ## 要求
 
@@ -99,7 +99,7 @@ Mods/
 **2. 准备**
 
 - JDK 25、Git Bash、Node.js 18+
-- 获取 Oriel 0.16.0 八目标瘦包的 Maven 工件，使用 `-PorielRepository=<本地Maven目录>`，或放入 `libs/oriel-maven/`。从源码准备依赖时，使用 CI 固定的 Oriel 源码和补丁。[CI 的 Oriel 依赖](docs/RELEASE.md#ci-的-oriel-依赖)
+- 从 CI 固定的 Oriel UI 提交将八套 0.16.0 瘦包发布到 Maven Local。也可以将同一套 Maven 工件放入 `libs/oriel-maven/`，或用 `-PorielRepository=<本地Maven目录>` 指定位置。[CI 的 Oriel 依赖](docs/RELEASE.md#ci-的-oriel-依赖)
 
 | 目标 | 命令 |
 |---|---|

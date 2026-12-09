@@ -4,8 +4,8 @@
 
 ## 仓库布局与工作区
 
-- 构建输出、运行目录、日志、截图写在 `../Oriel-UI-Workspace/daily/<日期>/`（`fabric/build.gradle`、`stonecutter.gradle` 里是这个相对路径），所以仓库必须与 `Oriel-UI-Workspace` 同级。内部评估报告、阶段交接、状态审计也放在工作区的 `planning/cad-editor-recast/`，不进仓库。
-- `tools/gw.sh` 转交给 `Oriel-UI-Workspace/tools/gw.sh`，由它处理 JDK 与下载代理。作者只验证过这条路径；没有工作区时直接用 `./gradlew` 理论上可行但未验证，构建输出会写到上级目录的 `Oriel-UI-Workspace/daily/…`（Gradle 自动创建）。
+- 顶层 checkout 的 Gradle 输出默认在 `../Oriel-UI-Workspace/daily/<日期>/scratch/editor-mod/build/`。开发启动器也支持嵌套的 Git worktree，会向上找工作区，把游戏目录和启动日志写入该工作区的 `daily/<日期>/`。内部评估报告、阶段交接、状态审计放在工作区的 `planning/cad-editor-recast/`。
+- `tools/gw.sh` 使用 CAD Editor 自带的 Gradle wrapper，复用工作区的 JDK 和下载代理。自行配置 JDK 25 和网络的环境可直接使用 `./gradlew`。
 - Oriel UI 的 jar 获取：源码仓库 <https://github.com/Rinorsi/Oriel-UI>；在 Oriel 源码仓库用 `-Poriel_slim` 构建并使用对应的 Maven 工件（`-PorielRepository=<目录>` / `libs/oriel-maven/` / MavenLocal）；版本矩阵、构建和 smoke 入口见 [MULTIVERSION.md](MULTIVERSION.md)。
 - 来源：CAD Editor 是作者自己的项目，本项目是它的换代重写；界面引擎 Oriel UI 基于 Vellum（MIT，Max Leiter），正式包内嵌其瘦包，声明见 `NOTICE`。
 
@@ -72,11 +72,11 @@ MCTest 让 agent 通过 MCP / 本机 WebSocket 驱动真实 Minecraft 客户端�
 仅通过 Loom `localRuntime` 加载，关闭传递依赖，不进入发布 jar 或 POM；本工程另从 `runServer` 类路径排除它。
 启动：`./gradlew :fabric:26.1:runClient`（Windows 可使用 `./gradlew.bat`）。
 默认启用，控制地址为 `127.0.0.1:25599`；`-PmcTest=false` 从开发运行类路径移除 MCTest，`-PmcTestPort=25600` 为客户端添加 `-Dmctest.port=25600`（不改变启停状态）。例如 `./gradlew :fabric:26.1:runClient -PmcTestPort=25600`。
-日常 `启动物品工坊预览.bat` 双击后可选择 Fabric / NeoForge × 26.1.2、26.2、26.3 六种启动方案；只启动选中的一个目标。也可传参直启，例如 `启动物品工坊预览.bat -Loader fabric -Minecraft 26.3`。26.1 是 26.1.2 的别名，各目标沿用 Gradle 配置中的独立运行目录；这是带源码热更新的开发启动入口。`tools/preview/start.ps1 -PlanOnly -Loader neoforge -Minecraft 26.3` 只输出启动方案，不写配置或启动游戏。
+日常双击 `启动物品工坊预览.bat`，可在 Fabric / NeoForge × 26.1.2、26.2、26.3、26.4 八个目标中选一个。也可传参直启，例如 `启动物品工坊预览.bat -Loader fabric -Minecraft 26.4`。26.1 是 26.1.2 的别名，每个目标使用独立运行目录并启用源码热更新。`启动物品工坊预览.bat -PlanOnly -Loader neoforge -Minecraft 26.4` 只输出启动方案。
 
 日常入口固定传入 `-PmcTest=false`，不开控制端口；自动化 `tools/live-test` 不传该开关，保持默认启用。
 不要把控制端口转发到外网。构建通过不代表客户端交互已验收。
 
 ## 版本与分发
 
-当前版本：<!-- editor-version -->0.100.3<!-- /editor-version -->。版本唯一来源是根目录 gradle.properties；使用 tools/bump-version.ps1 的 -DryRun 先预览同步，再正式更新。不要手改模组元数据版本模板，不重写历史验收记录中的旧版本。六目标构建、SHA256、tag 发布与可选内存采样见 [RELEASE.md](RELEASE.md)。
+当前版本：<!-- editor-version -->0.101.1<!-- /editor-version -->。版本唯一来源是根目录 gradle.properties；使用 tools/bump-version.ps1 的 -DryRun 先预览同步，再正式更新。不要手改模组元数据版本模板，不重写历史验收记录中的旧版本。八目标构建、SHA256、tag 发布与可选内存采样见 [RELEASE.md](RELEASE.md)。
