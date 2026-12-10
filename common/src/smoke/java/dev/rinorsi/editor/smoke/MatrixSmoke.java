@@ -17,6 +17,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+import java.io.PrintStream;
 import java.util.*;
 import java.util.concurrent.*;
 import java.nio.file.*;
@@ -37,6 +38,8 @@ public final class MatrixSmoke {
     private static String componentRequestId;
     private static final boolean measureOpens = Boolean.getBoolean("oriel.pageOpenTiming");
     private static int initialIdleTicks, reopenIdleTicks;
+    private static PrintStream launchOutput;
+    private static volatile boolean enginePrewarmed;
     private static long reopenedAt;
     private static BlockPos signPos;
     private static CompletableFuture<Boolean> savedSign;
@@ -101,6 +104,7 @@ public final class MatrixSmoke {
                 if(!dev.rinorsi.editor.platform.ClientPlatform.get().canSend(EditorPackets.Request.TYPE))throw new IllegalStateException("server mod payload channel missing");
                 receipt.addProperty("server_mod_channel",true);
                 receipt.addProperty("oriel", dev.rinorsi.editor.platform.Platform.get().modVersion("oriel"));
+                if (measureOpens && !"0.16.0".equals(receipt.get("oriel").getAsString())) watchEngineWarmup();
                 nestedRetest = Files.exists(mc.gameDirectory.toPath().resolve("editor-ui-retest"));
                 items264 = Files.exists(mc.gameDirectory.toPath().resolve("editor-items-264"));
                 input = items264 ? inlineStack(mc, false) : nestedRetest ? nestedStack(3) : new ItemStack(Items.DIAMOND_SWORD);
@@ -112,7 +116,7 @@ public final class MatrixSmoke {
             if(phase==1) {
                 if (measureOpens) {
                     if (mc.gui.screen() != null || dev.oriel.mod.internal.client.McClient.loadingOverlay()) { initialIdleTicks = 0; return; }
-                    if (++initialIdleTicks < 120 || !warmupComplete(mc)) return;
+                    if (++initialIdleTicks < 120 || !warmupComplete()) return;
                     receipt.addProperty("first_open_idle_ticks", initialIdleTicks);
                     System.out.println("MATRIX first measured open idle_ticks=" + initialIdleTicks);
                 }
@@ -312,21 +316,39 @@ public final class MatrixSmoke {
             }
         } catch(Throwable error){error.printStackTrace();finish(mc,error);}
     }
-    private static boolean warmupComplete(Minecraft mc) throws Exception {
+    private static void watchEngineWarmup() {
+        launchOutput = System.out;
+        System.setOut(new PrintStream(launchOutput, true, launchOutput.charset()) {
+            @Override public void println(String line) {
+                super.println(line);
+                if (line != null && line.startsWith("ORIEL_OPEN stage=engine-prewarm ")) enginePrewarmed = true;
+            }
+        });
+    }
+
+    private static boolean warmupComplete() throws Exception {
         if ("0.16.0".equals(receipt.get("oriel").getAsString())) return true;
         // Verify the shipped 0.17 warmup actually finished before opening CAD Editor.
-        var warmup = Class.forName("dev.oriel.mod.internal.client.ClientWarmup");
-        var layersDone = warmup.getDeclaredField("layersDone");
-        layersDone.setAccessible(true);
-        if (!layersDone.getBoolean(null)) return false;
-        var logs = Files.readString(mc.gameDirectory.toPath().resolve("logs/latest.log"));
-        for (String stage : List.of("engine-prewarm", "gpu-shape-pipelines", "gpu-layer-pipeline")) {
-            if (!logs.contains("ORIEL_OPEN stage=" + stage + " ")) return false;
+        if (!orielFlag("ClientWarmup", "layersDone") || !enginePrewarmed) return false;
+        if (!orielFlag("render.SdfRenderState", "compiled") || !orielFlag("render.Layers", "compiled")) {
+            throw new IllegalStateException("Oriel did not complete GUI pipeline warmup");
         }
-        if (logs.contains("Oriel's layer shaders are not available") || logs.contains("Oriel could not prewarm the page engine"))
-            throw new IllegalStateException("Oriel warmup reported failure");
+        restoreLaunchOutput();
         receipt.addProperty("oriel_warmup_complete", true);
         return true;
+    }
+
+    private static boolean orielFlag(String type, String name) throws Exception {
+        var field = Class.forName("dev.oriel.mod.internal.client." + type).getDeclaredField(name);
+        field.setAccessible(true);
+        return field.getBoolean(null);
+    }
+
+    private static void restoreLaunchOutput() {
+        if (launchOutput != null) {
+            System.setOut(launchOutput);
+            launchOutput = null;
+        }
     }
 
     private static boolean componentEdits(Minecraft mc) throws Exception {
@@ -489,6 +511,7 @@ public final class MatrixSmoke {
         return (JsonElement)((Optional<?>)page.getClass().getMethod("eval",String.class).invoke(page,script)).orElseThrow();
     }
     private static void finish(Minecraft mc,Throwable error) {
+        restoreLaunchOutput();
         receipt.addProperty("status",error==null?"PASSED":"FAILED");receipt.addProperty("minecraft",net.minecraft.SharedConstants.getCurrentVersion().name());receipt.addProperty("phase",phase);
         if(error!=null)receipt.addProperty("error",error.toString());
         try{Files.writeString(mc.gameDirectory.toPath().resolve("matrix-smoke.json"),new GsonBuilder().setPrettyPrinting().create().toJson(receipt));}catch(Exception e){throw new RuntimeException(e);}
