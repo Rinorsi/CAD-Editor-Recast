@@ -109,6 +109,7 @@ public final class EditorClient  {
         });
     }
 
+    private long openStarted;
     private void open() {
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || screen != null || opening != null || WorldEditorClient.active() || mc.gui.screen() instanceof OrielScreen) return;
@@ -122,6 +123,7 @@ public final class EditorClient  {
         var action=EditDispatch.decide(hasHoveredItem,shift,WorldEditorClient.hit(),mc.player.getMainHandItem().isEmpty());
         if(action==EditDispatch.Action.SELF){WorldEditorClient.openSelf();return;}
         if(action==EditDispatch.Action.ENTITY||action==EditDispatch.Action.BLOCK){WorldEditorClient.openTarget(action==EditDispatch.Action.ENTITY);return;}
+        openStarted = System.nanoTime();
         traceSession = UUID.randomUUID().toString();
         EditorWriteLog.event("client.open.begin", "-", traceContext());
         try {
@@ -182,6 +184,10 @@ public final class EditorClient  {
     }
 
     private void show(JsonObject item) {
+        if (openStarted != 0) {
+            EditorPageHost.perf("java.item_snapshot", System.nanoTime() - openStarted);
+            openStarted = 0;
+        }
         slot = StackCodec.object(item, "slot").deepCopy();
         baseline = item.has("baseline") ? StackCodec.string(item, "baseline")
                 : EditorSessions.fingerprint(original, Minecraft.getInstance().level.registryAccess());

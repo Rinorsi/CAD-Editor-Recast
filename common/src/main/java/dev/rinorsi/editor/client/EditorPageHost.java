@@ -34,6 +34,7 @@ final class EditorPageHost {
         // Before scripts: boot errors and timings must work for items, entities, players and the vault.
         OrielScreens.onPageLoad("cadeditor:ui/index.html", driver -> {
             if (driver.serverSession()) return;
+            var loadTrace = new EditorPageTrace(uiLog, System::nanoTime);
             EditorPageRecovery.loading(driver);
             driver.uiScale(uiScalePreference());
             if (!traces.containsKey(driver)) {
@@ -43,11 +44,17 @@ final class EditorPageHost {
                 driver.onMessage("editor_recovery_preview", value -> Minecraft.getInstance().schedule(() -> EditorPageRecovery.preview(driver)));
                 driver.onClose(() -> { traces.remove(driver); EditorPageRecovery.closed(driver); });
             }
-            traces.put(driver, new EditorPageTrace(uiLog, System::nanoTime));
+            traces.put(driver, loadTrace);
         });
     }
 
     static void closeLog() { uiLog.close(); }
+
+    static void perf(String stage, long nanos) {
+        uiLog.log(EditorUiLog.Level.INFO, String.format(java.util.Locale.ROOT,
+                "[CAD-Editor-Perf] page=cadeditor:ui/index.html stage=%s elapsed_ms=%.2f",
+                stage, nanos / 1_000_000.0));
+    }
 
     static String lastStage(dev.oriel.mod.client.DocumentDriver driver) {
         var trace = traces.get(driver);
@@ -55,7 +62,10 @@ final class EditorPageHost {
     }
 
     static OrielScreen open(String page, JsonObject data) {
+        long start = System.nanoTime();
         declare(data);
+        perf("java.page_data", System.nanoTime() - start);
+        start = System.nanoTime();
         OrielScreen screen;
         if (Minecraft.getInstance().gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> parent) {
             var layer = new EditorLayerScreen(page, parent);
@@ -63,7 +73,10 @@ final class EditorPageHost {
             layer.show();
             screen = layer;
         } else screen = OrielScreens.open(page, data);
+        perf("java.page_open", System.nanoTime() - start);
+        start = System.nanoTime();
         attachCommon(screen, null);
+        perf("java.page_attach", System.nanoTime() - start);
         return screen;
     }
 
@@ -128,6 +141,15 @@ final class EditorPageHost {
             }
         });
         data.add("uiTranslations", translations);
+        var itemFeatures = new JsonObject();
+        itemFeatures.addProperty("tooltipSplitLines", dev.rinorsi.editor.registry.TooltipPreview.supportsSplitLines());
+        boolean dispenseBehavior = false;
+        //? if >=26.4 {
+        /*dispenseBehavior = net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_TYPE
+                .containsKey(net.minecraft.resources.Identifier.withDefaultNamespace("dispense_behavior"));
+        *///?}
+        itemFeatures.addProperty("dispenseBehavior", dispenseBehavior);
+        data.add("itemFeatures", itemFeatures);
         EditorClipboardHost.declare(data);
         data.addProperty("hostPrefs", true);
         data.addProperty("hostAudio", true);

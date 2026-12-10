@@ -124,6 +124,7 @@ html, body { margin: 0; height: 100%; }
 .k-tag.dim { color: var(--tx2); background: var(--ln); border-color: var(--ln3); }
 .ed-tip { display: flex; flex-direction: column; padding: 4px 6px 5px; border: 2px solid transparent; border-image: url(oriel:textures/ore/tooltip.png) 2 fill; }
 .ed-tip .tl { color: #fff; line-height: 14px; min-height: 10px; word-break: break-all; }
+.ed-tip.no-split-lines .tl { white-space: pre; word-break: normal; }
 .ed-tip .tl.gap { margin-top: 3px; }
 .ed-tip .tl.id { color: #555; margin-top: 3px; }
 .ed-stats { display: flex; flex-direction: column; }

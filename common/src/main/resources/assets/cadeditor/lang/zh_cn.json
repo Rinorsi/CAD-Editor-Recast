@@ -1,4 +1,9 @@
 {
+  "cadeditor.ui.cards1.tooltip_split_lines": "长行自动拆分",
+  "cadeditor.ui.cards1.dispense_behavior": "发射器行为",
+  "cadeditor.ui.cards1.dispense_behavior_desc": "设置物品在发射器里的行为",
+  "cadeditor.ui.cards1.dispense_behavior_inline": "当前物品使用内联行为列表，可在 SNBT 中查看和编辑。",
+  "cadeditor.ui.cards1.dispense_behavior_snbt": "打开 SNBT",
   "cadeditor.ui.vault.query_help": "按物品、名称、说明、标签、数量、大小或保存时间筛选，例如 item:diamond_* count:>=2 saved:<7d",
   "cadeditor.message.vaultquery.bad_age": "%1$s 请输入时间，例如 <7d、>=2h 或 1h-7d",
   "cadeditor.message.vaultquery.bad_size": "%1$s 请输入大小，例如 >2KiB 或 1MiB-8MiB",

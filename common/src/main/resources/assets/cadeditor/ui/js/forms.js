@@ -799,6 +799,10 @@ function renderComponentForm(cid, val, commit, doc) {
   CURCID = cid;
   var c = CIDX[cid];
   if (!c) return wRaw({ t: 'raw' }, val, commit);
+  if (cid === 'dispense_behavior') return dispenseBehaviorControl(val, commit, function () {
+    var current = effectiveView(doc)[cid];
+    return Store.doc() === doc && (current == null || typeof current === 'string');
+  });
   var sw = COMP_WIDGETS[cid];
   if (sw) return sw(c, val, commit, { doc: doc, compId: cid });
   return renderNode(c.schema, val, commit, { compId: cid, path: '', spec: SPEC_FORMS[cid] });

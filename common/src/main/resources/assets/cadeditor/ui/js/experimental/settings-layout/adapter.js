@@ -5,17 +5,20 @@ var OrganizedSettings = (function (global) {
   function enabled() { return Prefs.get('experimentalSettingsLayout',true) !== false; }
   organized.tabsOfKind = function tabsOfKind(kind) {
   var entries = itemSettingEntries(kind), content = settingsContentTab(kind);
-  var tabs = [{id:'settings',label:settingsTitle(),icon:'sliders',cards:entries.filter(function (e) { return !e.content; }).map(function (e) { return e.spec; }),force:true}];
+  var tabs = [{id:'settings',label:settingsTitle(),icon:'sliders',settingsEntries:entries,cards:entries.filter(function (e) { return !e.content; }).map(function (e) { return e.spec; }),force:true}];
+
   if (content) tabs.push({id:'content',label:content.label,icon:content.icon,cards:content.cards});
   tabs.push({id:'item-stack',label:I18n.t('cadeditor.ui.settings.data'),icon:'code',cards:[]});
   return tabs;
 };
   organized.hiddenUniTabs = function hiddenUniTabs(kind) {
-  var shown = {}; tabsOfKind(kind).forEach(function (t) { shown[t.id] = 1; });
   return [];
 };
-  organized.drawTabbar = function drawTabbar() {
-  var bar = clear($('tabbar')), kind = kindOfItem(Store.doc().id), tabs = tabsOfKind(kind);
+  organized.drawTabbar = function drawTabbar(tabs) {
+
+  var bar = clear($('tabbar')), kind = kindOfItem(Store.doc().id);
+  if (!Array.isArray(tabs)) tabs = tabsOfKind(kind);
+
   UI.shellKind = kind;
   resolveInitialItemTab(tabs);
   bar.classList.remove('dense');
@@ -33,7 +36,8 @@ var OrganizedSettings = (function (global) {
   requestAnimationFrame(function () { tabsReveal(); document.dispatchEvent(new CustomEvent('ed:tabs')); });
   decorate();
 };
-  organized.drawTabBody = function drawTabBody() {
+  organized.drawTabBody = function drawTabBody(tabs, footerWillDraw) {
+
   flushPendingCode();
   var hadCommandView = !!$('ed-command-preview');
   migrateStackRoute();
@@ -42,7 +46,9 @@ var OrganizedSettings = (function (global) {
   rememberItemScroll(body); clear(body);
   if (KPop.owner && !inDocument(KPop.owner)) kPopClose();
 
-  var tabs = tabsOfKind(kind); resolveInitialItemTab(tabs);
+  if (!Array.isArray(tabs)) tabs = tabsOfKind(kind);
+  resolveInitialItemTab(tabs);
+
   var tab = tabs.filter(function (t) { return t.id === UI.tab; })[0];
   if (!tab) { tab = tabs.filter(function (t) { return t.id !== 'item-stack'; })[0]; UI.tab = tab.id; drawTabbar(); }
   body._itemDoc = d; body._itemTab = tab.id;
@@ -50,12 +56,13 @@ var OrganizedSettings = (function (global) {
     $('edtools').classList.remove('settings-tools'); body.classList.remove('settings-body');
     UI.page = { tab:tab, cards:[] }; clear($('edtools')); $('edtools').classList.add('code-tools');
     advCmd(body);
-    drawFooter();
+    if (!footerWillDraw) drawFooter();
+
     body.scrollTop = UI.bodyScroll[tab.id] || 0; return;
   }
   $('edtools').classList.remove('code-tools');
   $('edtools').classList.remove('settings-tools'); body.classList.remove('settings-body');
-  if (tab.id === 'settings') { settingsToolbar(true); drawItemSettings(body); body.scrollTop = UI.bodyScroll[tab.id] || 0; drawFooter(); return; }
+  if (tab.id === 'settings') { settingsToolbar(true); drawItemSettings(body, tab); body.scrollTop = UI.bodyScroll[tab.id] || 0; if (!footerWillDraw) drawFooter(); return; }
 
   var items = buildTabCards(kind, tab), cards = items.filter(function (c) { return !c.marker; });
   UI.page = { tab: tab, cards: cards };

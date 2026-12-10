@@ -193,5 +193,6 @@ function boot() {
   if (init) OrielEditor.open(init); else rebuild();
   if (typeof oriel !== 'undefined' && oriel.data) receiveInventorySession(oriel.data.inventory_session);
 }
+EditorDiag.scriptGroup('scripts.pages');
 boot();
 if (typeof EditorDiag !== 'undefined') EditorDiag.ready();

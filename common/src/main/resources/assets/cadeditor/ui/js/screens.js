@@ -564,7 +564,7 @@ function drawEdit(deferPreview) {
   right.appendChild(edTabsScroll(tabbar)); right.appendChild(tools); right.appendChild(body);
   host.appendChild(hero); host.appendChild(split); host.appendChild(right);
   ensureResize();
-  drawHero(deferPreview); drawTabbar(); drawTabBody();
+  drawHero(deferPreview); drawTabbar(tabs); drawTabBody(tabs, true);
 }
 /* 分页栏放不下时：鼠标滚轮横向滚动，按住拖动也行；当前页自动滚进可视范围。没有额外按钮。世界页 / 玩家页 / 物品页共用 */
 function edTabsScroll(bar) {
@@ -971,6 +971,7 @@ function hostTipRestoreNameObjects(runs, original) {
 function paintHostTip(box, r, originalName) {
   clear(box);
   box.classList.add('k-mctext');
+  box.classList.toggle('no-split-lines', r.split_lines === false);
   if (!r.lines || !r.lines.length) { box.appendChild(h('div', { class: 'tl', style: 'color:#888', text: I18n.t("cadeditor.ui.screens.3ea6cd5036") })); return; }
   r.lines.forEach(function (runs, index) {
     var el = h('div', { class: 'tl' });
@@ -1196,6 +1197,17 @@ function openAddSetting() {
 /* 把一个组件加到物品上，然后跳到能编辑它的那一页 */
 function addSetting(cid) {
   var d = Store.doc(), kind = kindOfItem(d.id), c = CIDX[cid];
+  if (cid === 'dispense_behavior') {
+    if (!editorItemFeature('dispenseBehavior')) return;
+    var previous = effectiveView(d)[cid];
+    if (previous != null && typeof previous !== 'string') { openAdvanced('snbt'); return; }
+    openRegPick({ reg: cid, current: previous, title: c.name, onPick: function (id) {
+      var current = effectiveView(d)[cid];
+      if (editorItemFeature('dispenseBehavior') && Store.doc() === d && (current == null || typeof current === 'string') && id)
+        Store.set(cid, Reg.full(id), { structural: true, label: c.name });
+    } });
+    return;
+  }
   if (effectiveView(d)[cid] === undefined) Store.set(cid, defaultFor(c.schema), { structural: true, label: I18n.t("cadeditor.ui.screens.a096166f25", (c.name)) });
   var tabs = tabsOfKind(kind), at = tabs.filter(function (t) { return t.cards.some(function (k) { return cardComps(k).indexOf(cid) >= 0; }); })[0];
   UI.tab = (at || tabs[tabs.length - 1]).id; drawTabbar(); drawTabBody();

@@ -1,4 +1,9 @@
 {
+  "cadeditor.ui.cards1.tooltip_split_lines": "Wrap long lines",
+  "cadeditor.ui.cards1.dispense_behavior": "Dispenser behavior",
+  "cadeditor.ui.cards1.dispense_behavior_desc": "Set what the item does in a dispenser",
+  "cadeditor.ui.cards1.dispense_behavior_inline": "This item uses an inline behavior list. View and edit it in SNBT.",
+  "cadeditor.ui.cards1.dispense_behavior_snbt": "Open SNBT",
   "cadeditor.ui.vault.query_help": "Filter with item:, name:, lore:, tag:, count:, size: or saved:. Example: item:diamond_* count:>=2 saved:<7d",
   "cadeditor.message.vaultquery.bad_age": "%1$s expects a time such as <7d, >=2h or 1h-7d",
   "cadeditor.message.vaultquery.bad_size": "%1$s expects a size such as >2KiB or 1MiB-8MiB",

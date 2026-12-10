@@ -14,6 +14,20 @@ public final class TooltipPreview {
     public static final int MAX_LINES=200, MAX_CHARS=24000;
     private static final int MAX_CODEPOINTS=10000, MAX_RUNS=1000;
     private TooltipPreview(){}
+    private static final boolean SPLIT_LINES=supportsSplitLinesCodec();
+    public static boolean supportsSplitLines() {
+        return SPLIT_LINES;
+    }
+    private static boolean supportsSplitLinesCodec() {
+        //? if >=26.4 {
+        /*var probe = new JsonObject();
+        probe.addProperty("split_lines", false);
+        return TooltipDisplay.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, probe)
+                .result().map(display -> !display.splitLines()).orElse(false);
+        *///?} else {
+        return false;
+        //?}
+    }
     private static final class Budget {int chars,runs;boolean partial,stylePartial;}
     public static JsonArray flatten(Component component){return flatten(component,new Budget());}
     private static JsonArray flatten(Component component,Budget budget){
@@ -51,6 +65,9 @@ public final class TooltipPreview {
         if(!hidden)for(Component component:vanilla){if(lines.size()>=MAX_LINES||budget.partial){budget.partial=true;break;}lines.add(flatten(component,budget));}
         var rarityColor=stack.getStyledHoverName().getStyle().getColor();
         out.add("lines",lines);out.addProperty("rarityColor",color(rarityColor==null?0xFFFFFF:rarityColor.getValue()));
+        //? if >=26.4 {
+        /*out.addProperty("split_lines", display.splitLines());
+        *///?}
         JsonArray extra=new JsonArray();
         if(hidden||!display.hiddenComponents().isEmpty()){JsonObject flags=new JsonObject();flags.addProperty("type","tooltip_display");flags.addProperty("hide_tooltip",hidden);JsonArray components=new JsonArray();display.hiddenComponents().stream().limit(256).forEach(type->components.add(String.valueOf(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(type))));flags.add("hidden_components",components);extra.add(flags);}
         if(!hidden){

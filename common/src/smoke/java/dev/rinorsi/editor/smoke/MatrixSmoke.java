@@ -33,6 +33,8 @@ public final class MatrixSmoke {
     private static ItemStack expected;
     private static ItemStack input;
     private static boolean nestedRetest;
+    private static boolean items264;
+    private static long reopenedAt;
     private static BlockPos signPos;
     private static CompletableFuture<Boolean> savedSign;
     private static long reopenSignAt;
@@ -96,6 +98,7 @@ public final class MatrixSmoke {
                 if(!dev.rinorsi.editor.platform.ClientPlatform.get().canSend(EditorPackets.Request.TYPE))throw new IllegalStateException("server mod payload channel missing");
                 receipt.addProperty("server_mod_channel",true);
                 nestedRetest = Files.exists(mc.gameDirectory.toPath().resolve("editor-ui-retest"));
+                items264 = Files.exists(mc.gameDirectory.toPath().resolve("editor-items-264"));
                 input = nestedRetest ? nestedStack(3) : new ItemStack(Items.DIAMOND_SWORD);
                 expected = nestedRetest ? nestedStack(5) : input.copy();
                 if (!nestedRetest) { expected.set(DataComponents.CUSTOM_NAME, Component.literal("Matrix smoke saved")); expected.set(DataComponents.DAMAGE, 7); }
@@ -108,9 +111,11 @@ public final class MatrixSmoke {
             if(phase==2 || phase==6) {
                 if(!(mc.gui.screen() instanceof OrielScreen screen)||screen.driver().document()==null||!screen.driver().settled())return;
                 if(phase==6) {
+                    if (System.nanoTime() - reopenedAt < 500_000_000L) return;
                     var reopened=StackCodec.decode(eval("oriel.data.stack").getAsJsonObject(),mc.level.registryAccess());
                     if(!ItemStack.matches(expected,reopened))throw new IllegalStateException("fresh reopen mismatch");
                     receipt.addProperty("reopen_equal",true);
+                    if (items264) receipt.addProperty("components_264", true);
                     if (!nestedRetest) { finish(mc,null); return; }
                     mc.gui.setScreen(null);
                     signPos = mc.player.blockPosition().offset(2, 0, 0);
@@ -123,6 +128,21 @@ public final class MatrixSmoke {
                     });
                     phase = 7;
                     return;
+                }
+                if (!receipt.has("component_gates")) {
+                    boolean wants264 = net.minecraft.SharedConstants.getCurrentVersion().name().equals("26.4");
+                    boolean visible = eval("""
+                        editorItemFeature('tooltipSplitLines') && editorItemFeature('dispenseBehavior')
+                        && !!CIDX.dispense_behavior
+                        && CIDX.tooltip_display.schema.f.some(function (f) { return f.k === 'split_lines'; })
+                        """).getAsBoolean();
+                    boolean hidden = eval("""
+                        !editorItemFeature('tooltipSplitLines') && !editorItemFeature('dispenseBehavior')
+                        && !CIDX.dispense_behavior
+                        && !CIDX.tooltip_display.schema.f.some(function (f) { return f.k === 'split_lines'; })
+                        """).getAsBoolean();
+                    if (wants264 ? !visible : !hidden) throw new IllegalStateException("Wrong item feature visibility");
+                    receipt.addProperty("component_gates", true);
                 }
                 receipt.addProperty("editor_opened",true);
                 if (!receipt.has("creative_combat_checked")) {
@@ -156,6 +176,7 @@ public final class MatrixSmoke {
                     phase = 13;
                     return;
                 }
+                if (items264 && !componentEdits(mc)) return;
                 var wire=StackCodec.snapshot(expected,mc.level.registryAccess(),eval("oriel.data.stack.slot").getAsJsonObject(),"");wire.addProperty("requestId","matrix-smoke");
                 eval("var matrixResult=null;oriel.on('patch',function(p){if(p.key==='result')matrixResult=p.value;});oriel.send('apply',"+wire+");true");phase=3;return;
             }
@@ -208,7 +229,7 @@ public final class MatrixSmoke {
                 if(!ItemStack.matches(expected,saved.join()))throw new IllegalStateException("server inventory mismatch");
                 receipt.addProperty("server_equal",true);mc.gui.setScreen(null);phase=5;return;
             }
-            if(phase==5){open(mc);phase=6;return;}
+            if(phase==5){open(mc);reopenedAt=System.nanoTime();phase=6;return;}
             if (phase == 7 && setup.isDone()) {
                 setup.join(); openSign(); phase = 8; return;
             }
@@ -265,6 +286,48 @@ public final class MatrixSmoke {
             }
         } catch(Throwable error){error.printStackTrace();finish(mc,error);}
     }
+    private static boolean componentEdits(Minecraft mc) throws Exception {
+        var registries = mc.level.registryAccess();
+        var options = eval("Reg.options('dispense_behavior') || null");
+        if (options.isJsonNull()) return false;
+        String chosen = "minecraft:default_projectile";
+        if (options.getAsJsonArray().asList().stream().noneMatch(row -> row.getAsJsonObject().get("v").getAsString().equals(chosen)))
+            throw new IllegalStateException("Live DISPENSE_BEHAVIOR list is missing " + chosen);
+        var edited = eval("""
+            (function () {
+              var tooltip = CARDS.tooltip();
+              tooltip.body.querySelectorAll('.k-toggle')[1].dispatchEvent(new Event('click'));
+              var card = CARDS.dispenseBehavior();
+              card.body.querySelector('.rs-field .k-btn').dispatchEvent(new Event('click'));
+              var modal = $('modal'), input = modal.querySelector('.addtop input');
+              if (!input) throw Error('missing dispenser ID input');
+              modal.querySelector('[data-full="minecraft:default_projectile"]').dispatchEvent(new Event('click'));
+              modal.querySelector('.k-btn.pri').dispatchEvent(new Event('click'));
+              var doc = Store.doc();
+              return doc.comps.tooltip_display.split_lines === false
+                && doc.comps.dispense_behavior === 'minecraft:default_projectile';
+            })()
+            """);
+        if (!edited.getAsBoolean()) throw new IllegalStateException("Tooltip switch did not write split_lines");
+        var draft = StackCodec.snapshot(expected, registries, new JsonObject(), "");
+        var components = draft.getAsJsonObject("comps");
+        components.add("tooltip_display", JsonParser.parseString("{\"split_lines\":false}"));
+        components.addProperty("dispense_behavior", chosen);
+        expected = StackCodec.decode(draft, registries);
+        for (String fixture : List.of(
+                "id:'minecraft:ice_ball'",
+                "id:'minecraft:potion',components:{'minecraft:potion_contents':{potion:'minecraft:freezing'}}",
+                "id:'minecraft:music_disc_flurry'",
+                "id:'minecraft:stone',components:{'minecraft:dispense_behavior':[]}")) {
+            var stack = ItemStack.CODEC.parse(registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE),
+                    net.minecraft.nbt.TagParser.parseCompoundFully("{" + fixture + ",count:1}")).getOrThrow();
+            var snap = StackCodec.snapshot(stack, registries, new JsonObject(), "");
+            if (!ItemStack.matches(stack, StackCodec.decode(snap, registries))) throw new IllegalStateException("26.4 fixture round trip: " + fixture);
+        }
+        receipt.addProperty("dispenser_catalog_size", options.getAsJsonArray().size());
+        return true;
+    }
+
     private static void openSign() throws Exception {
         var pos = new JsonObject();
         pos.addProperty("x", signPos.getX()); pos.addProperty("y", signPos.getY()); pos.addProperty("z", signPos.getZ());

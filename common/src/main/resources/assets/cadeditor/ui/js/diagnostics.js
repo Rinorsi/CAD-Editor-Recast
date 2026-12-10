@@ -1,6 +1,6 @@
 /* Always-on failure reporting. No document/request snapshots; exception text may quote invalid input. */
 var EditorDiag = (function () {
-  var sites = {}, count = 0, booted = false;
+  var sites = {}, count = 0, booted = false, scriptAt = Date.now();
   function send(channel, data) {
     try {
       if (typeof oriel !== 'undefined' && oriel.send) return oriel.send(channel, data) !== false;
@@ -22,7 +22,13 @@ var EditorDiag = (function () {
     send('log', { level: level, msg: '[CAD-Editor-UI] site=' + site + ' ' + name + ': ' + message.substring(0, 550) +
       (skipped ? ' repeated=' + skipped : '') + (stack ? ' stack=' + stack : '') });
   }
+  send('editor_ready', {phase:'scripts_start'});
   return {
+    scriptGroup: function (name) {
+      var now = Date.now();
+      send('editor_ready', {phase:'work',stage:name,state:'end',elapsedMs:now-scriptAt});
+      scriptAt = now;
+    },
     phase: function (site, fn) {
       var at = Date.now();
       send('editor_ready', {phase:'work',stage:site,state:'begin'});

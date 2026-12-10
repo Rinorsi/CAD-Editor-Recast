@@ -217,7 +217,8 @@ for (const i of present) {
 const kc = {}; for (const k of Object.values(ikind)) kc[k] = (kc[k] || 0) + 1;
 console.log('kinds', JSON.stringify(kc));
 
-const data = { version: V, cats: CATS, comps, enchants, attrs, effects, items, pt, ipt, ikind, iname, iblk, L };
+const itemFeatures = { splitLines: { t: 'bool' }, dispenseBehavior: { t: 'str', reg: 'dispense_behavior' } };
+const data = { version: V, cats: CATS, comps, enchants, attrs, effects, items, pt, ipt, ikind, iname, iblk, L, itemFeatures };
 const outDir = path.join(root, 'common/src/main/resources/assets/cadeditor/ui/js');
 fs.mkdirSync(outDir, { recursive: true });
 const text = '// 自动生成：node tools/gen-ui-data.mjs。勿手改。\nvar EDATA = ' + JSON.stringify(data) + ';\n';

@@ -190,7 +190,41 @@ CARDS.tooltip = function () {
     chips.appendChild(more);
   }
   paint();
-  card.body.appendChild(tg.el); card.body.appendChild(fieldRow(I18n.t("cadeditor.ui.cards1.cf1206fa7f"), chips, I18n.t("cadeditor.ui.cards1.ea5c3c28b1")));
+  card.body.appendChild(tg.el);
+  if (editorItemFeature('tooltipSplitLines')) {
+    card.body.appendChild(kToggle(v.split_lines !== false, function (on) {
+      if (!editorItemFeature('tooltipSplitLines')) return;
+      if (on) delete v.split_lines; else v.split_lines = false;
+      save();
+    }, I18n.t('cadeditor.ui.cards1.tooltip_split_lines')).el);
+  }
+  card.body.appendChild(fieldRow(I18n.t("cadeditor.ui.cards1.cf1206fa7f"), chips, I18n.t("cadeditor.ui.cards1.ea5c3c28b1")));
+  return card;
+};
+
+function dispenseBehaviorControl(value, commit, isCurrent) {
+  if (value != null && typeof value !== 'string') {
+    return h('div', {}, [
+      kHint(I18n.t('cadeditor.ui.cards1.dispense_behavior_inline')),
+      kBtn(I18n.t('cadeditor.ui.cards1.dispense_behavior_snbt'), function () { openAdvanced('snbt'); }, { icon: 'edit' })
+    ]);
+  }
+  return kRegSelect({ reg: 'dispense_behavior', value: value,
+    title: I18n.t('cadeditor.ui.cards1.dispense_behavior'), onChange: function (id) {
+      if (editorItemFeature('dispenseBehavior') && isCurrent() && id) commit(Reg.full(id));
+    }
+  }).el;
+}
+CARDS.dispenseBehavior = function () {
+  if (!editorItemFeature('dispenseBehavior')) return null;
+  var cid = 'dispense_behavior', doc = Ctx.doc(), value = Ctx.get(cid), meta = CIDX[cid];
+  var inline = value != null && typeof value !== 'string';
+  var card = kCard({ id: 'auto-' + cid, icon: 'grid', title: meta.name, desc: meta.desc, comps: inline ? [] : [cid] }, Ctx);
+  card.body.appendChild(dispenseBehaviorControl(value, function (id) {
+    Ctx.setSmart(cid, id, { label: meta.name });
+  }, function () {
+    return Ctx.doc() === doc && (Ctx.get(cid) == null || typeof Ctx.get(cid) === 'string');
+  }));
   return card;
 };
 

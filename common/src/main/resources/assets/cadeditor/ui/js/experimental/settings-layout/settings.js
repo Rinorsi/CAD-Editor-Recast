@@ -256,16 +256,17 @@ function settingsSortFavorites(body, entries, renderEntry) {
   });
   kSortable(list, { holdMs: 240, onMove: saveOrder });
 }
-function drawItemSettings(body) {
+function drawItemSettings(body, tab) {
   if (!body) return;
   var state = settingsState(), top = body.scrollTop, kind = kindOfItem(Store.doc().id);
   var favorites = settingsFavoriteKeys(), favoriteView = state.filter === 'favorites';
-  var entries = itemSettingEntries(kind).filter(function (e) { return settingsShowEntry(e,state,favorites); });
+  tab = tab || tabsOfKind(kind)[0];
+  var entries = (tab.settingsEntries || itemSettingEntries(kind)).filter(function (e) { return settingsShowEntry(e,state,favorites); });
   /* Current view lists what the item has; features it lacks live behind the add button. */
   var hideMissing = !state.query && state.filter === 'current', hidden = 0;
   if (hideMissing) entries = entries.filter(function (e) { if (settingsIsMissing(e)) { hidden++; return false; } return true; });
   clear(body); body.classList.add('settings-body'); state.sections = []; state.cards = []; state.world = false;
-  UI.page = {tab:tabsOfKind(kind)[0],cards:state.cards};
+  UI.page = {tab:tab,cards:state.cards};
   function renderEntry(section, e) {
     if (e.content) {
       var icon = settingsFavoriteOverlay(h('div', { class:'k-cico' }, [uiIcon(settingsGroup(e.group).icon, 16)]), e.key);
@@ -294,12 +295,15 @@ function drawItemSettings(body) {
   });
   if (!state.sections.length) body.appendChild(xEmpty(I18n.t(favoriteView && !state.query ? 'cadeditor.ui.settings.favorites_empty' : 'cadeditor.ui.settings.empty')));
   if (hidden) body.appendChild(h('div',{class:'setting-more'},[kBtn(I18n.t('cadeditor.ui.settings.add') + ' · ' + hidden,openAddSetting,{icon:'plus'})]));
-  settingsNav(); settingsUpdateLocation();
+  settingsNav();
   body.scrollTop = state.query ? 0 : top;
   if (state.target) { var target = state.target; state.target = null; setTimeout(function () { if (target.parentNode) settingsJump(target,body); },0); }
   state.reveal = null;
   if (!body._settingScroll) { body._settingScroll = true; body.addEventListener('scroll',settingsUpdateLocation); }
   decorate(); paintProblems();
+  requestAnimationFrame(function () {
+    if ($('edbody') === body && UI.page && UI.page.tab === tab) settingsUpdateLocation();
+  });
 }
 function settingsWorldParts() {
   var w = WE.w, parts = [];

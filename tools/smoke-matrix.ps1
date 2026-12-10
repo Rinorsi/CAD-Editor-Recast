@@ -1,7 +1,13 @@
-param([string[]]$Targets=@('fabric:26.2','fabric:26.3','fabric:26.4','neoforge:26.1','neoforge:26.2','neoforge:26.3','neoforge:26.4'),[string]$World,[switch]$UiRetest)
+param([string[]]$Targets=@('fabric:26.2','fabric:26.3','fabric:26.4','neoforge:26.1','neoforge:26.2','neoforge:26.3','neoforge:26.4'),[string]$World,[switch]$UiRetest,[switch]$Items264)
 $ErrorActionPreference='Stop'
 $Root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$Workspace=[IO.Path]::GetFullPath((Join-Path $Root '../Oriel-UI-Workspace'))
+$Workspace=$null
+for($Parent=[IO.Directory]::GetParent($Root); $null -ne $Parent; $Parent=$Parent.Parent){
+    $Candidate=Join-Path $Parent.FullName 'Oriel-UI-Workspace'
+    if(Test-Path -LiteralPath (Join-Path $Candidate 'tools/new-day.sh') -PathType Leaf){$Workspace=$Candidate;break}
+    if($Parent.Name -eq 'Oriel-UI-Workspace' -and (Test-Path -LiteralPath (Join-Path $Parent.FullName 'tools/new-day.sh') -PathType Leaf)){$Workspace=$Parent.FullName;break}
+}
+if(!$Workspace){throw 'Cannot find Oriel-UI-Workspace'}
 $Day=Get-Date -Format 'yyyy-MM-dd'
 $Out=Join-Path $Workspace ('daily/'+$Day+'/logs/editor-smoke-'+(Get-Date -Format 'HHmmss'))
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -19,6 +25,7 @@ foreach($Target in $Targets){
     if($UiRetest){
         New-Item -ItemType File -Path (Join-Path $Run 'editor-ui-retest'),(Join-Path $Run 'editor-slot-retest') | Out-Null
     }
+    if($Items264){New-Item -ItemType File -Path (Join-Path $Run 'editor-items-264') | Out-Null}
     [IO.File]::WriteAllLines((Join-Path $Run 'options.txt'),@('pauseOnLostFocus:false','fullscreen:false','overrideWidth:1280','overrideHeight:800','guiScale:2','narrator:0','soundCategory_master:0'),[Text.UTF8Encoding]::new($false))
     $Info=[Diagnostics.ProcessStartInfo]::new()
     $Info.FileName=$env:ComSpec
@@ -53,7 +60,8 @@ foreach($Target in $Targets){
     $ReceiptPath=Join-Path $Run 'matrix-smoke.json';$Receipt=$null
     if(Test-Path -LiteralPath $ReceiptPath){Copy-Item -LiteralPath $ReceiptPath -Destination $Evidence;$Receipt=Get-Content -LiteralPath $ReceiptPath -Raw | ConvertFrom-Json}
     $UiPass=!$UiRetest -or ($Receipt.slot_drag_and_undo -eq $true -and $Receipt.nested_cancel_commit_undo_redo -eq $true -and $Receipt.sign_server_equal -eq $true -and $Receipt.sign_reopen_equal -eq $true)
-    $Result=[ordered]@{target=$Target;status=if(!$TimedOut -and $Process.ExitCode -eq 0 -and $Receipt.status -eq 'PASSED' -and $UiPass){'PASSED'}else{'FAILED'};exitCode=$Process.ExitCode;timeout=$TimedOut;uiRetest=[bool]$UiRetest;run=$Run;evidence=$Evidence}
+    $ItemsPass=!$Items264 -or $Receipt.components_264 -eq $true
+    $Result=[ordered]@{target=$Target;status=if(!$TimedOut -and $Process.ExitCode -eq 0 -and $Receipt.status -eq 'PASSED' -and $UiPass -and $ItemsPass){'PASSED'}else{'FAILED'};exitCode=$Process.ExitCode;timeout=$TimedOut;uiRetest=[bool]$UiRetest;run=$Run;evidence=$Evidence}
     $Results+=$Result;$Results | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $Out 'results.json')
     Write-Output ($Target+' '+$Result.status+' '+$Evidence)
 }

@@ -5,6 +5,15 @@ var I18n = (function () {
   var requestedLocale = normalize(data.uiLocale || 'zh_cn');
   var locale = EditorCatalogs[requestedLocale] ? requestedLocale : 'en_us', forced = null;
   var overrides = data.uiTranslations || {};
+  var loaded = Object.create(null);
+  function catalog(language) {
+    if (!Object.prototype.hasOwnProperty.call(EditorCatalogs, language)) language = 'en_us';
+    if (!loaded[language]) {
+      var source = EditorCatalogs[language];
+      loaded[language] = typeof source === 'string' ? JSON.parse(source) : source;
+    }
+    return loaded[language];
+  }
   function normalize(value) { var code = String(value).replace(/-/g, '_').toLowerCase(); return /^[a-z0-9_]{2,32}$/.test(code) ? code : 'en_us'; }
   function format(template, args) {
     var sequential = 0;
@@ -15,10 +24,11 @@ var I18n = (function () {
     });
   }
   function text(language, key, args, useOverrides) {
-    var map = EditorCatalogs[language] || EditorCatalogs.en_us;
-    var template = useOverrides && typeof overrides[key] === 'string' ? overrides[key] : map[key];
-    if (template === undefined) template = EditorCatalogs.en_us[key];
-    return format(template === undefined ? key : template, args);
+    var index = typeof EditorCatalogIndexes !== 'undefined' ? EditorCatalogIndexes[key] : key;
+    var template = useOverrides && typeof overrides[key] === 'string' ? overrides[key] : catalog(language)[index];
+    if (template == null) template = catalog('en_us')[index];
+    if (typeof template !== 'string') return key;
+    return template.indexOf('%') < 0 ? template : format(template, args);
   }
   var api = {
     locale: locale, requestedLocale: requestedLocale, normalize: normalize, format: format,

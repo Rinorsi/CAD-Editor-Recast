@@ -11,7 +11,7 @@ final class EditorPageTrace {
     private final EditorUiLog log;
     private final LongSupplier clock;
     private final long started;
-    private boolean boot, frame;
+    private boolean scripts, boot, frame;
     private String workStage;
     private boolean working;
 
@@ -26,7 +26,8 @@ final class EditorPageTrace {
         if (phase == null || !phase.isJsonPrimitive() || !phase.getAsJsonPrimitive().isString()) return;
         String stage = phase.getAsString();
         if (stage.equals("work")) { work(object); return; }
-        if (stage.equals("boot")) { if (boot) return; boot = true; }
+        if (stage.equals("scripts_start")) { if (scripts) return; scripts = true; }
+        else if (stage.equals("boot")) { if (boot) return; boot = true; }
         else if (stage.equals("first_frame_callback")) { if (!boot || frame) return; frame = true; }
         else return;
         double elapsed = Math.max(0, clock.getAsLong() - started) / 1_000_000.0;

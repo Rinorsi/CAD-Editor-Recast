@@ -350,6 +350,7 @@ function varEntityIcon(cid, v) {
 /* 通用卡片：按组件的数据结构自动生成表单。一行 = 标题 + 右侧开关；打开开关才展开设置 */
 CARDS.auto = function (cid) {
   if (cid === 'use_effects') return CARDS.useEffects();
+  if (cid === 'dispense_behavior') return CARDS.dispenseBehavior();
   var c = CIDX[cid]; if (!c) return null;
   var unit = c.schema && c.schema.t === 'unit';
   var headK = HEAD_AUTO[cid] ? 'body' : scalarHead(c.schema);

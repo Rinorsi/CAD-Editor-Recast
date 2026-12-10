@@ -10,6 +10,7 @@ const messages = [], frames = [];
 const context = vm.createContext({ Date: { now: () => now }, requestAnimationFrame: fn => frames.push(fn),
   oriel: { send: (channel, value) => { messages.push([channel, value]); return true; } } });
 vm.runInContext(source, context);
+assert.equal(messages.shift()[1].phase, 'scripts_start');
 context.EditorDiag.error('render', { name: 'TypeError', message: 'fixture', stack: 'at render (screens.js:1)' });
 assert.equal(messages.length, 1);
 assert.equal(messages[0][1].level, 'error');

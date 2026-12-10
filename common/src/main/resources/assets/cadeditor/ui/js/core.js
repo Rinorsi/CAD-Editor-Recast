@@ -28,7 +28,20 @@ function numLabel(n) { n = nbtNumberValue(n); return isNaN(n) ? 'NaN' : n === In
 /* 物品是否存在：实时注册表优先（含模组），没有宿主时用内置清单 */
 function knownItem(id) { return typeof Reg !== 'undefined' && !Reg.preview() ? Reg.entryState('item', id) === true : !!ITEMSET[shortId(id)]; }
 var CIDX = {}, ENIDX = {}, ATIDX = {}, EFIDX = {}, ITEMSET = {};
+function editorItemFeature(name) {
+  return typeof oriel !== 'undefined' && oriel.data && oriel.data.itemFeatures && oriel.data.itemFeatures[name] === true;
+}
 EDATA.comps.forEach(function (c) { CIDX[c.id] = c; });
+if (editorItemFeature('tooltipSplitLines')) CIDX.tooltip_display.schema.f.push({
+  k: 'split_lines', s: EDATA.itemFeatures.splitLines, df: true, d: I18n.t('cadeditor.ui.cards1.tooltip_split_lines')
+});
+if (editorItemFeature('dispenseBehavior')) {
+  var dispenseMeta = {
+    id: 'dispense_behavior', name: I18n.t('cadeditor.ui.cards1.dispense_behavior'),
+    cat: 'use', desc: I18n.t('cadeditor.ui.cards1.dispense_behavior_desc'), schema: EDATA.itemFeatures.dispenseBehavior
+  };
+  EDATA.comps.push(dispenseMeta); CIDX[dispenseMeta.id] = dispenseMeta;
+}
 EDATA.enchants.forEach(function (e) { ENIDX[e.id] = e; });
 EDATA.attrs.forEach(function (a) { ATIDX[a.id] = a; });
 EDATA.effects.forEach(function (e) { EFIDX[e.id] = e; });
@@ -40,6 +53,7 @@ function registerLiveComps(entries) {
   (entries || []).forEach(function (e) {
     if (!e || !e.id) return;
     var id = shortId(e.id); if (CIDX[id]) return;
+    if (id === 'dispense_behavior' && !editorItemFeature('dispenseBehavior')) return;
     var ns = e.id.indexOf(':') > 0 ? e.id.split(':')[0] : 'minecraft';
     if (!EDATA.cats.some(function (k) { return k.id === 'live'; })) EDATA.cats.push({ id: 'live', name: I18n.t("cadeditor.ui.core.1a44af9043"), icon: 'grid' });
     var c = { id: id, name: e.name && e.name !== e.id ? e.name : humanId(id.indexOf(':') > 0 ? id.split(':')[1] : id), cat: 'live', live: true,

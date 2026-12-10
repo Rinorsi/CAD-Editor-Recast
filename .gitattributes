@@ -3,5 +3,6 @@
 *.sh text eol=lf
 *.patch text eol=lf whitespace=-blank-at-eol
 gradlew text eol=lf
+common/src/main/resources/assets/cadeditor/ui/js/i18n-catalogs.js text eol=lf
 *.png binary
 *.jar binary
