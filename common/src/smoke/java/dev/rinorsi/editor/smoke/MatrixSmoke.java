@@ -10,10 +10,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.*;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.GameType;
@@ -347,7 +348,8 @@ public final class MatrixSmoke {
                 spawnedEntity = server.submit(() -> {
                     var player = server.getPlayerList().getPlayer(playerId);
                     var level = player.level();
-                    var stand = EntityType.ARMOR_STAND.create(level, EntitySpawnReason.COMMAND);
+                    var type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse("minecraft:armor_stand")).orElseThrow();
+                    var stand = type.create(level, EntitySpawnReason.COMMAND);
                     stand.setPos(player.position().add(1, 0, 0));
                     if (!level.addFreshEntity(stand)) throw new IllegalStateException("Smoke armor stand did not spawn");
                     return stand.getId();
