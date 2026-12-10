@@ -971,7 +971,7 @@ function hostTipRestoreNameObjects(runs, original) {
 function paintHostTip(box, r, originalName) {
   clear(box);
   box.classList.add('k-mctext');
-  box.classList.toggle('no-split-lines', r.split_lines === false);
+  box.classList.toggle('no-split-lines', editorItemFeature('tooltipSplitLines') && r.split_lines === false);
   if (!r.lines || !r.lines.length) { box.appendChild(h('div', { class: 'tl', style: 'color:#888', text: I18n.t("cadeditor.ui.screens.3ea6cd5036") })); return; }
   r.lines.forEach(function (runs, index) {
     var el = h('div', { class: 'tl' });
@@ -1014,17 +1014,27 @@ function buildTooltip(d, adv, view) {
   }
   function local() { show(buildTooltipLocal(d, adv)); }
   var originalName = nameRuns(d), last = HostTip.last[view];
-  if (last && HostTip.supported === true && !originalName.runs.some(function (run) { return tcObjKind(run._object) === 'player'; })) { box = h('div', { class: 'ed-tip' }); paintHostTip(box, last); show(box); } else local();
-  HostTip.request(view, hostTipStack(d), adv, function (r) {
+  if (last && HostTip.supported === true && !originalName.runs.some(function (run) { return tcObjKind(run._object) === 'player'; })) {
+    box = h('div', { class: 'ed-tip' });
+    paintHostTip(box, last);
+    box.classList.toggle('no-split-lines', tooltipDoesNotWrap(effectiveView(d).tooltip_display));
+    show(box);
+  } else local();
+  var requested = HostTip.request(view, hostTipStack(d), adv, function (r) {
     if (r.fallback) { local(); return; }
     var b = h('div', { class: 'ed-tip' }); paintHostTip(b, r, originalName); show(b);
     try { fitTip(); } catch (e) {}
   });
+  if (!requested && box) local();
   return wrap;
+}
+function tooltipDoesNotWrap(display) {
+  return editorItemFeature('tooltipSplitLines') && !!display && display.split_lines === false;
 }
 function buildTooltipLocal(d, adv) {
   var eff = effectiveView(d), box = h('div', { class: 'ed-tip' });
   var hid = eff.tooltip_display || {}, hidden = hid.hidden_components || [];
+  box.classList.toggle('no-split-lines', tooltipDoesNotWrap(hid));
   if (hid.hide_tooltip) { box.appendChild(h('div', { class: 'tl', style: 'color:#888', text: I18n.t("cadeditor.ui.screens.3ea6cd5036") })); return box; }
   function line(t, color, extra) { box.appendChild(h('div', { class: 'tl' + (extra ? ' ' + extra : ''), style: 'color:' + color, text: t })); }
   var nr = nameRuns(d), nl = h('div', { class: 'tl' }); renderRuns(nl, nr.base, nr.runs, { color: rarityHex(d), italic: eff.custom_name !== undefined }); box.appendChild(nl);
@@ -1194,24 +1204,33 @@ function openAddSetting() {
   var win = modalShell({ icon: 'plus', title: I18n.t("cadeditor.ui.screens.e0f4860f6c"), sub: I18n.t("cadeditor.ui.screens.a351ecd609"), cls: 'addwin', body: h('div', { class: 'addbody' }, [cats, h('div', { class: 'addmain' }, [h('div', { class: 'addtop' }, [sbox.el]), list])]) });
   paintCats(); paint(); openModal(win, true); windowify(win, 'add'); q.focus();
 }
-/* 把一个组件加到物品上，然后跳到能编辑它的那一页 */
-function addSetting(cid) {
-  var d = Store.doc(), kind = kindOfItem(d.id), c = CIDX[cid];
+function addItemComponent(cid, reveal) {
+  var d = Store.doc(), c = CIDX[cid];
+  if (!c) return;
+  var label = I18n.t("cadeditor.ui.screens.a096166f25", (c.name));
   if (cid === 'dispense_behavior') {
     if (!editorItemFeature('dispenseBehavior')) return;
     var previous = effectiveView(d)[cid];
     if (previous != null && typeof previous !== 'string') { openAdvanced('snbt'); return; }
     openRegPick({ reg: cid, current: previous, title: c.name, onPick: function (id) {
       var current = effectiveView(d)[cid];
-      if (editorItemFeature('dispenseBehavior') && Store.doc() === d && (current == null || typeof current === 'string') && id)
-        Store.set(cid, Reg.full(id), { structural: true, label: c.name });
+      if (editorItemFeature('dispenseBehavior') && Store.doc() === d && (current == null || typeof current === 'string') && id) {
+        Store.set(cid, Reg.full(id), { structural: true, label: label });
+        reveal();
+      }
     } });
     return;
   }
-  if (effectiveView(d)[cid] === undefined) Store.set(cid, defaultFor(c.schema), { structural: true, label: I18n.t("cadeditor.ui.screens.a096166f25", (c.name)) });
-  var tabs = tabsOfKind(kind), at = tabs.filter(function (t) { return t.cards.some(function (k) { return cardComps(k).indexOf(cid) >= 0; }); })[0];
-  UI.tab = (at || tabs[tabs.length - 1]).id; drawTabbar(); drawTabBody();
-  toast(I18n.t("cadeditor.ui.screens.89b86c31c1", (c.name)), 'ok');
+  if (effectiveView(d)[cid] === undefined) Store.set(cid, defaultFor(c.schema), { structural: true, label: label });
+  reveal();
+}
+/* 把一个组件加到物品上，然后跳到能编辑它的那一页 */
+function addSetting(cid) {
+  addItemComponent(cid, function () {
+    var tabs = tabsOfKind(kindOfItem(Store.doc().id)), at = tabs.filter(function (t) { return t.cards.some(function (k) { return cardComps(k).indexOf(cid) >= 0; }); })[0];
+    UI.tab = (at || tabs[tabs.length - 1]).id; drawTabbar(); drawTabBody();
+    toast(I18n.t("cadeditor.ui.screens.89b86c31c1", (CIDX[cid].name)), 'ok');
+  });
 }
 function advAll(host) {
   var d = Store.doc(), wrap = h('div', { class: 'adv' }), left = h('div', { class: 'adv-l' }), right = h('div', { class: 'adv-r' });
@@ -1233,14 +1252,22 @@ function drawAdvForm(host) {
   clear(host); var d = Store.doc(), cid = UI.advSel, c = cid && CIDX[cid];
   if (!c) { host.appendChild(h('div', { class: 'k-empty', text: I18n.t("cadeditor.ui.screens.c36772006a") })); return; }
   var it = intentOf(d, cid), proto = protoOf(d.id)[cid];
-  var head = h('div', { class: 'ed-fhead' }, [h('div', { class: 'ttl' }, [h('div', {}, [h('div', { class: 'z', text: c.name }), h('div', { class: 'id', text: 'minecraft:' + cid })])]),
-    kSeg([{ v: 'inherit', label: proto !== undefined ? I18n.t("cadeditor.ui.screens.0ac766509b") : I18n.t("cadeditor.ui.common.unset") }, { v: 'set', label: I18n.t("cadeditor.ui.screens.4ce4c98eb2") }, { v: 'remove', label: I18n.t("cadeditor.ui.cards1.6135d4159e") }], it, function (v) {
-      if (v === 'set') { var val = d.comps[cid] !== undefined ? d.comps[cid] : (proto !== undefined ? clone(proto) : defaultFor(c.schema)); Store.set(cid, val, { structural: true, label: I18n.t("cadeditor.ui.screens.9c84ed99cb", (c.name)) }); }
-      else if (v === 'inherit') Store.inherit(cid); else Store.remove(cid);
-    }).el]);
+  var head = h('div', { class: 'ed-fhead' }, [h('div', { class: 'ttl' }, [h('div', {}, [h('div', { class: 'z', text: c.name }), h('div', { class: 'id', text: 'minecraft:' + cid })])])]);
   host.appendChild(head); host.appendChild(h('div', { class: 'ed-desc', text: c.desc + (c.app ? ' — ' + c.app : '') }));
   if (c.note) host.appendChild(h('div', { class: 'ed-note', text: c.note }));
   var body = h('div', { class: 'ed-fbody' });
+  var value = effectiveView(d)[cid];
+  if (cid === 'dispense_behavior' && Array.isArray(value)) {
+    body.appendChild(dispenseBehaviorReadOnly());
+    host.appendChild(body);
+    return;
+  }
+  head.appendChild(
+    kSeg([{ v: 'inherit', label: proto !== undefined ? I18n.t("cadeditor.ui.screens.0ac766509b") : I18n.t("cadeditor.ui.common.unset") }, { v: 'set', label: I18n.t("cadeditor.ui.screens.4ce4c98eb2") }, { v: 'remove', label: I18n.t("cadeditor.ui.cards1.6135d4159e") }], it, function (v) {
+      if (v === 'set' && cid === 'dispense_behavior' && value === undefined && proto === undefined) { addItemComponent(cid, function () {}); return; }
+      if (v === 'set') { var val = d.comps[cid] !== undefined ? d.comps[cid] : (proto !== undefined ? clone(proto) : defaultFor(c.schema)); Store.set(cid, val, { structural: true, label: I18n.t("cadeditor.ui.screens.9c84ed99cb", (c.name)) }); }
+      else if (v === 'inherit') Store.inherit(cid); else Store.remove(cid);
+    }).el);
   if (it === 'set') body.appendChild(renderComponentForm(cid, d.comps[cid], function (v, o) { Store.set(cid, v, { key: 'f-' + cid + (o && o.key ? o.key : ''), structural: false }); }, d));
   else if (it === 'remove') body.appendChild(h('div', { class: 'ed-state remove' }, [uiIcon('trash', 14), h('div', {}, [h('b', { text: I18n.t("cadeditor.ui.screens.de1c48dacb") }), h('p', { text: I18n.t("cadeditor.ui.screens.709ef7365c", (cid)) })])]));
   else { body.appendChild(h('div', { class: 'ed-state' }, [uiIcon('info', 14), h('div', {}, [h('b', { text: proto !== undefined ? I18n.t("cadeditor.ui.screens.650bfc8d31") : I18n.t("cadeditor.ui.screens.5d8c6bd818") }), h('p', { text: proto !== undefined ? I18n.t("cadeditor.ui.screens.3f19a33130") : I18n.t("cadeditor.ui.screens.1c084d54a8") })])])); if (proto !== undefined) body.appendChild(h('pre', { class: 'ed-code', text: toSnbt(proto, c.schema, true) })); }

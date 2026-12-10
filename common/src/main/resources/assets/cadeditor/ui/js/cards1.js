@@ -202,13 +202,14 @@ CARDS.tooltip = function () {
   return card;
 };
 
+function dispenseBehaviorReadOnly() {
+  return h('div', {}, [
+    kHint(I18n.t('cadeditor.ui.cards1.dispense_behavior_inline')),
+    kBtn(I18n.t('cadeditor.ui.cards1.dispense_behavior_snbt'), function () { openAdvanced('snbt'); }, { icon: 'edit' })
+  ]);
+}
 function dispenseBehaviorControl(value, commit, isCurrent) {
-  if (value != null && typeof value !== 'string') {
-    return h('div', {}, [
-      kHint(I18n.t('cadeditor.ui.cards1.dispense_behavior_inline')),
-      kBtn(I18n.t('cadeditor.ui.cards1.dispense_behavior_snbt'), function () { openAdvanced('snbt'); }, { icon: 'edit' })
-    ]);
-  }
+  if (value != null && typeof value !== 'string') return dispenseBehaviorReadOnly();
   return kRegSelect({ reg: 'dispense_behavior', value: value,
     title: I18n.t('cadeditor.ui.cards1.dispense_behavior'), onChange: function (id) {
       if (editorItemFeature('dispenseBehavior') && isCurrent() && id) commit(Reg.full(id));

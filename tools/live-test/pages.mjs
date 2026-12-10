@@ -117,12 +117,8 @@ function knownWarning(entry) {
     const properties = {'editor.css': 'resize: none', 'js/experimental/settings-layout/layout.css': 'resize: none', 'rich-text.css': 'text-decoration-style: dotted'};
     if (Object.hasOwn(properties, file) && detail === "warning [unknown-property] Invalid declaration '" + properties[file] + "' (not a supported property)") return 'Oriel CSS compatibility';
   }
-  const perf = '[CAD-Editor-Recast] [CAD-Editor-Perf] page=cadeditor:ui/index.html stage=';
-  if (message.startsWith(perf) && /^(first_frame_callback|boot) load_ms=[0-9]+(?:[.][0-9]+)? slow=true$/.test(message.slice(perf.length))) return 'Slow page load';
-  const world = '[CAD-Editor-Recast] [物品工坊阶段] 结束：打开方块、实体或玩家页面；stage=boot.world；耗时=';
-  if (message.startsWith(world) && /^[0-9]+ms$/.test(message.slice(world.length))) return 'Slow world setup';
-  const render = '[CAD-Editor-Recast] [物品工坊阶段] 结束：绘制物品编辑界面；stage=item.render；耗时=';
-  if (message.startsWith(render) && /^[0-9]+ms$/.test(message.slice(render.length))) return 'Slow item render';
+  const perf = '[CAD-Editor-Recast] [CAD-Editor-Perf] page=cadeditor:ui/index.html status=ready ';
+  if (message.startsWith(perf) && /^scripts_start_ms=[\d.]+ boot_ms=[\d.]+ first_frame_callback_ms=[\d.]+ slow=true stages_ms=\{[^}]*\}$/.test(message.slice(perf.length))) return 'Slow page load';
   return null;
 }
 function previewPixels(path, box) {

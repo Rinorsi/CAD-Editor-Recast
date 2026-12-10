@@ -31,7 +31,7 @@ export async function runDiagnosticsDebug({out, config, request, delay}) {
   const navigation = await open();
   await pageReady(condition);
   assert.equal(await js('Prefs.get("debug",false)'), false, 'ordinary default settings');
-  await until(() => markers(log().slice(before)).some(l=>l.includes('stage=first_frame_callback')), name+' load markers');
+  await until(() => markers(log().slice(before)).some(l=>l.includes('status=ready')), name+' load summary');
   const token = 'owned-diagnostic-fixture-' + name;
   const observation = await js('(function(){var token='+JSON.stringify(token)+';var sends=[],orig=oriel.send;oriel.send=function(c,p){sends.push({channel:c,payload:p});return orig.apply(this,arguments);};var off=Reg.on(function(){throw new Error(token+":registry");});var sub={f:function(){throw new Error(token+":validation");}};Valid.subs.push(sub);try{for(var i=0;i<8;i++){Reg.flush();Valid.fire();}EditorDiag.ready();EditorDiag.ready();}finally{off();Valid.subs=Valid.subs.filter(function(s){return s!==sub;});oriel.send=orig;}return {sends:sends,debug:Prefs.get("debug",false),mode:VaultOnly?"vault":(WE.w?(WE.w.player?"player":WE.w.kind):"item"),dirty:WE.w?weDirty():false};})()');
   assert.equal(observation.mode, name.startsWith('item')?'item':name);
@@ -47,9 +47,10 @@ export async function runDiagnosticsDebug({out, config, request, delay}) {
   assert(lines.some(l=>l.includes('site=validation.subscriber')&&l.includes(token+':validation')&&l.includes('stack=')));
   assert(lines.every(l=>l.includes('/ERROR]')));
   const timing=markers(excerpt);
-  assert.equal(timing.length, 2, 'exactly one boot and one callback per Document');
-  for (const phase of ['boot','first_frame_callback']) assert.equal(timing.filter(l=>l.includes('stage='+phase+' ')).length,1);
-  assert(timing.every(l=>/load_ms=\d+[.]\d+/.test(l)));
+  assert.equal(timing.length, 1, 'exactly one summary per Document');
+  for (const phase of ['scripts_start','boot','first_frame_callback']) assert.match(timing[0], new RegExp(phase + '_ms=\\d+[.]\\d+'));
+  for (const stage of ['scripts.data','scripts.languages','scripts.controls','scripts.cards','boot.prefs','boot.registry'])
+    assert(timing[0].includes(stage+'='), stage+' duration is present');
   const stateAfter=await request('host','state');
   assert.equal(stateAfter.commandAttempts,stateBefore.commandAttempts,'no client commands from diagnostics');
   writeFileSync(join(out,'diagnostics-'+name+'.log'),excerpt);

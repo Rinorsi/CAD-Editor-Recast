@@ -184,10 +184,8 @@ public final class EditorClient  {
     }
 
     private void show(JsonObject item) {
-        if (openStarted != 0) {
-            EditorPageHost.perf("java.item_snapshot", System.nanoTime() - openStarted);
-            openStarted = 0;
-        }
+        long snapshotNanos = openStarted == 0 ? -1 : System.nanoTime() - openStarted;
+        openStarted = 0;
         slot = StackCodec.object(item, "slot").deepCopy();
         baseline = item.has("baseline") ? StackCodec.string(item, "baseline")
                 : EditorSessions.fingerprint(original, Minecraft.getInstance().level.registryAccess());
@@ -195,7 +193,7 @@ public final class EditorClient  {
         JsonObject data = new JsonObject();
         data.add("stack", item);
         data.add("prefs", EditorPrefs.read());
-        screen = EditorPageHost.open(PAGE, data);
+        screen = EditorPageHost.open(PAGE, data, snapshotNanos);
         EditorWriteLog.event("client.page.opened", opening, traceContext());
         commandPage = commandSession == null ? null : new CommandPage(screen.driver().document());
         OrielScreen owner = screen;

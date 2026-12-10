@@ -34,6 +34,7 @@ public final class MatrixSmoke {
     private static ItemStack input;
     private static boolean nestedRetest;
     private static boolean items264;
+    private static String componentRequestId;
     private static long reopenedAt;
     private static BlockPos signPos;
     private static CompletableFuture<Boolean> savedSign;
@@ -99,9 +100,9 @@ public final class MatrixSmoke {
                 receipt.addProperty("server_mod_channel",true);
                 nestedRetest = Files.exists(mc.gameDirectory.toPath().resolve("editor-ui-retest"));
                 items264 = Files.exists(mc.gameDirectory.toPath().resolve("editor-items-264"));
-                input = nestedRetest ? nestedStack(3) : new ItemStack(Items.DIAMOND_SWORD);
-                expected = nestedRetest ? nestedStack(5) : input.copy();
-                if (!nestedRetest) { expected.set(DataComponents.CUSTOM_NAME, Component.literal("Matrix smoke saved")); expected.set(DataComponents.DAMAGE, 7); }
+                input = items264 ? inlineStack(mc, false) : nestedRetest ? nestedStack(3) : new ItemStack(Items.DIAMOND_SWORD);
+                expected = items264 ? inlineStack(mc, true) : nestedRetest ? nestedStack(5) : input.copy();
+                if (!nestedRetest && !items264) { expected.set(DataComponents.CUSTOM_NAME, Component.literal("Matrix smoke saved")); expected.set(DataComponents.DAMAGE, 7); }
                 setup=mc.getSingleplayerServer().submit(()->{var p=mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());p.setGameMode(GameType.CREATIVE);p.getInventory().setItem(0,input.copy());p.inventoryMenu.broadcastChanges();});
                 phase=1;deadline=System.nanoTime()+90_000_000_000L;return;
             }
@@ -115,7 +116,10 @@ public final class MatrixSmoke {
                     var reopened=StackCodec.decode(eval("oriel.data.stack").getAsJsonObject(),mc.level.registryAccess());
                     if(!ItemStack.matches(expected,reopened))throw new IllegalStateException("fresh reopen mismatch");
                     receipt.addProperty("reopen_equal",true);
-                    if (items264) receipt.addProperty("components_264", true);
+                    if (items264) {
+                        checkInlineLists(mc, reopened, "reopen");
+                        receipt.addProperty("components_264", true);
+                    }
                     if (!nestedRetest) { finish(mc,null); return; }
                     mc.gui.setScreen(null);
                     signPos = mc.player.blockPosition().offset(2, 0, 0);
@@ -167,6 +171,10 @@ public final class MatrixSmoke {
                         throw new IllegalStateException("Creative combat category mismatch: " + facts);
                     receipt.addProperty("creative_combat_checked", true);
                 }
+                if (items264) {
+                    if (componentEdits(mc)) phase = 3;
+                    return;
+                }
                 if (nestedRetest) {
                     if (!Files.exists(mc.gameDirectory.toPath().resolve("editor-slot-retest"))) {
                         editNestedStack(); phase=3; return;
@@ -176,7 +184,6 @@ public final class MatrixSmoke {
                     phase = 13;
                     return;
                 }
-                if (items264 && !componentEdits(mc)) return;
                 var wire=StackCodec.snapshot(expected,mc.level.registryAccess(),eval("oriel.data.stack.slot").getAsJsonObject(),"");wire.addProperty("requestId","matrix-smoke");
                 eval("var matrixResult=null;oriel.on('patch',function(p){if(p.key==='result')matrixResult=p.value;});oriel.send('apply',"+wire+");true");phase=3;return;
             }
@@ -216,6 +223,8 @@ public final class MatrixSmoke {
             if(phase==3) {
                 var result=eval("matrixResult");if(result.isJsonNull())return;
                 if(!result.getAsJsonObject().get("status").getAsString().equals("saved"))throw new IllegalStateException("save rejected: "+result);
+                if (items264 && !componentRequestId.equals(result.getAsJsonObject().get("requestId").getAsString()))
+                    throw new IllegalStateException("Unmatched 26.4 apply receipt: " + result);
                 receipt.add("save_receipt",result);
                 if (paper) {
                     mc.gui.setScreen(null);
@@ -227,6 +236,7 @@ public final class MatrixSmoke {
             if(phase==4) {
                 if(!saved.isDone())return;
                 if(!ItemStack.matches(expected,saved.join()))throw new IllegalStateException("server inventory mismatch");
+                if (items264) checkInlineLists(mc, saved.join(), "server");
                 receipt.addProperty("server_equal",true);mc.gui.setScreen(null);phase=5;return;
             }
             if(phase==5){open(mc);reopenedAt=System.nanoTime();phase=6;return;}
@@ -295,25 +305,27 @@ public final class MatrixSmoke {
             throw new IllegalStateException("Live DISPENSE_BEHAVIOR list is missing " + chosen);
         var edited = eval("""
             (function () {
-              var tooltip = CARDS.tooltip();
-              tooltip.body.querySelectorAll('.k-toggle')[1].dispatchEvent(new Event('click'));
-              var card = CARDS.dispenseBehavior();
-              card.body.querySelector('.rs-field .k-btn').dispatchEvent(new Event('click'));
-              var modal = $('modal'), input = modal.querySelector('.addtop input');
-              if (!input) throw Error('missing dispenser ID input');
-              modal.querySelector('[data-full="minecraft:default_projectile"]').dispatchEvent(new Event('click'));
-              modal.querySelector('.k-btn.pri').dispatchEvent(new Event('click'));
-              var doc = Store.doc();
-              return doc.comps.tooltip_display.split_lines === false
-                && doc.comps.dispense_behavior === 'minecraft:default_projectile';
+              var parent = Store.doc(), row = parent.comps.container[0];
+              editNestedStack(row.item, 'Smoke', function (child) {
+                var rows = clone(parent.comps.container);
+                rows[0].item = child;
+                Ctx.setSmart('container', rows, {label:'Smoke'});
+              });
+              Store.set('custom_name', 'Nested inline saved');
+              applyToGame();
+              if (NestedItem || Store.doc() !== parent) throw Error('nested inline apply did not return to parent');
+              Store.set('custom_name', 'Root inline saved');
+              CARDS.tooltip().body.querySelectorAll('.k-toggle')[1].dispatchEvent(new Event('click'));
+              if (Store.doc().comps.tooltip_display.split_lines !== false) throw Error('tooltip switch did not stage split_lines');
+              matrixResult = null;
+              oriel.on('patch', function (p) { if (p.key === 'result') matrixResult = p.value; });
+              applyToGame();
+              if (!EditorBridge.pending) throw Error('root inline apply did not send');
+              return EditorBridge.pending.id;
             })()
             """);
-        if (!edited.getAsBoolean()) throw new IllegalStateException("Tooltip switch did not write split_lines");
-        var draft = StackCodec.snapshot(expected, registries, new JsonObject(), "");
-        var components = draft.getAsJsonObject("comps");
-        components.add("tooltip_display", JsonParser.parseString("{\"split_lines\":false}"));
-        components.addProperty("dispense_behavior", chosen);
-        expected = StackCodec.decode(draft, registries);
+        componentRequestId = edited.getAsString();
+        receipt.addProperty("frontend_apply_request_id", componentRequestId);
         for (String fixture : List.of(
                 "id:'minecraft:ice_ball'",
                 "id:'minecraft:potion',components:{'minecraft:potion_contents':{potion:'minecraft:freezing'}}",
@@ -326,6 +338,45 @@ public final class MatrixSmoke {
         }
         receipt.addProperty("dispenser_catalog_size", options.getAsJsonArray().size());
         return true;
+    }
+
+    private static ItemStack inlineStack(Minecraft mc, boolean edited) throws Exception {
+        var ops = mc.level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        var root = ItemStack.CODEC.parse(ops, net.minecraft.nbt.TagParser.parseCompoundFully("""
+            {id:"minecraft:shulker_box",count:1,components:{"minecraft:dispense_behavior":[
+              {type:"minecraft:shoot_projectile",offset:[0.0d,0.1d,0.0d],power:1.1f,scale:0.7f,uncertainty:6.0f},
+              {type:"minecraft:drop_item"}]}}
+            """)).getOrThrow();
+        var child = ItemStack.CODEC.parse(ops, net.minecraft.nbt.TagParser.parseCompoundFully("""
+            {id:"minecraft:stone",count:3,components:{"minecraft:dispense_behavior":[
+              {type:"minecraft:equip_sulfur_cube"},{type:"minecraft:drop_item"}]}}
+            """)).getOrThrow();
+        if (edited) {
+            child.set(DataComponents.CUSTOM_NAME, Component.literal("Nested inline saved"));
+            root.set(DataComponents.CUSTOM_NAME, Component.literal("Root inline saved"));
+            var draft = StackCodec.snapshot(root, mc.level.registryAccess(), new JsonObject(), "");
+            draft.getAsJsonObject("comps").add("tooltip_display", JsonParser.parseString("{\"split_lines\":false}"));
+            root = StackCodec.decode(draft, mc.level.registryAccess());
+        }
+        root.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(child)));
+        return root;
+    }
+
+    private static void checkInlineLists(Minecraft mc, ItemStack actual, String stage) {
+        var ops = mc.level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        String section = "minecraft:dispense_behavior";
+        var originalTag = (CompoundTag) ItemStack.CODEC.encodeStart(ops, input).getOrThrow();
+        var actualTag = (CompoundTag) ItemStack.CODEC.encodeStart(ops, actual).getOrThrow();
+        var rootBefore = originalTag.getCompoundOrEmpty("components").getListOrEmpty(section);
+        var rootAfter = actualTag.getCompoundOrEmpty("components").getListOrEmpty(section);
+        var originalChild = input.get(DataComponents.CONTAINER).copyOne();
+        var actualChild = actual.get(DataComponents.CONTAINER).copyOne();
+        var childBefore = ((CompoundTag) ItemStack.CODEC.encodeStart(ops, originalChild).getOrThrow()).getCompoundOrEmpty("components").getListOrEmpty(section);
+        var childAfter = ((CompoundTag) ItemStack.CODEC.encodeStart(ops, actualChild).getOrThrow()).getCompoundOrEmpty("components").getListOrEmpty(section);
+        if (rootBefore.size() != 2 || childBefore.size() != 2 || !rootBefore.equals(rootAfter) || !childBefore.equals(childAfter))
+            throw new IllegalStateException(stage + ": typed inline lists changed");
+        receipt.addProperty(stage + "_inline_root", rootAfter.toString());
+        receipt.addProperty(stage + "_inline_nested", childAfter.toString());
     }
 
     private static void openSign() throws Exception {

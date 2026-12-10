@@ -3,6 +3,43 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const documentEvents = {};
 const H = require('./lib/ui-harness.cjs'), t = H.create({documentEvents}), c = t.c;
+for (const defaultLayout of [true,false]) {
+  const {c:ui,sent:wire} = H.create({defaultLayout,data:{itemFeatures:{dispenseBehavior:true}}});
+  ui.document.documentElement.setAttribute('data-motion','reduced');
+  ui.Reg.meta = {generation:'dispenser'};
+  ui.Reg.ingest('registry.minecraft:dispense_behavior',{generation:'dispenser',offset:0,total:1,done:true,
+    entries:[{id:'minecraft:default_projectile',name:'Live projectile'}]});
+  ui.loadStack({id:'minecraft:stone',count:1,comps:{}});
+  ui.drawEdit();
+  const before = ui.snapOf(ui.Store.doc());
+  ui.addSetting('dispense_behavior');
+  let modal = ui.$('modal');
+  assert(modal.textContent.includes('Live projectile'),'live registry picker opened');
+  assert.equal(ui.snapOf(ui.Store.doc()), before,'opening the picker leaves the draft unchanged');
+  modal.querySelectorAll('.k-btn').find(b=>b.textContent===ui.I18n.t('cadeditor.ui.common.cancel')).fire('click');
+  assert.equal(ui.snapOf(ui.Store.doc()), before,'cancelling the picker leaves the draft unchanged');
+  ui.addSetting('dispense_behavior');
+  modal = ui.$('modal');
+  const input = modal.querySelector('.addtop').querySelector('input');
+  function manualSearch(id) {
+    input.value = id;
+    input.fire('keydown',{key:'Enter'});
+    const search = wire.findLast(m=>m[0]==='search')[1];
+    assert.equal(search.query,id);
+    ui.HostSearch.receive({requestId:search.requestId,ready:true,done:true,entries:[]});
+  }
+  manualSearch('minecraft:');
+  modal.querySelector('.k-btn.pri').fire('click');
+  assert.equal(ui.snapOf(ui.Store.doc()), before,'invalid manual ID cannot be confirmed');
+  manualSearch('modded:manual_behavior');
+  const manual = modal.querySelectorAll('.addrow').find(row=>row.getAttribute('data-full')===input.value);
+  assert(manual,'valid typed ID becomes selectable');
+  manual.fire('click');
+  modal.querySelector('.k-btn.pri').fire('click');
+  assert.equal(ui.Store.doc().comps.dispense_behavior,'modded:manual_behavior');
+  ui.Store.undo();
+  assert.equal(ui.snapOf(ui.Store.doc()),before,'one undo removes the confirmed ID');
+}
 t.doc.removeEventListener = (type, handler) => {
   documentEvents[type] = (documentEvents[type] || []).filter(listener => listener !== handler);
 };

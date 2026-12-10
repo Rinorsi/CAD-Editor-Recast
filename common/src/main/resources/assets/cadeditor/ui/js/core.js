@@ -29,7 +29,8 @@ function numLabel(n) { n = nbtNumberValue(n); return isNaN(n) ? 'NaN' : n === In
 function knownItem(id) { return typeof Reg !== 'undefined' && !Reg.preview() ? Reg.entryState('item', id) === true : !!ITEMSET[shortId(id)]; }
 var CIDX = {}, ENIDX = {}, ATIDX = {}, EFIDX = {}, ITEMSET = {};
 function editorItemFeature(name) {
-  return typeof oriel !== 'undefined' && oriel.data && oriel.data.itemFeatures && oriel.data.itemFeatures[name] === true;
+  var features = typeof oriel !== 'undefined' && oriel.data && oriel.data.itemFeatures;
+  return !!features && features[name] === true;
 }
 EDATA.comps.forEach(function (c) { CIDX[c.id] = c; });
 if (editorItemFeature('tooltipSplitLines')) CIDX.tooltip_display.schema.f.push({

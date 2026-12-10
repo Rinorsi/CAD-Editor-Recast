@@ -51,11 +51,12 @@ var HostSearch = {
 var HostTip = {
   seq: 0, views: {}, supported: null, last: {},
   request: function (view, stack, adv, cb) {
+    var old = this.views[view];
+    if (old) { clearTimeout(old.timer); delete this.views[view]; }
     if (this.supported === false || typeof Reg === 'undefined' || !Reg.live() || typeof oriel === 'undefined' || !oriel.send) return false;
     var me = this, id = 'tp' + (++this.seq), msg = { requestId: id, view: view, advanced: !!adv, stack: stack };
     var len; try { len = JSON.stringify(msg).length; } catch (e) { return false; }
     if (len > 7600) return false;   // 宿主限制整条请求 8192 字符；太大的物品用近似版
-    var old = this.views[view]; if (old) clearTimeout(old.timer);
     var v = this.views[view] = { id: id, cb: cb, view: view, timer: null };
     v.timer = setTimeout(function () {
       if (me.views[view] !== v) return;

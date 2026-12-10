@@ -16,19 +16,25 @@ final class EditorUiLog implements AutoCloseable {
     private record Entry(Level level, String message) {}
     private static final long SECOND = 1_000_000_000L;
     private static final int CAPACITY = 128;
-    private final ArrayDeque<Entry> pending = new ArrayDeque<>();
-    private final ArrayDeque<Long> received = new ArrayDeque<>();
-    private final ArrayDeque<Long> emitted = new ArrayDeque<>();
+    private static final int PER_SECOND = 20;
+    private static final class Queue {
+        final ArrayDeque<Entry> pending = new ArrayDeque<>();
+        final ArrayDeque<Long> received = new ArrayDeque<>();
+        final ArrayDeque<Long> emitted = new ArrayDeque<>();
+        long dropped, lastSummary;
+    }
+    private final Queue diagnostics = new Queue();
+    private final Queue performance = new Queue();
     private final LongSupplier clock;
     private final BiConsumer<Level, String> sink;
     private final boolean asynchronous;
     private ScheduledExecutorService worker;
-    private long dropped, lastSummary;
     private boolean closed;
 
     EditorUiLog(LongSupplier clock, BiConsumer<Level, String> sink) { this(clock, sink, false); }
     private EditorUiLog(LongSupplier clock, BiConsumer<Level, String> sink, boolean asynchronous) {
-        this.clock = clock; this.sink = sink; this.asynchronous = asynchronous; lastSummary = clock.getAsLong();
+        this.clock = clock; this.sink = sink; this.asynchronous = asynchronous;
+        diagnostics.lastSummary = performance.lastSummary = clock.getAsLong();
     }
     static EditorUiLog live() { return new EditorUiLog(System::nanoTime, EditorUiLog::write, true); }
 
@@ -47,14 +53,22 @@ final class EditorUiLog implements AutoCloseable {
     }
 
     void log(Level severity, String message) {
+        enqueue(diagnostics, severity, message);
+    }
+
+    void perf(Level severity, String message) {
+        enqueue(performance, severity, message);
+    }
+
+    private void enqueue(Queue queue, Level severity, String message) {
         synchronized (this) {
             if (closed) return;
-            long now = clock.getAsLong(); expire(received, now);
-            if (received.size() >= 20 || pending.size() >= CAPACITY) {
-                if (dropped < Long.MAX_VALUE) dropped++;
+            long now = clock.getAsLong(); expire(queue.received, now);
+            if (queue.received.size() >= PER_SECOND || queue.pending.size() >= CAPACITY) {
+                if (queue.dropped < Long.MAX_VALUE) queue.dropped++;
             } else {
-                received.addLast(now);
-                pending.addLast(new Entry(severity, sanitize(message))); // Only accepted entries cost up to 1500 UTF-16 units.
+                queue.received.addLast(now);
+                queue.pending.addLast(new Entry(severity, sanitize(message))); // Only accepted entries cost up to 1500 UTF-16 units.
             }
             if (asynchronous && worker == null) {
                 worker = Executors.newSingleThreadScheduledExecutor(task -> {
@@ -67,19 +81,25 @@ final class EditorUiLog implements AutoCloseable {
 
     /** Fake-clock tests drain explicitly; production only calls this on its daemon worker. */
     void drain() {
-        for (int i = 0; i < 20; i++) {
-            Entry next = poll(); if (next == null) return;
+        drain(diagnostics);
+        drain(performance);
+    }
+    private void drain(Queue queue) {
+        for (int i = 0; i < PER_SECOND; i++) {
+            Entry next = poll(queue); if (next == null) return;
             try { sink.accept(next.level, next.message); } catch (RuntimeException ignored) { /* Never break the page or its client thread. */ }
         }
     }
-    private synchronized Entry poll() {
-        long now = clock.getAsLong(); expire(emitted, now);
-        if (emitted.size() >= 20) return null;
+    private synchronized Entry poll(Queue queue) {
+        long now = clock.getAsLong(); expire(queue.emitted, now);
+        if (queue.emitted.size() >= PER_SECOND) return null;
         Entry next;
-        if (dropped > 0 && now - lastSummary >= 5 * SECOND) {
-            next = new Entry(Level.WARN, EditorI18n.tr("cadeditor.message.editoruilog.b424a85f3a", (dropped))); dropped = 0; lastSummary = now;
-        } else next = pending.pollFirst();
-        if (next != null) emitted.addLast(now);
+        if (queue.dropped > 0 && now - queue.lastSummary >= 5 * SECOND) {
+            next = new Entry(Level.WARN, EditorI18n.tr("cadeditor.message.editoruilog.b424a85f3a", (queue.dropped)));
+            queue.dropped = 0;
+            queue.lastSummary = now;
+        } else next = queue.pending.pollFirst();
+        if (next != null) queue.emitted.addLast(now);
         return next;
     }
     private static void expire(ArrayDeque<Long> window, long now) {

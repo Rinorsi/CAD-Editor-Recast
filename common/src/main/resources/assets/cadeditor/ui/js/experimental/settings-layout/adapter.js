@@ -83,12 +83,13 @@ var OrganizedSettings = (function (global) {
   if (hadCommandView) drawFooter();
 };
   organized.addSetting = function addSetting(cid) {
-  var d = Store.doc(), kind = kindOfItem(d.id), c = CIDX[cid];
-  if (effectiveView(d)[cid] === undefined) Store.set(cid, defaultFor(c.schema), { structural: true, label: I18n.t("cadeditor.ui.screens.a096166f25", (c.name)) });
-  var state = settingsState(); state.reveal = cid; state.query = ''; state.filter = 'current';
-  var content = settingsContentTab(kind);
-  UI.tab = content && content.cards.some(function (spec) { return cardComps(spec).indexOf(cid) >= 0; }) ? 'content' : 'settings'; drawTabbar(); drawTabBody();
-  toast(I18n.t("cadeditor.ui.screens.89b86c31c1", (c.name)), 'ok');
+  addItemComponent(cid, function () {
+    var state = settingsState(); state.reveal = cid; state.query = ''; state.filter = 'current';
+    var content = settingsContentTab(kindOfItem(Store.doc().id));
+    UI.tab = content && content.cards.some(function (spec) { return cardComps(spec).indexOf(cid) >= 0; }) ? 'content' : 'settings'; drawTabbar(); drawTabBody();
+    toast(I18n.t("cadeditor.ui.screens.89b86c31c1", (CIDX[cid].name)), 'ok');
+  });
+
 };
   organized.jumpToComp = function jumpToComp(cid, msg) {
   if (cid === '#count') cid = 'max_stack_size';   /* 数量超过最大堆叠：去改「最大堆叠」那张卡 */

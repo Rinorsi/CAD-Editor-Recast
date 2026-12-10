@@ -42,19 +42,18 @@ final class EditorPageHost {
                 driver.onMessage("log", uiLog::accept);
                 driver.onMessage("editor_ready", value -> { var trace = traces.get(driver); if (trace != null) trace.accept(value); });
                 driver.onMessage("editor_recovery_preview", value -> Minecraft.getInstance().schedule(() -> EditorPageRecovery.preview(driver)));
-                driver.onClose(() -> { traces.remove(driver); EditorPageRecovery.closed(driver); });
+                driver.onClose(() -> {
+                    var trace = traces.remove(driver);
+                    if (trace != null) trace.finish("closed");
+                    EditorPageRecovery.closed(driver);
+                });
             }
-            traces.put(driver, loadTrace);
+            var previous = traces.put(driver, loadTrace);
+            if (previous != null) previous.finish("reloaded");
         });
     }
 
     static void closeLog() { uiLog.close(); }
-
-    static void perf(String stage, long nanos) {
-        uiLog.log(EditorUiLog.Level.INFO, String.format(java.util.Locale.ROOT,
-                "[CAD-Editor-Perf] page=cadeditor:ui/index.html stage=%s elapsed_ms=%.2f",
-                stage, nanos / 1_000_000.0));
-    }
 
     static String lastStage(dev.oriel.mod.client.DocumentDriver driver) {
         var trace = traces.get(driver);
@@ -62,10 +61,13 @@ final class EditorPageHost {
     }
 
     static OrielScreen open(String page, JsonObject data) {
+        return open(page, data, -1);
+    }
+
+    static OrielScreen open(String page, JsonObject data, long snapshotNanos) {
         long start = System.nanoTime();
         declare(data);
-        perf("java.page_data", System.nanoTime() - start);
-        start = System.nanoTime();
+        long afterData = System.nanoTime();
         OrielScreen screen;
         if (Minecraft.getInstance().gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> parent) {
             var layer = new EditorLayerScreen(page, parent);
@@ -73,10 +75,15 @@ final class EditorPageHost {
             layer.show();
             screen = layer;
         } else screen = OrielScreens.open(page, data);
-        perf("java.page_open", System.nanoTime() - start);
-        start = System.nanoTime();
+        long afterOpen = System.nanoTime();
         attachCommon(screen, null);
-        perf("java.page_attach", System.nanoTime() - start);
+        var trace = traces.get(screen.driver());
+        if (trace != null) {
+            if (snapshotNanos >= 0) trace.recordNanos("java.item_snapshot", snapshotNanos);
+            trace.recordNanos("java.page_data", afterData - start);
+            trace.recordNanos("java.page_open", afterOpen - afterData);
+            trace.recordNanos("java.page_attach", System.nanoTime() - afterOpen);
+        }
         return screen;
     }
 

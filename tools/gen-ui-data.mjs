@@ -217,7 +217,10 @@ for (const i of present) {
 const kc = {}; for (const k of Object.values(ikind)) kc[k] = (kc[k] || 0) + 1;
 console.log('kinds', JSON.stringify(kc));
 
-const itemFeatures = { splitLines: { t: 'bool' }, dispenseBehavior: { t: 'str', reg: 'dispense_behavior' } };
+const itemFeatures = {
+  splitLines: { t: 'bool' },
+  dispenseBehavior: { t: 'union', a: [{ t: 'str', reg: 'dispense_behavior' }, { t: 'arr', i: { t: 'raw' } }] }
+};
 const data = { version: V, cats: CATS, comps, enchants, attrs, effects, items, pt, ipt, ikind, iname, iblk, L, itemFeatures };
 const outDir = path.join(root, 'common/src/main/resources/assets/cadeditor/ui/js');
 fs.mkdirSync(outDir, { recursive: true });

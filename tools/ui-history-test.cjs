@@ -2,7 +2,12 @@
 const assert = require('node:assert/strict');
 const H = require('./lib/ui-harness.cjs');
 
-const h = H.create({ data: { uiLocale: 'zh_cn' } });
+function historyPage() {
+  const harness = H.create({ data: { uiLocale: 'zh_cn' } });
+  harness.sent.length = 0; // Start after the page's diagnostics handshake.
+  return harness;
+}
+const h = historyPage();
 const c = h.c;
 function next(action) {
   const [channel, msg] = h.sent.shift();
@@ -99,7 +104,7 @@ assert.match(
 assert.equal(h.root.querySelectorAll('.hs-row').length, 0);
 
 // An owner: add and purge appear; purge needs a filter and sends it.
-const h2 = H.create({ data: { uiLocale: 'zh_cn' } });
+const h2 = historyPage();
 const c2 = h2.c;
 c2.openHistory({});
 let [, m] = h2.sent.shift();
@@ -151,7 +156,7 @@ assert.equal(m.action, 'purge');
 assert.deepEqual(JSON.parse(JSON.stringify(m.filter)), { action: 'item' });
 
 // Disabled history on the server.
-const h3 = H.create({ data: { uiLocale: 'zh_cn' } });
+const h3 = historyPage();
 h3.c.openHistory({});
 [, m] = h3.sent.shift();
 h3.c.EditHistory.receive({ status: 'history', requestId: m.requestId, capabilities: {}, enabled: false });

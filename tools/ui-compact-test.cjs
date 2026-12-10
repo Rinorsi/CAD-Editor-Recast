@@ -90,6 +90,70 @@ mc.openAdvanced = mode => { navigated = mode; };
 inlineCard.body.querySelector('.k-btn').fire('click');
 assert.equal(navigated, 'snbt');
 assert.equal(componentValue[0].value, 17);
+
+const saved = H.create({skip:[], data:{itemFeatures:{dispenseBehavior:true,tooltipSplitLines:true}}});
+const front = saved.c;
+front.Reg.meta = {generation:'inline-live'};
+const inline = '[{type:"minecraft:shoot_projectile",power:1.1f},{type:"minecraft:drop_item"}]';
+const stack = {id:'minecraft:stone', count:1, comps:{dispense_behavior:front.parseSnbt(inline)},
+  component_snbt:{dispense_behavior:inline}};
+front.loadStack(stack);
+front.drawEdit();
+const originalInline = front.nbtComponentText(front.Store.doc(),'dispense_behavior');
+front.Store.set('custom_name','Updated name');
+front.applyToGame();
+const apply = saved.sent.findLast(m => m[0] === 'apply')[1];
+assert.equal(apply.comps.custom_name, 'Updated name');
+assert.equal(apply.component_formats.dispense_behavior, 'snbt');
+assert.equal(apply.comps.dispense_behavior, originalInline);
+front.receiveEditorResult({requestId:apply.requestId,status:'saved'});
+front.loadStack({...stack,comps:{...stack.comps,custom_name:apply.comps.custom_name},
+  component_snbt:{dispense_behavior:apply.comps.dispense_behavior}});
+assert.equal(front.nbtComponentText(front.Store.doc(),'dispense_behavior'),originalInline,'reopened typed list is identical');
+assert.equal(front.Store.doc().comps.custom_name,'Updated name');
+
+front.UI.advSel = 'dispense_behavior';
+let openedMode;
+front.openAdvanced = mode => { openedMode = mode; };
+for (const inherited of [false,true]) {
+  if (inherited) {
+    front.Reg.ingestDef({entries:[{id:stack.id,comps:{dispense_behavior:stack.comps.dispense_behavior}}]});
+    front.loadStack({...stack,comps:{},component_snbt:{}});
+  }
+  front.UI.advSel = 'dispense_behavior';
+  const advanced = front.h('div');
+  const before = front.snapOf(front.Store.doc());
+  front.drawAdvForm(advanced);
+  assert(!advanced.querySelector('.k-seg'),'inline list has no state controls');
+  assert(advanced.textContent.includes(front.I18n.t('cadeditor.ui.cards1.dispense_behavior_inline')));
+  advanced.querySelector('.k-btn').fire('click');
+  assert.equal(openedMode,'snbt');
+  assert.equal(front.snapOf(front.Store.doc()),before);
+  openedMode = null;
+}
+
+for (const supported of [true,false,undefined]) {
+  const {c:ui,sent:wire} = H.create({data: supported === undefined ? {} : {itemFeatures:{tooltipSplitLines:supported}}});
+  ui.Reg.meta = {generation:'tooltip'};
+  ui.loadStack({id:'minecraft:stone',count:1,comps:{tooltip_display:{split_lines:false}}});
+  const draft = ui.Store.doc();
+  const noWrap = node => node.querySelector('.ed-tip').classList.contains('no-split-lines');
+  assert.equal(noWrap(ui.buildTooltip(draft,false)),supported === true,'initial local preview');
+  let request = wire.findLast(m=>m[0]==='tooltip')[1].requestId;
+  ui.HostTip.receive({requestId:request,ok:true,split_lines:true,lines:[[{text:'cached'}]]});
+  let tip = ui.buildTooltip(draft,false);
+  assert.equal(tip.querySelector('.ed-tip').textContent,'cached');
+  assert.equal(noWrap(tip),supported === true,'cached wrapping follows changed draft instead of the old response');
+  request = wire.findLast(m=>m[0]==='tooltip')[1].requestId;
+  ui.HostTip.receive({requestId:request,ok:false,error:'fixture'});
+  assert.equal(noWrap(tip),supported === true,'host error displays correctly wrapped local fallback');
+  assert.notEqual(tip.querySelector('.ed-tip').textContent,'cached');
+  ui.Store.set('tooltip_display',{split_lines:true});
+  ui.HostTip.last['item-preview'].split_lines = false;
+  tip = ui.buildTooltip(ui.Store.doc(),false);
+  assert.equal(noWrap(tip),false,'re-enabling wrapping overrides cached no-wrap');
+}
+
 c.SoundPreview.toggle('minecraft:first');
 assert.equal(sent.at(-1)[0],'sound_preview');
 assert.equal(c.SoundPreview.state,'stopped','UI waits for receipt');
@@ -107,3 +171,4 @@ assert.equal(c.SoundPreview.state,'error','a failed audio channel is not shown a
 c.oriel.data.hostAudio=false; const previous=sent.length; c.SoundPreview.toggle('minecraft:third');
 assert.deepEqual(sent.slice(previous).filter(([channel])=>channel==='sound_preview'),[],'old host never starts unmanaged overlapping audio');
 console.log('PASS compact forms: no render mutation, inherited numeric edit, required fields, reorder preservation; audio receipt states and old-host guard.');
+console.log('PASS 26.4 forms: typed inline apply/reopen, advanced explicit/inherited protection, local and cached tooltip wrapping with old-host gate.');

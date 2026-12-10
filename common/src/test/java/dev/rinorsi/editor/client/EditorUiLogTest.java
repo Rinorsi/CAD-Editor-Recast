@@ -73,6 +73,14 @@ public final class EditorUiLogTest {
             check(h.out.size() - before <= 20, "backlog drain never floods logger " + second);
         }
         check(h.out.stream().filter(e -> e.level() == EditorUiLog.Level.INFO).count() == 128, "all accepted bounded-queue entries drained");
+        h = new Harness();
+        for (int i = 0; i < 25; i++) h.log.perf(EditorUiLog.Level.WARN, "perf");
+        h.log.drain();
+        h.send("error", "failure after perf saturation");
+        h.send("warn", "warning after perf saturation");
+        h.log.drain();
+        check(h.out.size() == 22 && h.out.get(20).level() == EditorUiLog.Level.ERROR
+                && h.out.get(21).level() == EditorUiLog.Level.WARN, "perf ingestion and output quotas leave failure logging available");
         var broken = new EditorUiLog(System::nanoTime, (level, text) -> { throw new IllegalStateException("mock sink unavailable"); });
         broken.accept(message("error", "unavailable")); broken.drain(); check(true, "sink failure does not escape to page");
         actualLogger();
