@@ -110,6 +110,7 @@ function isView(type, g) {
 /* ---------- 盔甲架物品 ---------- */
 /* 预览姿势串（与 EditorStandPreview 同一格式）；三个外观开关总是带上，预览元素复用时不会残留上一次的状态 */
 function standAttrOf(data, F) {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("world");
   var pose = isObj(data.Pose) ? data.Pose : {},
     out = [];
   EV_PARTS.forEach(function (pp) {
@@ -813,6 +814,7 @@ function itemTradeState(key, data, defs) {
 }
 /* 交易区。o = { key 区分位置, schema, get()→实体复合数据, set(实体复合数据), redraw() }。返回元素 */
 function itemTradeSection(o) {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("world");
   var key = o.key === 'egg' ? Store.doc() : o.key;
   var box = h('div', { class: 'is-trades' }),
     defs = tradeDefaults(o.schema),

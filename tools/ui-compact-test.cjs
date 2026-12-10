@@ -170,5 +170,21 @@ emit('data',{id:'minecraft:second',state:'error',error:'playback failed'},'sound
 assert.equal(c.SoundPreview.state,'error','a failed audio channel is not shown as paused');
 c.oriel.data.hostAudio=false; const previous=sent.length; c.SoundPreview.toggle('minecraft:third');
 assert.deepEqual(sent.slice(previous).filter(([channel])=>channel==='sound_preview'),[],'old host never starts unmanaged overlapping audio');
+// Lazy-loaded world feature guards: item-only pages must load world helpers on demand and ignore stale pxResult.
+{
+  const standEnv = H.create({ lazyFeatures: true });
+  assert.equal(typeof standEnv.c.EV_PARTS, 'undefined');
+  assert.ok(standEnv.c.standAttrOf({ ShowArms: 1 }, {}).includes('ShowArms=1'));
+  assert.equal(typeof standEnv.c.EV_PARTS, 'object');
+
+  const tradeEnv = H.create({ lazyFeatures: true });
+  assert.equal(typeof tradeEnv.c.tradeListRows, 'undefined');
+  const box = tradeEnv.c.itemTradeSection({ key: {}, schema: { id: 'minecraft:villager', views: {} }, get: () => ({ Offers: { Recipes: [] } }), set: () => {}, redraw: () => {} });
+  assert.ok(box && typeof tradeEnv.c.tradeListRows === 'function');
+
+  const staleEnv = H.create({ lazyFeatures: true, skip: [], data: { uiLocale: 'zh_cn', stack: { id: 'minecraft:stone', count: 1, comps: {} } } });
+  assert.equal(typeof staleEnv.c.pxResult, 'undefined');
+  staleEnv.emit('data', { player_extended_result: { ok: true } }, 'player_extended_result');
+}
 console.log('PASS compact forms: no render mutation, inherited numeric edit, required fields, reorder preservation; audio receipt states and old-host guard.');
 console.log('PASS 26.4 forms: typed inline apply/reopen, advanced explicit/inherited protection, local and cached tooltip wrapping with old-host gate.');

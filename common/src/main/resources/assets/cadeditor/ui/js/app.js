@@ -176,7 +176,7 @@ function boot() {
     if (key === 'history_result' || (key === undefined && data && data.history_result)) { if (typeof EditHistory !== 'undefined') EditHistory.receive(data.history_result || data); return; }
     var handled = false;
     if (key === 'inventory_session' || (key === undefined && data && data.inventory_session)) receiveInventorySession(data.inventory_session || data);
-    if (key === 'player_extended_result' || (key === undefined && data.player_extended_result)) { pxResult(data.player_extended_result || data); handled = true; }
+    if (key === 'player_extended_result' || (key === undefined && data && data.player_extended_result)) { if (typeof pxResult !== 'undefined') pxResult(data.player_extended_result || data); handled = true; }
     if (key === 'world' || (key === undefined && data.world)) { weSaved(data.world || data); handled = true; }
     if (key === 'result' || (key === undefined && data.result)) { if (weActive()) weResult(data.result); else receiveEditorResult(data.result); handled = true; }
     if (!handled && !Store.docs.length && data.stack) { Prefs.init(data); OrielEditor.open(data.stack); }

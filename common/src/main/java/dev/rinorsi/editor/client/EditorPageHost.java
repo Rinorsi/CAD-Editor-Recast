@@ -63,7 +63,7 @@ final class EditorPageHost {
 
     private static void registerPrecompile(String requested) {
         // Oriel queues new extras and refreshes its snapshots on resource reload.
-        if (requested.equals(precompileLanguage)) return;
+        if (requested == null || requested.equals(precompileLanguage)) return;
         String locale = EditorI18n.normalize(requested);
         String catalog = switch (locale) {
             case "zh_cn", "zh_tw" -> locale;
