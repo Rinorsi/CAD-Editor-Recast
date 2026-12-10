@@ -1,4 +1,4 @@
-name: Publish reviewed Modrinth 0.100.3 versions
+name: Publish reviewed Modrinth 0.101.1 versions
 on:
   workflow_dispatch:
 permissions:
@@ -16,17 +16,17 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with:
-          run-id: 46476006307
+          run-id: 48534469522
           github-token: ${{ github.token }}
           name: modrinth-draft-receipt
           path: release/reviewed-modrinth
       - name: Check reviewed publication and interrupted-run recovery
         run: python3 tools/modrinth-publish-reviewed-test.py
-      - name: Check all six reviewed targets and release notes
+      - name: Check all eight reviewed targets and release notes
         run: >-
           python3 tools/modrinth-publish-reviewed.py
           --manifest release/reviewed-modrinth/draft-upload.json
-      - name: Verify remote jars and publish all six versions
+      - name: Verify remote jars and publish all eight versions
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN || secrets.MODRINTH }}
         run: >-
@@ -36,6 +36,6 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: modrinth-published-0.100.3-receipt
-          path: logs/modrinth/published-0.100.3.json
+          name: modrinth-published-0.101.1-receipt
+          path: logs/modrinth/published-0.101.1.json
           if-no-files-found: ignore

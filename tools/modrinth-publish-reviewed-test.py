@@ -72,12 +72,12 @@ class PublicationTests(unittest.TestCase):
             self.run_publish()
         result = self.run_publish()
         self.assertTrue(result['complete'])
-        self.assertEqual(len(self.client.writes), 6)
+        self.assertEqual(len(self.client.writes), 8)
         self.assertEqual(set(result['preflight_verified']), release.IDS)
-        self.assertEqual(result['listed_version_count'], 7)
+        self.assertEqual(result['listed_version_count'], 9)
         self.assertEqual(self.client.project['body'], 'User-edited text')
         self.run_publish()
-        self.assertEqual(len(self.client.writes), 6)
+        self.assertEqual(len(self.client.writes), 8)
 
     def test_file_mismatch_stops_all_writes(self):
         last_id = self.items[-1]['id']

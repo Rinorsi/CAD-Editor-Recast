@@ -1,4 +1,4 @@
-"""Publish reviewed 0.100.3 drafts using their original upload receipt.
+"""Publish reviewed 0.101.1 drafts using their original upload receipt.
 
 No changes by default. --apply sets only changelog, version_type and status.
 Never creates versions, uploads new jars or edits the project page.
@@ -16,13 +16,13 @@ import urllib.request
 spec = importlib.util.spec_from_file_location('draft', Path(__file__).with_name('modrinth-draft.py'))
 draft = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(draft)
-VERSION = '0.100.3'
+VERSION = '0.101.1'
 FABRIC_API_ID = 'P7dR8mSH'
 CLIENT_IDS = dict(zip(draft.TARGETS,
-                      ('tJGpzdqt', 'erEIXDx6', 'A6ckHtuZ', 'IHaWzGx8', 'rwhfFota', 'bqdxh84b'),
+                      ('Wge9stuj', 'E2w3iE0G', 'JQtDPd0G', 'K73gy1pm', '8rDUqndj', 'StbscyG8', 'BUhma4B9', 'g26ewReF'),
                       strict=True))
 IDS = set(CLIENT_IDS.values())
-RECEIPT_SHA256 = '2291d69f622da67db1ecc5357b6cec7cd6702b1ccf5d5a057ff1ab9ad623adb6'
+RECEIPT_SHA256 = '4638ac05d8a47af770d739245453121fb8b74cc57abfa711859d1364124f0810'
 
 
 def read_receipt(manifest_path, expected_hash, targets):
