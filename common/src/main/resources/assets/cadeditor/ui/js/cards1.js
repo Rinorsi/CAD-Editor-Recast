@@ -473,3 +473,21 @@ CARDS.enchantable = function () {
   card.live.push(function () { var v = Ctx.get('enchantable'); if (v) num.set(v.value); });
   return card;
 };
+
+function imageArtButton(c) {
+  var b = kBtn(
+    I18n.t('cadeditor.ui.imageart.title'),
+    function () {
+      openImageArt({
+        get: function () {
+          return c.get('lore') || [];
+        },
+        set: function (lines) {
+          c.setSmart('lore', lines, { label: I18n.t('cadeditor.ui.imageart.title') });
+        }
+      });
+    },
+    { icon: 'image', cls: 'ia-entry', title: I18n.t('cadeditor.ui.imageart.entry_tip') }
+  );
+  return b;
+}

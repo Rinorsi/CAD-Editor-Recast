@@ -3,13 +3,16 @@
 var I18n = (function () {
   var data = typeof oriel !== 'undefined' && oriel.data || {};
   var requestedLocale = normalize(data.uiLocale || 'zh_cn');
-  var locale = EditorCatalogs[requestedLocale] ? requestedLocale : 'en_us', forced = null;
+  var languages = typeof EditorCatalogLocales === 'undefined' ? Object.keys(EditorCatalogs) : EditorCatalogLocales;
+  var locale = languages.indexOf(requestedLocale) >= 0 ? requestedLocale : 'en_us', forced = null;
   var overrides = data.uiTranslations || {};
   var loaded = Object.create(null);
   function catalog(language) {
-    if (!Object.prototype.hasOwnProperty.call(EditorCatalogs, language)) language = 'en_us';
+    if (languages.indexOf(language) < 0) language = 'en_us';
     if (!loaded[language]) {
+      if (!EditorCatalogs[language] && typeof EditorScripts !== 'undefined') EditorScripts.load('i18n-catalogs-' + language);
       var source = EditorCatalogs[language];
+      if (!source) throw new Error('Editor language unavailable: ' + language);
       loaded[language] = typeof source === 'string' ? JSON.parse(source) : source;
     }
     return loaded[language];

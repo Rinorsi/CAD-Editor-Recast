@@ -455,20 +455,3 @@ function openImageArt(ctx) {
   return win;
 }
 /* Lore 卡片上的入口按钮（cards1.js 的 Lore 卡片插入一行调用）。c = 卡片的 Ctx */
-function imageArtButton(c) {
-  var b = kBtn(
-    I18n.t('cadeditor.ui.imageart.title'),
-    function () {
-      openImageArt({
-        get: function () {
-          return c.get('lore') || [];
-        },
-        set: function (lines) {
-          c.setSmart('lore', lines, { label: I18n.t('cadeditor.ui.imageart.title') });
-        }
-      });
-    },
-    { icon: 'image', cls: 'ia-entry', title: I18n.t('cadeditor.ui.imageart.entry_tip') }
-  );
-  return b;
-}

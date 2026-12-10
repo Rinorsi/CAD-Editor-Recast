@@ -151,7 +151,7 @@ function boot() {
   OrielEditor = { open: function (st) {
     if (!EditorInventorySessionStale) EditorInventoryCapability = st && typeof st.capability === 'string' ? st.capability : '';
     EditorDiag.phase('item.load', function () { loadStack(st); });
-    EditorDiag.phase('item.render', function () { rebuild(!Reg.preview()); });
+    EditorDiag.phase('item.render', rebuild);
     EditorDiag.phase('item.drafts', function () { if (typeof Drafts !== 'undefined') Drafts.offer(Store.doc()); });
     if (EditorInventoryCapability) toast(EditorInventoryCapability, 'info', 'inventory-capability');
   } };
@@ -173,7 +173,7 @@ function boot() {
     }
     if (!VaultOnly && ((key === 'mode' && data === 'vault') || (key === undefined && data && data.mode === 'vault'))) { enterVaultMode(); return; }
     if (!VaultOnly && ((key === 'mode' && data === 'history') || (key === undefined && data && data.mode === 'history'))) { enterHistoryMode(); return; }
-    if (key === 'history_result' || (key === undefined && data && data.history_result)) { EditHistory.receive(data.history_result || data); return; }
+    if (key === 'history_result' || (key === undefined && data && data.history_result)) { if (typeof EditHistory !== 'undefined') EditHistory.receive(data.history_result || data); return; }
     var handled = false;
     if (key === 'inventory_session' || (key === undefined && data && data.inventory_session)) receiveInventorySession(data.inventory_session || data);
     if (key === 'player_extended_result' || (key === undefined && data.player_extended_result)) { pxResult(data.player_extended_result || data); handled = true; }

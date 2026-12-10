@@ -12,11 +12,14 @@ import net.minecraft.world.item.*;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.phys.EntityHitResult;
 import java.io.PrintStream;
 import java.util.*;
 import java.util.concurrent.*;
@@ -44,6 +47,12 @@ public final class MatrixSmoke {
     private static BlockPos signPos;
     private static CompletableFuture<Boolean> savedSign;
     private static long reopenSignAt;
+    private static CompletableFuture<Integer> spawnedEntity;
+    private static Object reloadDocument;
+    private static long editSourcesAt;
+    private static CompletableFuture<Void> localeReload;
+    private static JsonElement openingGeometry;
+    private static long checkGeometryAt;
     private static final JsonObject receipt = new JsonObject();
     private static void open(Minecraft mc) throws Exception {
         mc.hitResult = null;
@@ -124,6 +133,7 @@ public final class MatrixSmoke {
             }
             if(phase==2 || phase==6) {
                 if(!(mc.gui.screen() instanceof OrielScreen screen)||screen.driver().document()==null||!screen.driver().settled())return;
+                if (measureOpens && !checkOpeningGeometry(phase == 2 ? "first" : "second")) return;
                 if(phase==6) {
                     if (System.nanoTime() - reopenedAt < 500_000_000L) return;
                     var reopened=StackCodec.decode(eval("oriel.data.stack").getAsJsonObject(),mc.level.registryAccess());
@@ -133,6 +143,7 @@ public final class MatrixSmoke {
                         checkInlineLists(mc, reopened, "reopen");
                         receipt.addProperty("components_264", true);
                     }
+                    if (Files.exists(mc.gameDirectory.toPath().resolve("editor-feature-retest"))) featurePanels();
                     if (!nestedRetest) { finish(mc,null); return; }
                     mc.gui.setScreen(null);
                     signPos = mc.player.blockPosition().offset(2, 0, 0);
@@ -268,7 +279,9 @@ public final class MatrixSmoke {
                 if (phase == 11) {
                     if (!eval("JSON.stringify(weVal('sign','front_text').messages[1]).includes('Smoke sign') && weVal('sign','is_waxed') === false").getAsBoolean()) throw new IllegalStateException("Sign reopen mismatch");
                     receipt.addProperty("sign_reopen_equal", true);
-                    finish(mc, null);
+                    mc.gui.setScreen(null);
+                    WorldEditorClient.openSelf();
+                    phase = 14;
                     return;
                 }
                 var result = eval("""
@@ -314,6 +327,83 @@ public final class MatrixSmoke {
             if (phase == 12 && System.nanoTime() >= reopenSignAt) {
                 openSign(); phase = 11;
             }
+            if (phase == 14 || phase == 16) {
+                if (!(mc.gui.screen() instanceof OrielScreen screen) || screen.driver().document() == null || !screen.driver().settled()) return;
+                if (phase == 16) {
+                    if (!eval("weActive() && WE.w.type === 'minecraft:armor_stand' && !!document.querySelector('#edbody .stand-presets')").getAsBoolean())
+                        throw new IllegalStateException("Armor stand editor did not render its pose route");
+                    receipt.addProperty("entity_panel", true);
+                    mc.gui.setScreen(null);
+                    open(mc);
+                    phase = 17;
+                    return;
+                }
+                if (!eval("wpIs() && WE.w.player.self && !!document.querySelector('#edbody #setting-section-position')").getAsBoolean())
+                    throw new IllegalStateException("Player editor did not render its tabs");
+                receipt.addProperty("player_panel", true);
+                mc.gui.setScreen(null);
+                var server = mc.getSingleplayerServer();
+                var playerId = mc.player.getUUID();
+                spawnedEntity = server.submit(() -> {
+                    var player = server.getPlayerList().getPlayer(playerId);
+                    var level = player.level();
+                    var stand = EntityType.ARMOR_STAND.create(level, EntitySpawnReason.COMMAND);
+                    stand.setPos(player.position().add(1, 0, 0));
+                    if (!level.addFreshEntity(stand)) throw new IllegalStateException("Smoke armor stand did not spawn");
+                    return stand.getId();
+                });
+                phase = 15;
+                return;
+            }
+            if (phase == 15 && spawnedEntity.isDone() && !WorldEditorClient.active()) {
+                var target = mc.level.getEntity(spawnedEntity.join());
+                if (target == null) return;
+                mc.hitResult = new EntityHitResult(target);
+                var method = WorldEditorClient.class.getDeclaredMethod("open", String.class, JsonObject.class);
+                method.setAccessible(true);
+                method.invoke(null, "entity", null);
+                phase = 16;
+            }
+            if (phase >= 17 && phase <= 20) {
+                if (!(mc.gui.screen() instanceof OrielScreen screen) || screen.driver().document() == null || !screen.driver().settled()) return;
+                if (phase == 17) {
+                    if (!eval("EditorScripts.feature('history'); smokeCatalog === 'before' && smokeFeature === 'before'").getAsBoolean())
+                        throw new IllegalStateException("Editor did not read on-demand scripts from dev-sources");
+                    reloadDocument = screen.driver().document();
+                    editSourcesAt = System.nanoTime() + 1_000_000_000L;
+                    phase = 18;
+                    return;
+                }
+                if (phase == 18 && System.nanoTime() >= editSourcesAt) {
+                    var scripts = mc.gameDirectory.toPath().resolve("editor-dev-assets/ui/js");
+                    for (var entry : Map.of("i18n-catalogs-en_us.js", "smokeCatalog", "history.js", "smokeFeature").entrySet()) {
+                        Files.writeString(scripts.resolve(entry.getKey()), "\n" + entry.getValue() + " = 'after';\n", StandardOpenOption.APPEND);
+                    }
+                    deadline = System.nanoTime() + 15_000_000_000L;
+                    phase = 19;
+                    return;
+                }
+                if (phase == 19 && screen.driver().document() != reloadDocument) {
+                    if (!eval("EditorScripts.feature('history'); smokeCatalog === 'after' && smokeFeature === 'after'").getAsBoolean()) return;
+                    receipt.addProperty("dev_scripts_reloaded", true);
+                    reloadDocument = screen.driver().document();
+                    mc.getLanguageManager().setSelected("zh_tw");
+                    mc.options.languageCode = "zh_tw";
+                    localeReload = mc.reloadResourcePacks();
+                    deadline = System.nanoTime() + 45_000_000_000L;
+                    phase = 20;
+                    return;
+                }
+                if (phase == 20 && localeReload.isDone() && screen.driver().document() != reloadDocument) {
+                    localeReload.join();
+                    var locale = eval("({language:I18n.locale, save:I18n.t('cadeditor.ui.common.save'), loaded:!!EditorCatalogs.zh_tw})").getAsJsonObject();
+                    if (!"zh_tw".equals(locale.get("language").getAsString()) || !"儲存".equals(locale.get("save").getAsString())
+                            || !locale.get("loaded").getAsBoolean())
+                        throw new IllegalStateException("Reloaded editor did not switch to the Traditional Chinese catalog: " + locale);
+                    receipt.addProperty("locale_reloaded", true);
+                    finish(mc, null);
+                }
+            }
         } catch(Throwable error){error.printStackTrace();finish(mc,error);}
     }
     private static void watchEngineWarmup() {
@@ -333,8 +423,52 @@ public final class MatrixSmoke {
         if (!orielFlag("render.SdfRenderState", "compiled") || !orielFlag("render.Layers", "compiled")) {
             throw new IllegalStateException("Oriel did not complete GUI pipeline warmup");
         }
+        var worker = Class.forName("dev.oriel.mod.internal.client.ClientScriptWarmup");
+        if (Boolean.TRUE.equals(staticField(worker, "restart")) || staticField(worker, "active") != null
+                || ((Iterator<?>) staticField(worker, "pages")).hasNext()
+                || ((Iterator<?>) staticField(worker, "sources")).hasNext()) return false;
+        var registered = (Map<?, ?>) staticField(worker, "PAGES");
+        if (!(registered.get("cadeditor:ui/index.html") instanceof List<?> extras)
+                || !extras.contains("cadeditor:ui/js/i18n-catalogs-en_us.js")) {
+            throw new IllegalStateException("CAD Editor page and current language were not registered for precompilation");
+        }
         restoreLaunchOutput();
         receipt.addProperty("oriel_warmup_complete", true);
+        receipt.addProperty("page_precompile_complete", true);
+        return true;
+    }
+
+    private static Object staticField(Class<?> owner, String name) throws Exception {
+        var field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(null);
+    }
+
+    private static boolean checkOpeningGeometry(String open) throws Exception {
+        String key = open + "_layout_stable";
+        if (receipt.has(key)) return true;
+        var current = eval("""
+            (function () {
+              var body = $('edbody'), model = document.querySelector('#hero .ed-stage .k-ico'), tip = document.querySelector('#hero .k-scrollbox.tip .ed-tip');
+              var nav = $('setting-nav'), cards = body && body.querySelectorAll('.k-card');
+              if (!model || !tip || !nav || !cards.length) throw Error('Incomplete opening frame');
+              function geometry(node) {
+                var r = node.getBoundingClientRect();
+                return [r.left, r.top, r.width, r.height].map(Math.round);
+              }
+              return {body:geometry(body), hero:geometry($('hero')), model:geometry(model), count:cards.length,
+                first:geometry(cards[0]), last:geometry(cards[cards.length - 1]), scroll:body.scrollTop};
+            })()
+            """);
+        if (openingGeometry == null) {
+            openingGeometry = current;
+            checkGeometryAt = System.nanoTime() + 400_000_000L;
+            return false;
+        }
+        if (System.nanoTime() < checkGeometryAt) return false;
+        if (!openingGeometry.equals(current)) throw new IllegalStateException("Opening layout shifted: " + openingGeometry + " -> " + current);
+        receipt.add(key, current);
+        openingGeometry = null;
         return true;
     }
 
@@ -453,6 +587,32 @@ public final class MatrixSmoke {
         receipt.addProperty(stage + "_inline_root", rootAfter.toString());
         receipt.addProperty(stage + "_inline_nested", childAfter.toString());
         receipt.addProperty(stage + "_dispenser_registry_id", id);
+    }
+
+    private static void featurePanels() throws Exception {
+        var result = eval("""
+            (function () {
+              function requireNode(selector) { if (!document.querySelector(selector)) throw Error('missing ' + selector); }
+              var before = snapOf(Store.doc());
+              openAdvanced('snbt');
+              requireNode('#edbody textarea');
+              UI.cmdFmt = 'tree'; drawTabBody();
+              requireNode('#edbody .item-tree');
+              openImageArt({get:function () { return []; },set:function () {}});
+              requireNode('#modal .ia-form'); closeModal();
+              var banner = h('div');
+              AUTO_BODY.banner_patterns({body:banner},'banner_patterns',[]);
+              if (!banner.querySelector('.bn-prev-item')) throw Error('missing banner preview');
+              openHistory({});
+              requireNode('#modal'); closeModal();
+              openVault({});
+              requireNode('#modal'); closeModal();
+              if (snapOf(Store.doc()) !== before) throw Error('opening feature panels changed the saved draft');
+              return true;
+            })()
+            """);
+        if (!result.getAsBoolean()) throw new IllegalStateException("On-demand panel opening failed");
+        receipt.addProperty("feature_panels", true);
     }
 
     private static void openSign() throws Exception {

@@ -1,3 +1,23 @@
+var PendingCode = {
+  entries: [],
+  flushing: false,
+  flush: function () {
+    if (this.flushing) return;
+    this.flushing = true;
+    try {
+      this.entries.slice().forEach(function (entry) {
+        entry();
+      });
+    } finally {
+      this.flushing = false;
+    }
+  }
+};
+function flushPendingCode() {
+  PendingCode.flush();
+}
+document.addEventListener('mousedown', flushPendingCode, true);
+
 /* 界面主体：编辑屏（英雄区 / 分页 / 卡片）、二级窗口（高级、添加设置）、应用确认、提示框预览。 */
 
 var UI = { screen: 'edit', tab: null, uni: {}, adv: 'all', advSel: null, advQ: '', theme: 'dark', style: 'ore', tipAdv: false, tipOpen: true,
@@ -308,7 +328,7 @@ function edStatsHead(label, open) {
   sh.addEventListener('click', function () { heroFold('.ed-stats', open, function (v) { UI.statsOpen = v; Prefs.set('statsOpen', v); }); });
   return sh;
 }
-function drawTopbar() {
+function drawTopbar(deferFit) {
   var bar = clear($('topbar')), d = Store.doc();
   if (NestedItem) bar.appendChild(kBtn(I18n.t("cadeditor.ui.screens.2bab713fde"), returnFromNestedItem, { icon: 'back', cls: 'k-nav-back', title: NestedItem.options.title }));
   var kind = kindOfItem(d.id), info = KIND_INFO[kind];
@@ -334,21 +354,28 @@ function drawTopbar() {
   bar.insertBefore(more, ap);
   activate(more, function () { var r = more.getBoundingClientRect(); var items = fold.filter(function (f) { return f.hid; }).sort(function (a, b) { return a.rank - b.rank; }).map(function (f) { return { label: f.label, icon: f.icon, run: f.run }; }); kMenu(r.left, r.bottom + 2, items); });
   bar._fold = { fold: fold, more: more };
-  fitTopbar();
+  if (deferFit !== true) fitTopbar();
 }
 function fitTopbar() {
   var bar = $('topbar'); if (!bar || !bar._fold) return;
   var F = bar._fold, fold = F.fold.slice().sort(function (a, b) { return a.rank - b.rank; }), scale = uiScaleFactor();
-  fold.forEach(function (f) { f.hid = false; f.el.style.display = ''; }); F.more.style.display = 'none';
-  var kids = Array.prototype.slice.call(bar.children), fixed = 0, n = 0;
-  kids.forEach(function (c) { if (c.className && (/ttl|crumb|grow|eb-ico/.test(c.className))) return; var w = c.getBoundingClientRect().width / scale; if (w) { fixed += w; n++; } });
+  fold.forEach(function (f) { if (f.hid) f.el.style.display = ''; }); F.more.style.display = 'none';
+  var kids = Array.prototype.slice.call(bar.children), fixed = 0, n = 0, widths = [];
+  kids.forEach(function (c, index) {
+    if (c.className && (/ttl|crumb|grow|eb-ico/.test(c.className))) return;
+    var w = c.getBoundingClientRect().width / scale;
+    widths[index] = w;
+    if (w) { fixed += w; n++; }
+  });
   var avail = bar.getBoundingClientRect().width / scale - 14 - 22 - 70 - 6 * (n + 3);
   var i = 0;
   while (fixed > avail && i < fold.length) {
-    var w = fold[i].el.getBoundingClientRect().width / scale; fold[i].el.style.display = 'none'; fold[i].hid = true; fixed -= w + 6;
-    if (i === 0) { F.more.style.display = ''; fixed += 30; }
+    fixed -= (widths[kids.indexOf(fold[i].el)] || 0) + 6;
+    if (i === 0) fixed += 30;
     i++;
   }
+  fold.forEach(function (f, index) { f.hid = index < i; f.el.style.display = f.hid ? 'none' : ''; });
+  if (i) F.more.style.display = '';
 }
 
 /* 关闭：先播一个 150ms 的离场动画再关，和 showcase 的页面离场节奏一致 */
@@ -368,13 +395,20 @@ function closeEditorNow() {
   setTimeout(function () { if (typeof oriel !== 'undefined' && oriel.close) oriel.close(); }, w && uiMotionEnabled() ? 150 : 0);
 }
 
-function rebuild(deferPreview) {
+function rebuild() {
   if (!Store.docs.length) {
     clear($('topbar')).appendChild(h('span', { class: 'ttl', text: I18n.t("cadeditor.ui.screens.75bc6c2d23") })); clear($('footer'));
     clear($('screen')).appendChild(h('div', { class: 'k-empty big', text: I18n.t("cadeditor.ui.screens.e1d60f46db") }));
     return;
   }
-  drawTopbar(); drawEdit(deferPreview); drawFooter();
+  itemRenderPhase('topbar', function () { drawTopbar(true); });
+  drawEdit(true);
+  itemRenderPhase('footer', drawFooter);
+  itemRenderPhase('layout', fitEditorWindow);
+}
+
+function itemRenderPhase(name, draw) {
+  return typeof EditorDiag !== 'undefined' ? EditorDiag.render(name, draw) : draw();
 }
 
 
@@ -457,7 +491,24 @@ function refreshForViewport() {
   try { if (typeof WE !== 'undefined' && WE.w) weRender(); else if (Store.doc()) drawEdit(); } catch (e) { if (typeof EditorDiag !== 'undefined') EditorDiag.error('viewport.redraw', e); dbg(I18n.t("cadeditor.ui.screens.eee4980cc8", (e && e.message || e))); }
   scheduleFit();
 }
-function scheduleFit() { if (fitT) return; fitT = setTimeout(function () { fitT = null; var scale = uiScaleFactor(), wn = $('win'); if (wn) { var ww = wn.getBoundingClientRect().width / scale, narrow = ww > 100 && ww < 420; if (ww > 100) { wn.classList.toggle('narrow', narrow); wn.classList.toggle('snug', ww >= 420 && ww < 680); } var hr = $('hero'); if (hr) { var hw2 = hr.getBoundingClientRect().width / scale; if (hw2 > 20) wn.classList.toggle('hthin', UI.heroW ? hw2 < 140 : narrow); } } fitTopbar(); fitTip(); }, UI.dragging ? 110 : 0); }
+function fitEditorWindow() {
+  var scale = uiScaleFactor(), win = $('win'), hero = $('hero');
+  if (win) {
+    var width = win.getBoundingClientRect().width / scale, narrow = width > 100 && width < 420;
+    if (width > 100) {
+      win.classList.toggle('narrow', narrow);
+      win.classList.toggle('snug', width >= 420 && width < 680);
+    }
+    if (hero) {
+      var heroWidth = hero.getBoundingClientRect().width / scale;
+      if (heroWidth > 20) win.classList.toggle('hthin', UI.heroW ? heroWidth < 140 : narrow);
+    }
+  }
+  fitTopbar(); fitTip();
+}
+function scheduleFit() {
+  if (!fitT) fitT = setTimeout(function () { fitT = null; fitEditorWindow(); }, UI.dragging ? 110 : 0);
+}
 /* 窗口几何有 280ms 的过渡：resize 触发时量到的是动画中间值，所以立即量一次之后，过渡结束再量一次，否则模式会停在旧的一档 */
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', function () { applyUiScale(); var wn = $('win'); if (wn) { wn.classList.add('rs'); clearTimeout(rsT); rsT = setTimeout(function () { var w2 = $('win'); if (w2) w2.classList.remove('rs'); refreshForViewport(); }, 700); } fitT = null; scheduleFit(); setTimeout(scheduleFit, 120); setTimeout(scheduleFit, 400); setTimeout(scheduleFit, 800); });
 function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -547,24 +598,28 @@ function ensureResize() {
   rz.addEventListener('mousedown', startResize); rz.addEventListener('dblclick', function () { UI.winW = 0; UI.winH = 0; applyWinStyle(); Prefs.set('winW', 0); Prefs.set('winH', 0); });
   wn.appendChild(rz);
 }
-function drawEdit(deferPreview) {
-  migrateStackRoute();
-  rememberItemScroll($('edbody'));
-  var host = clear($('screen')), d = Store.doc(), kind = kindOfItem(d.id), info = KIND_INFO[kind];
-  var tabs = tabsOfKind(kind);
-  resolveInitialItemTab(tabs);
-  applyWinStyle();
-  var hero = h('aside', { class: 'ed-hero', id: 'hero', title: '' });
-  var split = makeSplit(hero);
-  var right = h('section', { class: 'ed-right' });
-  var tabbar = h('div', { class: 'ed-tabs', id: 'tabbar' });
-  tabbar.addEventListener('wheel', tabsWheel);
-  var tools = h('div', { class: 'ed-tools', id: 'edtools' });
-  var body = h('div', { class: 'ed-body', id: 'edbody' });
-  right.appendChild(edTabsScroll(tabbar)); right.appendChild(tools); right.appendChild(body);
-  host.appendChild(hero); host.appendChild(split); host.appendChild(right);
-  ensureResize();
-  drawHero(deferPreview); drawTabbar(tabs); drawTabBody(tabs, true);
+function drawEdit(fitAfterCards) {
+  var tabs = itemRenderPhase('shell', function () {
+    migrateStackRoute();
+    rememberItemScroll($('edbody'));
+    var host = clear($('screen')), kind = kindOfItem(Store.doc().id), tabs = tabsOfKind(kind);
+    resolveInitialItemTab(tabs);
+    applyWinStyle();
+    var hero = h('aside', { class: 'ed-hero', id: 'hero', title: '' });
+    var split = makeSplit(hero);
+    var right = h('section', { class: 'ed-right' });
+    var tabbar = h('div', { class: 'ed-tabs', id: 'tabbar' });
+    tabbar.addEventListener('wheel', tabsWheel);
+    var tools = h('div', { class: 'ed-tools', id: 'edtools' });
+    var body = h('div', { class: 'ed-body', id: 'edbody' });
+    right.appendChild(edTabsScroll(tabbar)); right.appendChild(tools); right.appendChild(body);
+    host.appendChild(hero); host.appendChild(split); host.appendChild(right);
+    ensureResize();
+    return tabs;
+  });
+  itemRenderPhase('hero', function () { drawHero(fitAfterCards); });
+  itemRenderPhase('tabbar', function () { drawTabbar(tabs); });
+  itemRenderPhase('cards', function () { drawTabBody(tabs, true); });
 }
 /* 分页栏放不下时：鼠标滚轮横向滚动，按住拖动也行；当前页自动滚进可视范围。没有额外按钮。世界页 / 玩家页 / 物品页共用 */
 function edTabsScroll(bar) {
@@ -840,18 +895,17 @@ function refreshItemHero(cids) {
     if (top) tip.scrollTop = top;
   }
 }
-function drawHero(deferPreview) {
+function drawHero(fitAfterCards) {
   if (typeof weActive === 'function' && weActive()) { weHero(); return; }   // 世界编辑页的左栏另画（和物品页同一套预览 / 属性折叠）
   var hero = $('hero'); if (!hero) return;
   var scrollTop = hero.scrollTop, oldEnt = hero.querySelector('.k-ent'), oldTip = hero.querySelector('.k-scrollbox.tip');
   var tipTop = oldTip ? oldTip.scrollTop : 0;
-  clear(hero);
+  var content = document.createDocumentFragment();
   var d = Store.doc(), kind = kindOfItem(d.id), info = KIND_INFO[kind], eff = effectiveView(d);
   var ench = (eff.enchantments && Object.keys(eff.enchantments).length) || (eff.stored_enchantments && Object.keys(eff.stored_enchantments).length) || eff.enchantment_glint_override === true;
   var can3d = typeof ED_MC === 'undefined', view = can3d && UI.heroView === '3d' ? '3d' : '2d';
   var entView = view === '3d' && (kind === 'spawn' && !!eggEntityOf(d) || kind === 'bucket' && !!bucketMeta(d).bucket_entity);
   var stage, tipBox;
-  var deferred = deferPreview === true && typeof requestAnimationFrame === 'function';
   function mountModel() {
     if (!stage) return;
     var vis;
@@ -867,50 +921,36 @@ function drawHero(deferPreview) {
   }
   /* 预览头：可折叠（折叠后不再渲染 3D 模型），右边是 2D / 3D 切换 */
   var open = UI.stageOpen !== false;
-  hero.appendChild(edStageHead({ open: open, view: view, can3d: can3d, entView: entView, redraw: drawHero,
+  content.appendChild(edStageHead({ open: open, view: view, can3d: can3d, entView: entView, redraw: drawHero,
     segTitle: kind === 'spawn' ? I18n.t("cadeditor.ui.screens.506e11f5aa") : I18n.t("cadeditor.ui.screens.bd3e81f738") }));
   if (open) {
     stage = h('div', { class: 'ed-stage' + (ench ? ' glint' : '') + (entView ? ' ent' : '') }, [h('div', { class: 'plate' })]);
-    if (!deferred) mountModel();
-    hero.appendChild(stage);
+    mountModel();
+    content.appendChild(stage);
   }
   var nm = h('div', { class: 'ed-name' + (displayName(d).length > 6 ? ' sm' : '') }); var r = nameRuns(d);
   renderRuns(nm, r.base, r.runs, { color: rarityHex(d), italic: eff.custom_name !== undefined });
-  hero.appendChild(nm);
+  content.appendChild(nm);
   var tags = h('div', { class: 'ed-tags' }, [h('span', { class: 'k-tag', text: info.name }), h('span', { class: 'k-tag dim', text: RARITY_ZH[eff.rarity || 'common'] }), d.count > 1 ? h('span', { class: 'k-tag dim', text: '× ' + d.count }) : null]);
-  hero.appendChild(tags);
+  content.appendChild(tags);
   var sOpen = UI.statsOpen !== false;
-  hero.appendChild(edStatsHead(I18n.t("cadeditor.ui.eschema.86de52d178"), sOpen));
-  if (sOpen) hero.appendChild(heroStatsContent(d, kind));
+  content.appendChild(edStatsHead(I18n.t("cadeditor.ui.eschema.86de52d178"), sOpen));
+  if (sOpen) content.appendChild(heroStatsContent(d, kind));
   /* 提示框预览：可折叠、限高、内部滚动，放得下几十条附魔 */
   var tipHead = h('div', { class: 'ed-tiphead' }, [foldArrow(!!UI.tipOpen, 10), h('span', { text: I18n.t("cadeditor.ui.screens.da99de323e") }), h('div', { class: 'grow' })]);
   var dbg = h('div', { class: 'k-mini' + (UI.tipAdv ? ' on' : ''), title: I18n.t("cadeditor.ui.screens.cfdfbd5801") }, [uiIcon('bug', 11)]); dbg.addEventListener('click', function (e) { e.stopPropagation(); UI.tipAdv = !UI.tipAdv; drawHero(); });
   var big = h('div', { class: 'k-mini', title: I18n.t("cadeditor.ui.screens.aafdc40cf3") }, [uiIcon('maximize', 11)]); big.addEventListener('click', function (e) { e.stopPropagation(); openTipModal(); });
   tipHead.appendChild(dbg); tipHead.appendChild(big);
   tipHead.addEventListener('click', function () { heroFold('.k-scrollbox.tip', !!UI.tipOpen, function (v) { UI.tipOpen = v; }); });
-  hero.appendChild(tipHead);
+  content.appendChild(tipHead);
   if (UI.tipOpen) {
-    tipBox = h('div', { class: 'k-scrollbox tip' }, [deferred ? kLoadingRow() : buildTooltip(d, UI.tipAdv)]);
-    hero.appendChild(tipBox);
+    tipBox = h('div', { class: 'k-scrollbox tip' }, [buildTooltip(d, UI.tipAdv)]);
+    content.appendChild(tipBox);
   }
-  hero.scrollTop = scrollTop;
-  if (deferred && (stage || tipBox)) {
-    var serial = d.changeSerial;
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        if (Store.doc() !== d || !inDocument(tipHead)) return;
-        mountModel();
-        if (tipBox && d.changeSerial === serial) {
-          clear(tipBox).appendChild(buildTooltip(d, UI.tipAdv));
-          fitTip();
-          if (tipTop) tipBox.scrollTop = tipTop;
-        }
-      });
-    });
-  } else {
-    fitTip();
-    if (tipBox && tipTop) tipBox.scrollTop = tipTop;
-  }
+  clear(hero).appendChild(content);
+  if (scrollTop) hero.scrollTop = scrollTop;
+  if (tipBox && fitAfterCards !== true) fitTip();
+  if (tipBox && tipTop) tipBox.scrollTop = tipTop;
 }
 /* 左栏的折叠区（预览 / 属性 / 提示框预览）：收起时先滑出再重画，展开时重画后滑入，和卡片的折叠动画一致 */
 function heroFold(sel, isOpen, apply) {

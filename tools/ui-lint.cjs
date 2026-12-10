@@ -9,6 +9,12 @@ const path = require('node:path');
 const dir = process.env.UI_DIR || path.resolve(__dirname, '../common/src/main/resources/assets/cadeditor/ui');   // UI_DIR：对别的版本的 ui 目录做检查
 const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), order = [];
 html.replace(/<script src="(js\/[^"]+)"/g, (m, f) => { order.push(f); return m; });
+const featureFile = path.join(dir, 'js/editor-features.js');
+if (fs.existsSync(featureFile)) {
+  const features = fs.readFileSync(featureFile, 'utf8').match(/^var EditorFeatureFiles = (\{[\s\S]*?\});/);
+  if (!features) throw new Error('Invalid editor feature manifest');
+  for (const names of Object.values(JSON.parse(features[1]))) for (const name of names) order.push('js/' + name + '.js');
+}
 const src = {}; order.forEach(f => { src[f] = fs.readFileSync(path.join(dir, f), 'utf8').split(/\r?\n/); });
 
 const errors = [], warns = [];

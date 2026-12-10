@@ -7,6 +7,7 @@ function itemTreeType(node) {
 }
 
 function drawItemTree(host) {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("code");
   var draft = Store.doc(), base = snapOf(draft), root = nbtParse(stackSnbt(draft)), blocked = !!itemRawBlocked();
   var state = ItemTreeStates.get(draft);
   if (!state) {

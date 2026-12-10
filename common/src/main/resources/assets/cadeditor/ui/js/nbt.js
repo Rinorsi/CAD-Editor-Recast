@@ -533,3 +533,12 @@ function textMsg(t) {
   if (s.charAt(0) === '{' || s.charAt(0) === '[' || (s.charAt(0) === '"' && s.charAt(s.length - 1) === '"')) { try { return JSON.parse(s); } catch (e) {} }
   return t;
 }
+
+function vaultNested(stack) {
+  var out = { id: stack.id, count: stack.count || 1 }, comps = {}, any = false, sn = stack.component_snbt || {};
+  var values = nbtHydrate(stack.comps || {}, sn);
+  Object.keys(values).forEach(function (k) { nbtPut(comps, Reg.full(k), nbtTake(values, k)); any = true; });
+  Object.keys(stack.removed || {}).forEach(function (k) { comps['!' + Reg.full(k)] = {}; any = true; });
+  if (any) out.components = comps;
+  return out;
+}

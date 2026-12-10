@@ -27,6 +27,7 @@ processResources {
             commandLine 'node', rootProject.file('tools/i18n-sync.cjs').absolutePath, '--check'
             inputs.file(rootProject.file('tools/i18n-vanilla-en.json'))
             inputs.files(rootProject.fileTree('common/src/main/resources/assets/cadeditor/lang'), rootProject.file('tools/i18n-data-fields.json'), rootProject.file('tools/i18n-sync.cjs'), rootProject.file('common/src/main/resources/assets/cadeditor/ui/js/i18n-catalogs.js'), rootProject.file('common/src/main/resources/assets/cadeditor/ui/js/data.js'))
+            inputs.files(rootProject.fileTree('common/src/main/resources/assets/cadeditor/ui/js') { include 'i18n-catalogs-*.js' })
         }
     }
     dependsOn rootProject.tasks.named('checkEditorI18n')

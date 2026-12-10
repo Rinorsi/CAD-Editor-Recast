@@ -287,12 +287,15 @@ function drawItemSettings(body, tab) {
     if (state.reveal && e.cids.indexOf(state.reveal) >= 0) { card.el.classList.add('setting-flash'); state.target = card.el; }
     return true;
   }
+  // Build each section off the live tree. Favorites keeps its attached drag root.
+  var fragment = !favoriteView && document.createDocumentFragment ? document.createDocumentFragment() : body;
   if (favoriteView && entries.length) settingsSortFavorites(body, entries, renderEntry);
   if (!favoriteView) SETTING_GROUPS.forEach(function (g) {
     var list = entries.filter(function (e) { return e.group === g.id; }); if (!list.length) return;
-    var section = settingsSection(body,g.id,I18n.t(g.key),g.icon);
+    var section = settingsSection(fragment,g.id,I18n.t(g.key),g.icon);
     list.forEach(function (e) { renderEntry(section, e); });
   });
+  if (fragment !== body) body.appendChild(fragment);
   if (!state.sections.length) body.appendChild(xEmpty(I18n.t(favoriteView && !state.query ? 'cadeditor.ui.settings.favorites_empty' : 'cadeditor.ui.settings.empty')));
   if (hidden) body.appendChild(h('div',{class:'setting-more'},[kBtn(I18n.t('cadeditor.ui.settings.add') + ' · ' + hidden,openAddSetting,{icon:'plus'})]));
   settingsNav();

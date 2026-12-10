@@ -1,10 +1,8 @@
 // Reads frontend assets, writes local-only archived reports. Never rewrites UI sources.
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),crypto=require('node:crypto');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..'),ui=path.join(root,'common/src/main/resources/assets/cadeditor/ui');
-const files=[...fs.readFileSync(path.join(ui,'index.html'),'utf8').matchAll(/<script src="(js[/][^"]+)"/g)].map(m=>m[1]);
+const {c:ctx,loadedScripts:files}=require('./lib/ui-harness.cjs').create({skip:['js/app.js','js/drafts.js']});
 const src=Object.fromEntries(files.map(f=>[f,fs.readFileSync(path.join(ui,f),'utf8')]));
-const ctx=vm.createContext({console,setTimeout(){return 1;},clearTimeout(){},document:{addEventListener(){},getElementById(){return null;}}});
-for(const f of files)if(!['js/app.js','js/drafts.js'].includes(f))vm.runInContext(src[f],ctx,{filename:f,timeout:3000});
 const date=new Date().toISOString(),E=ctx.EDATA,NL=String.fromCharCode(10);
 function ref(token){const a=[];for(const[f,s]of Object.entries(src)){if(f==='js/data.js')continue;const i=s.indexOf(token);if(i>=0)a.push(f.slice(3)+':'+s.slice(0,i).split(NL).length);}return a.slice(0,3).join('、')||'离线data.js';}
 const rows=[];

@@ -14,6 +14,16 @@ assert.equal(e.doc.title, 'CAD Editor');
 assert.equal(e.doc.documentElement.getAttribute('lang'), 'en-us');
 assert.equal(H.create({data:{uiLocale:'fr_fr'}}).c.I18n.locale, 'en_us');
 assert.equal(H.create().c.I18n.locale, 'zh_cn');
+const split = H.create({data:{uiLocale:'zh_cn'},lazyFeatures:true});
+const languageScripts = () => split.loadedScripts.filter(file => /i18n-catalogs-\w+\.js$/.test(file));
+assert.deepEqual(languageScripts(), ['js/i18n-catalogs-zh_cn.js']);
+assert.equal(split.c.I18n.en('cadeditor.ui.common.save'), 'Save');
+assert.deepEqual(languageScripts(), ['js/i18n-catalogs-zh_cn.js','js/i18n-catalogs-en_us.js']);
+assert.equal(split.c.I18n.withLanguage('zh_tw', () => split.c.I18n.t('cadeditor.ui.common.save')), '儲存');
+assert.equal(languageScripts().length, 3);
+for (const file of ['i18n-catalogs.js', ...languageScripts().map(file => file.slice(3))]) {
+  assert(!fs.readFileSync(root + '/ui/js/' + file, 'utf8').includes(String.fromCharCode(96)), file + ' stays eligible for Oriel compilation cache');
+}
 assert.equal(e.c.I18n.format('%2$s / %1$s / 100%%', ['$1%2$s', 'NaN']), 'NaN / $1%2$s / 100%');
 assert.equal(e.c.I18n.format('%s / %s / %1$s', ['first','second']), 'first / second / first');
 const extended = {oriel:{data:{uiLocale:'fr_fr'}}, EDATA:{}, EditorTextFields:[], EditorVanillaEnglish:[], EditorCatalogs:{en_us:{save:'Save',cancel:'Cancel'},fr_fr:{save:'Enregistrer'}}};

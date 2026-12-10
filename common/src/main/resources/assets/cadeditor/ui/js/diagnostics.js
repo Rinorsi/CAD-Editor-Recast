@@ -1,6 +1,7 @@
 /* Always-on failure reporting. No document/request snapshots; exception text may quote invalid input. */
 var EditorDiag = (function () {
   var sites = {}, count = 0, booted = false, scriptAt = Date.now();
+  var renderStages = {};
   function send(channel, data) {
     try {
       if (typeof oriel !== 'undefined' && oriel.send) return oriel.send(channel, data) !== false;
@@ -36,11 +37,17 @@ var EditorDiag = (function () {
       catch (e) { report('error', site, e); throw e; }
       finally { send('editor_ready', {phase:'work',stage:site,state:'end',elapsedMs:Date.now() - at}); }
     },
+    render: function (name, draw) {
+      if (booted) return draw();
+      var at = Date.now();
+      try { return draw(); }
+      finally { renderStages[name] = (renderStages[name] || 0) + Math.max(0, Date.now() - at); }
+    },
     error: function (site, error) { report('error', site, error); },
     warn: function (site, error) { report('warn', site, error); },
     ready: function () {
       if (booted) return; booted = true;
-      send('editor_ready', { phase: 'boot' });
+      send('editor_ready', { phase: 'boot', renderStages: renderStages });
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () {
         send('editor_ready', { phase: 'first_frame_callback' });
       });

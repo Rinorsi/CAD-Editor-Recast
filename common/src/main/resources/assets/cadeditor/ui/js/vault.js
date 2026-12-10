@@ -90,15 +90,6 @@ var Vault = {
 /* ---------- 编辑器 wire 栈 → 原版嵌套 ItemStack（容器 / 装备 / 束袋里的物品）----------
    wire 栈的组件叫 comps（键不带 minecraft:），嵌套字段叫 components（完整 ID）；removed 写成 !完整ID。
    JSON 值取 comps；带类型的值同时登记成“手输类型”（nbtNote），提交时按类型输出。 */
-function vaultNested(stack) {
-  var out = { id: stack.id, count: stack.count || 1 }, comps = {}, any = false, sn = stack.component_snbt || {};
-  var values = nbtHydrate(stack.comps || {}, sn);
-  Object.keys(values).forEach(function (k) { nbtPut(comps, Reg.full(k), nbtTake(values, k)); any = true; });
-  Object.keys(stack.removed || {}).forEach(function (k) { comps['!' + Reg.full(k)] = {}; any = true; });
-  if (any) out.components = comps;
-  return out;
-}
-
 /* ---------- 窗口 ---------- */
 /* 列表行下面一行：标签小标记 + 备注（一行，放不下就截断，完整内容在 tip / 展开里） */
 function vaultMeta(e, isEnt) {
@@ -114,16 +105,7 @@ function vaultMeta(e, isEnt) {
   return h('div', { class: 'vt-meta' }, kids);
 }
 /* 生物条目：从保险库取出的 SNBT 文本 → 编辑器里用的 JSON（类型后缀登记成手输类型，提交时整段按 SNBT 输出） */
-function vaultEntityObj(snbt) { return parseSnbtUser(snbt); }
 /* 乘客需要独立 type，但初始数据仍须逐节点保留 byte/float/long/数组。不能经过普通 JSON 打印。 */
-function vaultEntityPayload(snbt) {
-  var tree = nbtParse(snbt);
-  if (tree.k !== 'obj') throw new Error(I18n.t("cadeditor.ui.vault.bf2d64a9f0"));
-  var id = tree.map.id;
-  if (!id || id.k !== 'str' || !id.v) throw new Error(I18n.t("cadeditor.ui.vault.76fcee4032"));
-  delete tree.map.id; tree.keys = tree.keys.filter(function (key) { return key !== 'id'; });
-  return { type: id.v, snbt: nbtPrint(tree, false) };
-}
 function vaultEntInfo(e) { var s = e.summary || e.entity || {}; return { id: e.entityId || s.id || (e.entity && e.entity.id) || '', s: s }; }
 function vaultEntitySummary(e) {
   var i = vaultEntInfo(e), s = i.s, bits = [];

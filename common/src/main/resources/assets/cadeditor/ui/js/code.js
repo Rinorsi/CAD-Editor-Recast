@@ -425,25 +425,7 @@ function kcDiff(a, b, caret) {
   return { from: p, to: la - s, insert: b.substring(p, lb - s) };
 }
 // Only pending editors are retained. Lifecycle callers flush before replacing their owner.
-var PendingCode = {
-  entries: [],
-  flushing: false,
-  flush: function () {
-    if (this.flushing) return;
-    this.flushing = true;
-    try {
-      this.entries.slice().forEach(function (entry) {
-        entry();
-      });
-    } finally {
-      this.flushing = false;
-    }
-  }
-};
-function flushPendingCode() {
-  PendingCode.flush();
-}
-document.addEventListener('mousedown', flushPendingCode, true);
+
 function kcNum(v, fallback) {
   return typeof v === 'number' && isFinite(v) ? v : fallback;
 }

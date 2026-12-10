@@ -1,5 +1,4 @@
 /* 旗帜图案：独立的“图案层”编辑——一层一行：图案 · 颜色 · 顺序 · 删除。数据格式 [{pattern, color}]，顺序即叠加顺序（越靠后越在上面）。 */
-DETAIL_AUTO.banner_patterns = 1;   /* 卡片只是入口行，图案层在独立窗口里编辑 */
 /* 预览：用游戏自己的物品渲染器画出带这些图案层的旗帜（盾牌就画盾牌），不是手绘的示意图。
    当前物品不是旗帜或盾牌时，用白色旗帜当载体。 */
 function bannerPreview(layers) {
@@ -11,7 +10,7 @@ function bannerPreview(layers) {
   el.style.width = '96px'; el.style.height = '96px';
   return el;
 }
-AUTO_BODY.banner_patterns = function (card, cid, v) {
+function drawBannerPatterns(card, cid, v) {
   var arr = clone(Array.isArray(v) ? v : []), list = h('div', { class: 'bn-list' }), prev = h('div', { class: 'bn-prev' });
   function put() { autoPut(cid, clone(arr)); }
   function move(i, j) { if (j < 0 || j >= arr.length) return; var t = arr[i]; arr[i] = arr[j]; arr[j] = t; put(); draw(); }

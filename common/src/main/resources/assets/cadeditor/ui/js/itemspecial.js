@@ -156,6 +156,7 @@ function standWrite(type, fn, redraw) {
   else standLive(type);
 }
 CARDS.standPose = function () {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("world");
   var type = isPlaced(),
     card = eggCard(
       'standPose',
@@ -274,6 +275,7 @@ CARDS.standFlags = function () {
   return card;
 };
 CARDS.standGear = function () {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("world");
   var type = isPlaced(),
     card = eggCard(
       'standGear',
@@ -308,6 +310,7 @@ CARDS.standGear = function () {
 
 /* ---------- 展示框物品 ---------- */
 CARDS.frameForm = function () {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("world");
   var type = isPlaced(),
     card = eggCard(
       'frameForm',
@@ -418,6 +421,7 @@ CARDS.frameForm = function () {
 /* ---------- 告示牌物品 ---------- */
 var IS_SIGN_FACE = 'front';
 CARDS.signForm = function () {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("world");
   var meta = isMeta(),
     card = eggCard(
       'signForm',
@@ -842,6 +846,7 @@ function itemTradeSection(o) {
 }
 /* 刷怪蛋：村民数据（职业、等级、经验）+ 交易 */
 CARDS.eggTrades = function () {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("world");
   var id = eggCur(),
     s = id ? Reg.entitySchema(id) : null;
   if (!s || !s.available || !itemTradeApplies(s, eggData())) return null;

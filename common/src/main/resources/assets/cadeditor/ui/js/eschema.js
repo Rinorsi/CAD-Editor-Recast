@@ -458,3 +458,14 @@ function esEntityHeader(o) {
   if (snd || editButton || o.originHint) kids.push(h('div', { class: 'egg-actions' }, [snd, o.originHint ? h('span', { class: 'k-sub', text: o.originHint, title: o.originHint }) : null, editButton].filter(function (x) { return x; })));
   return h('div', { class: 'egg-who' }, kids);
 }
+
+function vaultEntityObj(snbt) { return parseSnbtUser(snbt); }
+
+function vaultEntityPayload(snbt) {
+  var tree = nbtParse(snbt);
+  if (tree.k !== 'obj') throw new Error(I18n.t("cadeditor.ui.vault.bf2d64a9f0"));
+  var id = tree.map.id;
+  if (!id || id.k !== 'str' || !id.v) throw new Error(I18n.t("cadeditor.ui.vault.76fcee4032"));
+  delete tree.map.id; tree.keys = tree.keys.filter(function (key) { return key !== 'id'; });
+  return { type: id.v, snbt: nbtPrint(tree, false) };
+}

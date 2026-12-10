@@ -4,6 +4,7 @@
 var VW_SECTIONS = ['inventory', 'equipment', 'ender', 'attributes', 'effects', 'game_mode'];
 var VW_COPY_PENDING = false;
 function vwPlayerBackpackToSelf() {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("vault");
   var source = WE.w;
   if (!source || !source.player || source.player.self || source.player.preset || WE.tab !== 'pinv' || VW_COPY_PENDING || vwBusy()) return;
   if (weDirty()) { toast(I18n.t("cadeditor.ui.vaultworld.11e2fc1970"), 'warn'); return; }
@@ -39,6 +40,7 @@ function vwDefaultName(kind) {
 }
 /* ---------- 存入 ---------- */
 function vwSaveDialog(kind) {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("vault");
   if (vwBusy()) return;
   var nm = kInput(vwDefaultName(kind), function () {}, { placeholder: I18n.t("cadeditor.ui.cards1.d44e9b3d3b") }), tg = kInput('', function () {}, { placeholder: I18n.t("cadeditor.ui.vault.f8735b187b") }), nt = kInput('', function () {}, { placeholder: I18n.t("cadeditor.ui.vault.88a5087375") });
   var rows = [fieldRow(I18n.t("cadeditor.ui.cards1.d44e9b3d3b"), nm), fieldRow(I18n.t("cadeditor.ui.eschema.1d0fd5f933"), tg), fieldRow(I18n.t("cadeditor.ui.vault.daede98817"), nt)], picked = {};
@@ -95,6 +97,7 @@ function vwSections(e) {
   openModal(modalShell(I18n.t("cadeditor.ui.vaultworld.73353b4674"), e.name || '', rows, [h('div', { class: 'grow' }), kBtn(I18n.t("cadeditor.ui.common.cancel"), closeModal), go]), true);
 }
 function vwPreview(e, secs) {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("vault");
   var pack = { world: WE.w }; if (secs) pack.sections = secs;
   toast(I18n.t("cadeditor.ui.vaultworld.9f7698381e"), 'info', 'vw-pre');
   Vault.upload(JSON.stringify(pack), function (u) {
@@ -123,6 +126,7 @@ function vwConfirm(e, r) {
 
 /* 覆盖玩家数据之前：保险库里有没有现在这份数据的备份？没有就问一句要不要先存。是 = 存进去再继续，否 = 直接继续，取消 = 不套用 */
 function vwBackupGate(secs, next) {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("vault");
   var pack = { world: WE.w }; if (secs) pack.sections = secs;
   Vault.upload(JSON.stringify(pack), function (u) {
     if (!u.ok) { next(); return; }   // 查不了就不拦着，照常往下走

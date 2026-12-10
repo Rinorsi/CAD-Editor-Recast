@@ -25,7 +25,10 @@ class Element {
   setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'value') this.value = String(v); }
   getAttribute(k) { return this.attrs[k] === undefined ? null : this.attrs[k]; }
   removeAttribute(k) { delete this.attrs[k]; }
-  appendChild(x) { if (x.parentNode) x.remove(); this.children.push(x); x.parentNode = this; return x; }
+  appendChild(x) {
+    if (x.tagName === '#FRAGMENT') { for (const child of x.children.slice()) this.appendChild(child); return x; }
+    if (x.parentNode) x.remove(); this.children.push(x); x.parentNode = this; return x;
+  }
   insertBefore(x, ref) { if (x.parentNode) x.remove(); const i = ref ? this.children.indexOf(ref) : -1; if (i < 0) this.children.push(x); else this.children.splice(i, 0, x); x.parentNode = this; return x; }
   removeChild(x) { const i = this.children.indexOf(x); if (i >= 0) this.children.splice(i, 1); x.parentNode = null; return x; }
   replaceChild(n, old) { const i = this.children.indexOf(old); if (i < 0) return old; if (n.parentNode) n.remove(); this.children.splice(this.children.indexOf(old), 1, n); n.parentNode = this; old.parentNode = null; return old; }
@@ -54,10 +57,11 @@ function create(opts) {
   opts = opts || {};
   const root = new Element('body'), overlays = new Element('div'); overlays.id = 'overlays'; root.appendChild(overlays);
   const doc = {
-    body: root, documentElement: new Element('html'), activeElement: null,
+    body: root, head: new Element('head'), documentElement: new Element('html'), activeElement: null,
     addEventListener(k, fn) { if (opts.documentEvents) (opts.documentEvents[k] = opts.documentEvents[k] || []).push(fn); },
     removeEventListener() {}, dispatchEvent() { return true; },
     createElement(tag) { const e = new Element(tag); e.ownerDoc = doc; return e; },
+    createDocumentFragment() { const e = new Element('#fragment'); e.ownerDoc = doc; return e; },
     createTextNode(t) { const e = new Element('text'); e.ownerDoc = doc; e.textContent = t; return e; },
     getElementById(id) { return root.querySelector('#' + id); },
     querySelector(s) { return root.querySelector(s); }, querySelectorAll(s) { return root.querySelectorAll(s); }
@@ -82,10 +86,28 @@ function create(opts) {
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), files = [];
   html.replace(/<script src="(js\/[^"]+)"/g, (m, f) => { files.push(f); return m; });
   const skip = new Set(opts.skip || ['js/app.js']);
-  for (const f of files) { if (skip.has(f)) continue; vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f }); }
+  const loadedScripts = [];
+  function execute(f) {
+    if (skip.has(f)) return;
+    loadedScripts.push(f);
+    vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
+  }
+  doc.head.appendChild = script => {
+    Element.prototype.appendChild.call(doc.head, script);
+    const src = script.getAttribute('src');
+    if (script.tagName === 'SCRIPT' && src) execute(src);
+    return script;
+  };
+  for (const f of files) {
+    execute(f);
+    // Older unit fixtures call module internals directly. Route tests can use the real lazy path.
+    if (f === 'js/experimental/settings-layout/adapter.js' && !opts.lazyFeatures && ctx.EditorFeatureFiles) {
+      for (const feature of Object.keys(ctx.EditorFeatureFiles)) ctx.EditorScripts.feature(feature);
+    }
+  }
   // 整理版界面现在是默认布局；其余页面检查按原版布局跑，专门检查整理版的测试传 defaultLayout: true。
   if (!opts.defaultLayout) vm.runInContext("if (typeof Prefs !== 'undefined') Prefs.vals.experimentalSettingsLayout = false;", ctx);
-  return { c: ctx, doc, root, Element, sent, timers, dir, files, emit };
+  return { c: ctx, doc, root, Element, sent, timers, dir, files, loadedScripts, emit };
 }
 
 // DOM → 稳定文本：标签 + 类名 + 文字 + 少量关键属性；缩进表示层级

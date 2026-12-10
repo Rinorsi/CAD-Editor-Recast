@@ -33,6 +33,7 @@ function weName() {
 }
 
 function weOpen(world, saved) {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("world");
   flushPendingCode();
   if (!saved && WE.w && typeof WorldDrafts !== 'undefined') WorldDrafts.flush();
   var vaultApply = world.vault_apply; if (vaultApply) delete world.vault_apply;

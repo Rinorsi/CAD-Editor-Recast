@@ -5,6 +5,8 @@
 
 /* 卡片里只放“摘要 + 编辑按钮”的通用组件 */
 var DETAIL_AUTO = { blocks_attacks: 1, kinetic_weapon: 1, piercing_weapon: 1, profile: 1, bees: 1, can_break: 1, can_place_on: 1, map_decorations: 1, lodestone_tracker: 1, custom_model_data: 1 };
+DETAIL_AUTO.banner_patterns = 1;
+AUTO_BODY.banner_patterns = function (card, cid, value) { return drawBannerPatterns(card, cid, value); };
 /* 专用卡片：保留原样，只在卡片头部多一个“放大”按钮 */
 var DETAIL_BIG = { potion: 1, consumable: 1, consumeEffects: 1, tool: 1, equip: 1, deathProtection: 1, writtenBook: 1, writableBook: 1, fireworks: 1, extraAttrs: 1, container: 1, stew: 1 };
 var DETAIL_IN = false;   // 正在窗口里构建卡片：不要再加“放大”按钮、通用卡片画完整表单

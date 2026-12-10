@@ -32,7 +32,16 @@ final class EditorPageTrace {
         if (stage.equals("work")) { work(object); return; }
         if (reported) return;
         if (stage.equals("scripts_start") && scriptsMs < 0 && bootMs < 0) scriptsMs = elapsedMs();
-        else if (stage.equals("boot") && bootMs < 0) bootMs = elapsedMs();
+        else if (stage.equals("boot") && bootMs < 0) {
+            bootMs = elapsedMs();
+            if (object.get("renderStages") instanceof com.google.gson.JsonObject render) {
+                for (String part : java.util.List.of("topbar", "shell", "hero", "tabbar", "cards", "footer", "layout")) {
+                    var elapsed = render.get(part);
+                    if (elapsed != null && elapsed.isJsonPrimitive() && elapsed.getAsJsonPrimitive().isNumber())
+                        record("item.render." + part, elapsed.getAsDouble());
+                }
+            }
+        }
         else if (stage.equals("first_frame_callback") && bootMs >= 0) {
             frameMs = elapsedMs();
             finish("ready");

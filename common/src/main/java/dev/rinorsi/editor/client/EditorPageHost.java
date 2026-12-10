@@ -11,11 +11,13 @@ import net.minecraft.client.Minecraft;
 
 /** Common channels for every editor page, including custom OrielScreen subclasses. */
 final class EditorPageHost {
+    private static final String PAGE = "cadeditor:ui/index.html";
     private static final EditorClipboard clipboard = new EditorClipboard(System::nanoTime);
     private static final EditorUiLog uiLog = EditorUiLog.live();
     private static final java.util.Map<dev.oriel.mod.client.DocumentDriver, EditorPageTrace> traces = new java.util.WeakHashMap<>();
     private static final java.util.Map<OrielScreen, PageAudio> audioPages = new java.util.IdentityHashMap<>();
     private static boolean initialized;
+    private static String precompileLanguage;
     private static long noticeSequence;
 
     private EditorPageHost() {}
@@ -24,6 +26,7 @@ final class EditorPageHost {
         if (initialized) return;
         initialized = true;
         dev.rinorsi.editor.platform.ClientPlatform.get().onTick(mc -> {
+            registerPrecompile(mc.options.languageCode);
             dev.rinorsi.editor.vault.VaultFileDialog.poll();
             for (var entry : java.util.List.copyOf(audioPages.entrySet())) entry.getValue().tick(mc.gui.screen() == entry.getKey());
         });
@@ -32,12 +35,17 @@ final class EditorPageHost {
             audioPages.clear();
         });
         // Before scripts: boot errors and timings must work for items, entities, players and the vault.
-        OrielScreens.onPageLoad("cadeditor:ui/index.html", driver -> {
+        OrielScreens.onPageLoad(PAGE, driver -> {
             if (driver.serverSession()) return;
             var loadTrace = new EditorPageTrace(uiLog, System::nanoTime);
             EditorPageRecovery.loading(driver);
             driver.uiScale(uiScalePreference());
-            if (!traces.containsKey(driver)) {
+            if (traces.containsKey(driver)) {
+                var locale = new JsonObject();
+                declareLocale(locale);
+                driver.patch("uiLocale", locale.get("uiLocale"));
+                driver.patch("uiTranslations", locale.get("uiTranslations"));
+            } else {
                 EditorChangelog.attach(driver);
                 driver.onMessage("log", uiLog::accept);
                 driver.onMessage("editor_ready", value -> { var trace = traces.get(driver); if (trace != null) trace.accept(value); });
@@ -51,6 +59,18 @@ final class EditorPageHost {
             var previous = traces.put(driver, loadTrace);
             if (previous != null) previous.finish("reloaded");
         });
+    }
+
+    private static void registerPrecompile(String requested) {
+        // Oriel queues new extras and refreshes its snapshots on resource reload.
+        if (requested.equals(precompileLanguage)) return;
+        String locale = EditorI18n.normalize(requested);
+        String catalog = switch (locale) {
+            case "zh_cn", "zh_tw" -> locale;
+            default -> "en_us";
+        };
+        OrielScreens.precompilePage(PAGE, "js/i18n-catalogs-" + catalog + ".js");
+        precompileLanguage = requested;
     }
 
     static void closeLog() { uiLog.close(); }
@@ -138,16 +158,7 @@ final class EditorPageHost {
         if (ServerLink.connected() && hello != null && hello.get("capabilities") instanceof JsonObject capabilities) {
             data.add("serverCaps", capabilities);
         }
-        data.addProperty("uiLocale", Minecraft.getInstance().options.languageCode);
-        var translations = new JsonObject();
-        var language = net.minecraft.locale.Language.getInstance();
-        EditorI18n.catalog(EditorI18n.locale()).forEach((key, fallback) -> {
-            if ((key.startsWith("cadeditor.ui.") || key.startsWith("cadeditor.data.")) && language.has(key)) {
-                String translated = language.getOrDefault(key);
-                if (!translated.equals(fallback)) translations.addProperty(key, translated);
-            }
-        });
-        data.add("uiTranslations", translations);
+        declareLocale(data);
         var itemFeatures = new JsonObject();
         itemFeatures.addProperty("tooltipSplitLines", dev.rinorsi.editor.registry.TooltipPreview.supportsSplitLines());
         boolean dispenseBehavior = false;
@@ -165,6 +176,19 @@ final class EditorPageHost {
         about.addProperty("recoveryPreview", true);
         about.addProperty("changelog", true);
         data.add("about", about);
+    }
+
+    private static void declareLocale(JsonObject data) {
+        data.addProperty("uiLocale", Minecraft.getInstance().options.languageCode);
+        var translations = new JsonObject();
+        var language = net.minecraft.locale.Language.getInstance();
+        EditorI18n.catalog(EditorI18n.locale()).forEach((key, fallback) -> {
+            if ((key.startsWith("cadeditor.ui.") || key.startsWith("cadeditor.data.")) && language.has(key)) {
+                String translated = language.getOrDefault(key);
+                if (!translated.equals(fallback)) translations.addProperty(key, translated);
+            }
+        });
+        data.add("uiTranslations", translations);
     }
 
     /** A reload replaces the Document without closing its Screen. Never carry playback into it. */

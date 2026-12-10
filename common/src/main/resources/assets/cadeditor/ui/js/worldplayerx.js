@@ -291,6 +291,7 @@ function pxWhen(ms) {
 }
 /* 把导出的模板存进保险库（走分段上传），cb(entry) */
 function pxSavePreset(e, cb) {
+  if (typeof EditorScripts !== "undefined") EditorScripts.feature("vault");
   var ex = PX.arch.exp[e.uuid]; if (!ex || ex.status !== 'ready') return;
   Vault.upload(JSON.stringify({ template: ex.template }), function (u) {
     if (!u.ok) { vaultErr(u); return; }

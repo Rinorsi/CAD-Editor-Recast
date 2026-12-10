@@ -2194,6 +2194,7 @@ function kTextEventDialog(o) {
       var host = h('div', { class: 'rd-cmdassist' });
       clickBody.appendChild(field(I18n.t('cadeditor.ui.textevent.command'), ta));
       clickBody.appendChild(host);
+      if (typeof EditorScripts !== 'undefined') EditorScripts.feature('command');
       if (typeof CommandAssist !== 'undefined' && CommandAssist.attach) {
         var off = CommandAssist.attach(ta, {
           host: host,
