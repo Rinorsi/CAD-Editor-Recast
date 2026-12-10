@@ -1,4 +1,4 @@
-param([string[]]$Targets=@('fabric:26.2','fabric:26.3','fabric:26.4','neoforge:26.1','neoforge:26.2','neoforge:26.3','neoforge:26.4'),[string]$World,[switch]$UiRetest,[switch]$Items264)
+param([string[]]$Targets=@('fabric:26.2','fabric:26.3','fabric:26.4','neoforge:26.1','neoforge:26.2','neoforge:26.3','neoforge:26.4'),[string]$World,[switch]$UiRetest,[switch]$Items264,[switch]$MeasureOpens)
 $ErrorActionPreference='Stop'
 $Root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $Workspace=$null
@@ -29,7 +29,8 @@ foreach($Target in $Targets){
     [IO.File]::WriteAllLines((Join-Path $Run 'options.txt'),@('pauseOnLostFocus:false','fullscreen:false','overrideWidth:1280','overrideHeight:800','guiScale:2','narrator:0','soundCategory_master:0'),[Text.UTF8Encoding]::new($false))
     $Info=[Diagnostics.ProcessStartInfo]::new()
     $Info.FileName=$env:ComSpec
-    $Info.Arguments='/d /s /c ""'+(Join-Path $Root 'gradlew.bat')+'" --console=plain --max-workers=2 --no-problems-report -PmcTest=false "-PeditorSmokeRun='+$Run+'" :'+$Target+':runClient"'
+    $MeasureArg=if($MeasureOpens){' -PeditorSmokeMeasureOpens'}else{''}
+    $Info.Arguments='/d /s /c ""'+(Join-Path $Root 'gradlew.bat')+'" --console=plain --max-workers=2 --no-problems-report -PmcTest=false "-PeditorSmokeRun='+$Run+'"'+$MeasureArg+' :'+$Target+':runClient"'
     $Info.WorkingDirectory=$Root;$Info.UseShellExecute=$false;$Info.CreateNoWindow=$true;$Info.WindowStyle='Hidden'
     $Info.RedirectStandardOutput=$true;$Info.RedirectStandardError=$true
     $Process=[Diagnostics.Process]::Start($Info)
@@ -61,7 +62,13 @@ foreach($Target in $Targets){
     if(Test-Path -LiteralPath $ReceiptPath){Copy-Item -LiteralPath $ReceiptPath -Destination $Evidence;$Receipt=Get-Content -LiteralPath $ReceiptPath -Raw | ConvertFrom-Json}
     $UiPass=!$UiRetest -or ($Receipt.slot_drag_and_undo -eq $true -and $Receipt.nested_cancel_commit_undo_redo -eq $true -and $Receipt.sign_server_equal -eq $true -and $Receipt.sign_reopen_equal -eq $true)
     $ItemsPass=!$Items264 -or $Receipt.components_264 -eq $true
-    $Result=[ordered]@{target=$Target;status=if(!$TimedOut -and $Process.ExitCode -eq 0 -and $Receipt.status -eq 'PASSED' -and $UiPass -and $ItemsPass){'PASSED'}else{'FAILED'};exitCode=$Process.ExitCode;timeout=$TimedOut;uiRetest=[bool]$UiRetest;run=$Run;evidence=$Evidence}
+    $MeasurePass=$true
+    if($MeasureOpens){
+        $Summaries=@(Select-String -LiteralPath (Join-Path $Evidence 'stdout.log') -Pattern '\[CAD-Editor-Perf\] page=cadeditor:ui/index.html status=ready scripts_start_ms=[\d.]+ boot_ms=[\d.]+ first_frame_callback_ms=[\d.]+ slow=\w+ stages_ms=\{[^}]+\}')
+        $MeasurePass=$Receipt.first_open_idle_ticks -ge 120 -and $Receipt.reopen_idle_ticks -eq 20 -and $Summaries.Count -eq 2
+        $Summaries | ForEach-Object { $_.Matches[0].Value } | Set-Content (Join-Path $Evidence 'perf.log')
+    }
+    $Result=[ordered]@{target=$Target;status=if(!$TimedOut -and $Process.ExitCode -eq 0 -and $Receipt.status -eq 'PASSED' -and $UiPass -and $ItemsPass -and $MeasurePass){'PASSED'}else{'FAILED'};exitCode=$Process.ExitCode;timeout=$TimedOut;uiRetest=[bool]$UiRetest;measured=[bool]$MeasureOpens;run=$Run;evidence=$Evidence}
     $Results+=$Result;$Results | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $Out 'results.json')
     Write-Output ($Target+' '+$Result.status+' '+$Evidence)
 }

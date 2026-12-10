@@ -30,7 +30,7 @@
     "fabric-api": "*",
     "minecraft": "${fabric_minecraft_version}",
     "java": ">=25",
-    "oriel": ">=0.16.0 <0.17.0"
+    "oriel": ">=0.17.0 <0.18.0"
   },
   "custom": {
     "modrinth": {

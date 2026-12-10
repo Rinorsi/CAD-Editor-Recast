@@ -52,7 +52,7 @@ try {
         (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $Destination $_.Name)).Hash.ToLowerInvariant() + '  ' + $_.Name
     } | Set-Content -LiteralPath (Join-Path $Destination 'SHA256SUMS.txt') -Encoding utf8NoBOM
     @(('# CAD Editor ' + $Version), '',
-      '选择与 Minecraft 版本和加载器对应的一个 jar。已内嵌 Oriel UI 0.16.0 瘦包，无需另装 Oriel；Fabric 仍需安装对应版本的 Fabric API。',
+      '选择与 Minecraft 版本和加载器对应的一个 jar。已内嵌 Oriel UI 0.17.0 瘦包，无需另装 Oriel；Fabric 仍需安装对应版本的 Fabric API。',
       '', '目标版本：Fabric / NeoForge × Minecraft 26.1.2、26.2、26.3、26.4。',
       '八个 jar 放在同一目录；只安装与你当前环境匹配的一个。',
       '游戏内打开编辑器 → 设置 → 更新日志，可按版本与分类折叠阅读；完整日志也在本目录 CHANGELOG.md。') |

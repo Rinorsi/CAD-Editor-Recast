@@ -44,7 +44,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: ${{ vars.ORIEL_REPOSITORY || 'Rinorsi/Oriel-UI' }}
-          ref: ${{ vars.ORIEL_REF || '91f202a097d9471cbf4d9c22100c773f18ba2b9e' }}
+          ref: ${{ vars.ORIEL_REF || 'cb59503cbf752cf256d363c281b4ff46f0cd1b6c' }}
           token: ${{ secrets.ORIEL_READ_TOKEN || github.token }}
           path: Oriel-UI
           persist-credentials: false

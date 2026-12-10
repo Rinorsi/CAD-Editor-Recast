@@ -21,6 +21,7 @@ def smokeJar = tasks.register('smokeJar', Jar) {
 }
 if (providers.gradleProperty('editorSmokeRun').isPresent()) {
     def runDir=file(providers.gradleProperty('editorSmokeRun').get())
+    def measureOpens = providers.gradleProperty('editorSmokeMeasureOpens').isPresent()
     def paperPort = providers.gradleProperty('editorSmokePaperPort').orNull
     def paperEdit = paperPort != null && providers.gradleProperty('editorSmokePaperEdit').isPresent()
     def quickPlay = paperPort == null ? ['--quickPlaySingleplayer', 'MatrixSmoke'] : ['--quickPlayMultiplayer', '127.0.0.1:' + paperPort]
@@ -34,6 +35,7 @@ if (providers.gradleProperty('editorSmokeRun').isPresent()) {
         loom.runs.named('client') {
             runDirectory.set(runDir.absolutePath)
             vmArg('-Deditor.autotest=matrix-smoke')
+            if (measureOpens) vmArg('-Doriel.pageOpenTiming=true')
             vmArg('-Dcadeditor.vault.dir=' + new File(runDir, 'test-vault').absolutePath)
             programArg('--username'); programArg('MatrixSmoke')
             if (paperPort != null) vmArg('-Deditor.smoke.paper=true')
@@ -52,6 +54,7 @@ if (providers.gradleProperty('editorSmokeRun').isPresent()) {
         neoForge.runs.named('client') {
             gameDirectory=runDir
             systemProperty('editor.autotest','matrix-smoke')
+            if (measureOpens) systemProperty('oriel.pageOpenTiming','true')
             systemProperty('cadeditor.vault.dir', new File(runDir, 'test-vault').absolutePath)
             systemProperty('java.awt.headless','true')
             if (paperPort != null) systemProperty('editor.smoke.paper', 'true')

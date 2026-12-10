@@ -11,13 +11,13 @@
 
 ## 开发与正式发行分别配置
 
-正式包默认内嵌 Oriel 0.16.0 瘦包；`-PorielEmbedded=false` 可构建外部依赖版。开发时 Fabric 和 NeoForge 的 runClient 使用官方 `oriel.sourceRoot=<工程>/common`，只影响源码资源读取，不写入发行 jar。正式包从自己的 jar 读取页面；不分发 dev-sources.properties、源码绝对路径或测试探针。升级 Java 库需要重启客户端，页面热更新不会升级引擎。
+正式包默认内嵌 Oriel 0.17.0 瘦包；`-PorielEmbedded=false` 可构建外部依赖版。开发时 Fabric 和 NeoForge 的 runClient 使用官方 `oriel.sourceRoot=<工程>/common`，只影响源码资源读取，不写入发行 jar。正式包从自己的 jar 读取页面；不分发 dev-sources.properties、源码绝对路径或测试探针。升级 Java 库需要重启客户端，页面热更新不会升级引擎。
 
 ## 发布包与运行
 
-当前编译和嵌入版本为 Maven 瘦包 `dev.oriel:oriel-<loader>-<mc>:0.16.0`，不依赖模板/演示。依赖范围：`>=0.16.0 <0.17.0`。页面随 CAD Editor jar 打包，真实入口为 `cadeditor:ui/index.html`。
+当前编译和嵌入版本为 Maven 瘦包 `dev.oriel:oriel-<loader>-<mc>:0.17.0`，不依赖模板/演示。依赖范围：`>=0.17.0 <0.18.0`。页面随 CAD Editor jar 打包，真实入口为 `cadeditor:ui/index.html`。
 
-客户端运行目录：`../Oriel-UI-Workspace/daily/<今天>/run/editor-mod-client/`。Loom 加载 CAD Editor 开发模组，并安装同一份 Oriel 发布 jar；不要再把 CAD Editor jar 重复放进这个运行目录。普通玩家安装内嵌版时 mods 里只放 CAD Editor 与 Fabric API，不另装 Oriel。外部版才另装 Oriel 0.16.x。
+客户端运行目录：`../Oriel-UI-Workspace/daily/<今天>/run/editor-mod-client/`。Loom 加载 CAD Editor 开发模组，并安装同一份 Oriel 发布 jar；不要再把 CAD Editor jar 重复放进这个运行目录。普通玩家安装内嵌版时 mods 里只放 CAD Editor 与 Fabric API，不另装 Oriel。外部版才另装 Oriel 0.17.x。
 
 修改使用原版 `ItemStack` / `DataComponentPatch` Codec，不注册物品私有组件。创造模式写回走原版创造槽位包，服务端安装本模组时还会校验槽位和会话。未装服务端模组的非创造玩家仅可通过服务器授权的原版命令修改自己的普通背包 0..35（第1～36格），主手绑定打开时的槽位；其他目标仍需服务端模组。命令写回的反馈受众、同步确认及非 CAS 限制见 [client-only-hotbar.md](client-only-hotbar.md)。原版数据的序列化测试通过，不等于卸载后的游戏验收通过。
 
@@ -41,7 +41,7 @@ cadeditor=<本仓库>/common/src/main/resources/assets/cadeditor
 
 ## 依赖说明：页面控制器与动效
 
-Oriel 锁定 `>=0.16.0 <0.17.0`。`EditorPageController` 使用发布 jar 中的 `PageControllers`、`Shell`、`Motion`；这些 engine / kit 接口**不在下游稳定 API 承诺内**，升级 minor 版本前须重新验证。不需要额外的 engine jar 或库源码。
+Oriel 锁定 `>=0.17.0 <0.18.0`。`EditorPageController` 使用发布 jar 中的 `PageControllers`、`Shell`、`Motion`；这些 engine / kit 接口**不在下游稳定 API 承诺内**，升级 minor 版本前须重新验证。不需要额外的 engine jar 或库源码。
 
 控制器只注册正式的 `cadeditor:ui/index.html`，每份 Document 仅一次 `Shell.setup`。dev-sources 不改变 URL，因此沿用同一个控制器与真实宿主写回。
 

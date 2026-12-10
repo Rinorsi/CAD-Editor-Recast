@@ -1,4 +1,4 @@
-> 当前构建配置（<!-- editor-version -->0.101.1<!-- /editor-version -->）：八目标使用 Oriel 0.16.0 瘦包 Maven 工件。默认 Jar-in-Jar，`-PorielEmbedded=false` 生成外部依赖版。开发热更新使用官方 sourceRoot/dev-sources。下方验收记录对应各自版本和产物。
+> 当前构建配置（<!-- editor-version -->0.101.1<!-- /editor-version -->）：八目标使用 Oriel 0.17.0 瘦包 Maven 工件。默认 Jar-in-Jar，`-PorielEmbedded=false` 生成外部依赖版。开发热更新使用官方 sourceRoot/dev-sources。下方验收记录对应各自版本和产物。
 
 # 多版本、多加载器架构
 
@@ -33,7 +33,7 @@ stonecutter.properties.toml   每个游戏版本的 MC / 加载器 / API / Oriel
 3. 游戏版本之间的差异**只用 Stonecutter**（`stonecutter.parameters` 里的 `replacements` 优先，其次 `//? if >=26.2` 条件注释），
    每处差异旁边写一行注释说明是哪个版本改了什么。版本库中的源码以 vcs 版本（26.3）为准。
 4. 每个版本的 MC / 加载器 / API / Oriel jar 版本写在 `stonecutter.properties.toml`，不散落在各 build.gradle。
-5. Oriel 依赖：每个目标使用对应 `dev.oriel:oriel-<loader>-<mc>:0.16.0` 瘦包，默认查找 `libs/oriel-maven/` 和 Maven Local，可用 `-PorielRepository=<目录>` 指定已核验的 Maven 来源。
+5. Oriel 依赖：每个目标使用对应 `dev.oriel:oriel-<loader>-<mc>:0.17.0` 瘦包，默认查找 `libs/oriel-maven/` 和 Maven Local，可用 `-PorielRepository=<目录>` 指定已核验的 Maven 来源。
 
 ## 构建与输出
 

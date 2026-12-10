@@ -3,7 +3,7 @@ if (orielEmbedded) {
     dependencies {
         jarJar("dev.oriel:oriel-neoforge-${minecraft_version}") {
             transitive = false
-            version { strictly('[0.16.0,0.17.0)'); prefer(oriel_version.toString()) }
+            version { strictly('[0.17.0,0.18.0)'); prefer(oriel_version.toString()) }
         }
     }
 }

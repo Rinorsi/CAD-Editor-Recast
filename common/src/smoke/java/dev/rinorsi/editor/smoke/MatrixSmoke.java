@@ -35,6 +35,8 @@ public final class MatrixSmoke {
     private static boolean nestedRetest;
     private static boolean items264;
     private static String componentRequestId;
+    private static final boolean measureOpens = Boolean.getBoolean("oriel.pageOpenTiming");
+    private static int initialIdleTicks, reopenIdleTicks;
     private static long reopenedAt;
     private static BlockPos signPos;
     private static CompletableFuture<Boolean> savedSign;
@@ -98,6 +100,7 @@ public final class MatrixSmoke {
                 receipt.addProperty("hidden_unfocused",true);
                 if(!dev.rinorsi.editor.platform.ClientPlatform.get().canSend(EditorPackets.Request.TYPE))throw new IllegalStateException("server mod payload channel missing");
                 receipt.addProperty("server_mod_channel",true);
+                receipt.addProperty("oriel", dev.rinorsi.editor.platform.Platform.get().modVersion("oriel"));
                 nestedRetest = Files.exists(mc.gameDirectory.toPath().resolve("editor-ui-retest"));
                 items264 = Files.exists(mc.gameDirectory.toPath().resolve("editor-items-264"));
                 input = items264 ? inlineStack(mc, false) : nestedRetest ? nestedStack(3) : new ItemStack(Items.DIAMOND_SWORD);
@@ -107,6 +110,12 @@ public final class MatrixSmoke {
                 phase=1;deadline=System.nanoTime()+90_000_000_000L;return;
             }
             if(phase==1) {
+                if (measureOpens) {
+                    if (mc.gui.screen() != null || dev.oriel.mod.internal.client.McClient.loadingOverlay()) { initialIdleTicks = 0; return; }
+                    if (++initialIdleTicks < 120 || !warmupComplete(mc)) return;
+                    receipt.addProperty("first_open_idle_ticks", initialIdleTicks);
+                    System.out.println("MATRIX first measured open idle_ticks=" + initialIdleTicks);
+                }
                 if(!setup.isDone()||!mc.player.isCreative())return;setup.join();mc.player.getInventory().setSelectedSlot(0);mc.player.getInventory().setItem(0,input.copy());open(mc);phase=2;return;
             }
             if(phase==2 || phase==6) {
@@ -239,7 +248,14 @@ public final class MatrixSmoke {
                 if (items264) checkInlineLists(mc, saved.join(), "server");
                 receipt.addProperty("server_equal",true);mc.gui.setScreen(null);phase=5;return;
             }
-            if(phase==5){open(mc);reopenedAt=System.nanoTime();phase=6;return;}
+            if(phase==5){
+                if (measureOpens) {
+                    if (++reopenIdleTicks < 20) return;
+                    receipt.addProperty("reopen_idle_ticks", reopenIdleTicks);
+                    System.out.println("MATRIX second measured open idle_ticks=" + reopenIdleTicks);
+                }
+                open(mc);reopenedAt=System.nanoTime();phase=6;return;
+            }
             if (phase == 7 && setup.isDone()) {
                 setup.join(); openSign(); phase = 8; return;
             }
@@ -296,6 +312,23 @@ public final class MatrixSmoke {
             }
         } catch(Throwable error){error.printStackTrace();finish(mc,error);}
     }
+    private static boolean warmupComplete(Minecraft mc) throws Exception {
+        if ("0.16.0".equals(receipt.get("oriel").getAsString())) return true;
+        // Verify the shipped 0.17 warmup actually finished before opening CAD Editor.
+        var warmup = Class.forName("dev.oriel.mod.internal.client.ClientWarmup");
+        var layersDone = warmup.getDeclaredField("layersDone");
+        layersDone.setAccessible(true);
+        if (!layersDone.getBoolean(null)) return false;
+        var logs = Files.readString(mc.gameDirectory.toPath().resolve("logs/latest.log"));
+        for (String stage : List.of("engine-prewarm", "gpu-shape-pipelines", "gpu-layer-pipeline")) {
+            if (!logs.contains("ORIEL_OPEN stage=" + stage + " ")) return false;
+        }
+        if (logs.contains("Oriel's layer shaders are not available") || logs.contains("Oriel could not prewarm the page engine"))
+            throw new IllegalStateException("Oriel warmup reported failure");
+        receipt.addProperty("oriel_warmup_complete", true);
+        return true;
+    }
+
     private static boolean componentEdits(Minecraft mc) throws Exception {
         var registries = mc.level.registryAccess();
         var options = eval("Reg.options('dispense_behavior') || null");
@@ -314,6 +347,19 @@ public final class MatrixSmoke {
               Store.set('custom_name', 'Nested inline saved');
               applyToGame();
               if (NestedItem || Store.doc() !== parent) throw Error('nested inline apply did not return to parent');
+              editNestedStack(parent.comps.container[1].item, 'Smoke registry choice', function (child) {
+                var rows = clone(parent.comps.container);
+                rows[1].item = child;
+                Ctx.setSmart('container', rows, {label:'Smoke registry choice'});
+              });
+              addSetting('dispense_behavior');
+              var picker = $('modal');
+              if (!picker || Store.doc().comps.dispense_behavior !== undefined) throw Error('registry picker wrote before confirmation');
+              picker.querySelector('[data-full="minecraft:default_projectile"]').dispatchEvent(new Event('click'));
+              picker.querySelector('.k-btn.pri').dispatchEvent(new Event('click'));
+              if (Store.doc().comps.dispense_behavior !== 'minecraft:default_projectile') throw Error('registry picker did not write the selected ID');
+              applyToGame();
+              if (NestedItem || Store.doc() !== parent) throw Error('nested registry apply did not return to parent');
               Store.set('custom_name', 'Root inline saved');
               CARDS.tooltip().body.querySelectorAll('.k-toggle')[1].dispatchEvent(new Event('click'));
               if (Store.doc().comps.tooltip_display.split_lines !== false) throw Error('tooltip switch did not stage split_lines');
@@ -358,7 +404,10 @@ public final class MatrixSmoke {
             draft.getAsJsonObject("comps").add("tooltip_display", JsonParser.parseString("{\"split_lines\":false}"));
             root = StackCodec.decode(draft, mc.level.registryAccess());
         }
-        root.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(child)));
+        var registryChild = edited ? ItemStack.CODEC.parse(ops, net.minecraft.nbt.TagParser.parseCompoundFully("""
+            {id:"minecraft:stick",count:1,components:{"minecraft:dispense_behavior":"minecraft:default_projectile"}}
+            """)).getOrThrow() : new ItemStack(Items.STICK);
+        root.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(child, registryChild)));
         return root;
     }
 
@@ -375,8 +424,13 @@ public final class MatrixSmoke {
         var childAfter = ((CompoundTag) ItemStack.CODEC.encodeStart(ops, actualChild).getOrThrow()).getCompoundOrEmpty("components").getListOrEmpty(section);
         if (rootBefore.size() != 2 || childBefore.size() != 2 || !rootBefore.equals(rootAfter) || !childBefore.equals(childAfter))
             throw new IllegalStateException(stage + ": typed inline lists changed");
+        var registryChild = actual.get(DataComponents.CONTAINER).nonEmptyItemCopyStream().skip(1).findFirst().orElseThrow();
+        var registryTag = (CompoundTag) ItemStack.CODEC.encodeStart(ops, registryChild).getOrThrow();
+        var id = registryTag.getCompoundOrEmpty("components").getStringOr(section, "");
+        if (!id.equals("minecraft:default_projectile")) throw new IllegalStateException(stage + ": registry ID changed");
         receipt.addProperty(stage + "_inline_root", rootAfter.toString());
         receipt.addProperty(stage + "_inline_nested", childAfter.toString());
+        receipt.addProperty(stage + "_dispenser_registry_id", id);
     }
 
     private static void openSign() throws Exception {

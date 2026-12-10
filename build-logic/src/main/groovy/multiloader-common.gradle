@@ -15,7 +15,7 @@ repositories {
 def embeddedOption = providers.gradleProperty('orielEmbedded').getOrElse('true')
 if (!(embeddedOption in ['true', 'false'])) throw new GradleException('orielEmbedded must be true or false')
 ext.orielEmbedded = embeddedOption == 'true'
-if (oriel_version != '0.16.0') throw new GradleException('Compile and embed against Oriel slim 0.16.0 with the off-screen rendering fix, never the full distribution')
+if (oriel_version != '0.17.0') throw new GradleException('Compile and embed against Oriel slim 0.17.0')
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs.addAll(['-Xlint:deprecation', '-Xlint:unchecked'])
