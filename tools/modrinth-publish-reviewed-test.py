@@ -137,6 +137,31 @@ class PublicationTests(unittest.TestCase):
                 with self.assertRaises(release.draft.DraftError):
                     release.read_paper_receipt(path)
 
+    def test_update_changelog_patches_only_listed_changelogs(self):
+        self.run_publish()
+        self.client.writes.clear()
+        new_payload = {'changelog': '中文发布说明\n\n### English\n\nUpdated English release note.'}
+        record = {'versions': []}
+        release.publish(self.client, self.items, new_payload, record, lambda: None,
+                        lambda file, item: None, update_changelog=True)
+        self.assertTrue(record['complete'])
+        self.assertEqual(len(self.client.writes), 8)
+        for item in self.items:
+            v = self.client.versions[item['id']]
+            self.assertEqual(v['changelog'], new_payload['changelog'])
+            self.assertEqual(v['status'], 'listed')
+            self.assertEqual(v['version_type'], 'release')
+        # Re-running is a no-op when changelog already matches.
+        record2 = {'versions': []}
+        release.publish(self.client, self.items, new_payload, record2, lambda: None,
+                        lambda file, item: None, update_changelog=True)
+        self.assertEqual(len(self.client.writes), 8)
+        # Draft versions are rejected by update_changelog mode.
+        self.client.versions[self.items[0]['id']]['status'] = 'draft'
+        with self.assertRaises(release.draft.DraftError):
+            release.publish(self.client, self.items, {'changelog': 'Other'}, {'versions': []},
+                            lambda: None, lambda file, item: None, update_changelog=True)
+
     def test_scope_guard_blocks_other_versions_and_project_edits(self):
         client = release.Publisher('fake-token', self.payload)
         for path, payload in [('/version/other', self.payload),

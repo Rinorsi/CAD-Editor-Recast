@@ -44,15 +44,19 @@ def read_receipt(manifest_path, expected_hash, targets):
     return items
 
 
-def prepare(manifest_path, paper=False):
+def prepare(manifest_path, paper=False, update_changelog=False):
+    modrinth_notes_path = draft.ROOT / 'docs/releases' / f'{VERSION}-modrinth.md'
     if paper:
-        notes = (draft.ROOT / 'docs/releases' / f'{VERSION}-modrinth.md').read_text(encoding='utf-8').strip()
+        notes = modrinth_notes_path.read_text(encoding='utf-8').strip()
         items = read_paper_receipt(manifest_path)
     else:
         items = read_receipt(manifest_path, RECEIPT_SHA256, CLIENT_IDS)
-        notes = draft.release_notes(VERSION)
+        notes = (modrinth_notes_path.read_text(encoding='utf-8').strip()
+                 if modrinth_notes_path.is_file() else draft.release_notes(VERSION))
     if not notes:
         raise draft.DraftError('版本日志不能为空。')
+    if update_changelog:
+        return items, {'changelog': notes}
     return items, {'changelog': notes, 'version_type': 'release', 'status': 'listed'}
 
 
@@ -105,7 +109,7 @@ def verify_file(file, item):
         raise draft.DraftError('JAR 实际下载内容与构建回执不一致：' + item['version_number'])
 
 
-def validate(remote, item, payload, published=False):
+def validate(remote, item, payload, published=False, update_changelog=False):
     loader, mc = item['version_number'].split('+', 1)[1].split('-', 1)
     filename = f'cadeditor-{loader}-{mc}-{VERSION}.jar'
     url = f'https://cdn.modrinth.com/data/{draft.PROJECT_ID}/versions/{item["id"]}/{filename}'
@@ -114,23 +118,29 @@ def validate(remote, item, payload, published=False):
     dependencies = [(dep.get('project_id'), dep.get('version_id'), dep.get('dependency_type'))
                     for dep in remote.get('dependencies', [])]
     expected_dependencies = [(FABRIC_API_ID, None, 'required')] if loader == 'fabric' else []
+    allowed_statuses = ('listed',) if update_changelog else ('draft', 'listed')
     if (remote.get('id') != item['id'] or remote.get('project_id') != draft.PROJECT_ID
             or remote.get('version_number') != item['version_number']
             or remote.get('loaders') != [loader] or remote.get('game_versions') != [mc]
             or dependencies != expected_dependencies
-            or remote.get('status') not in ('draft', 'listed')
+            or remote.get('status') not in allowed_statuses
+            or (update_changelog and remote.get('version_type') != 'release')
             or remote.get('name') != f'CAD Editor Recast {VERSION} ({loader} {mc})'
             or file.get('filename') != filename or file.get('url') != url
             or file.get('primary') is not True or not isinstance(file.get('size'), int)
             or file['size'] <= 0 or file.get('hashes', {}).get('sha512') != item['sha512']):
         raise draft.DraftError('远端身份、文件或状态与已检查的包不一致：' + item['version_number'])
-    if published or remote['status'] == 'listed':
+    if update_changelog:
+        if published and any(remote.get(key) != value for key, value in payload.items()):
+            raise draft.DraftError('更新日志后的版本内容不一致，请核对：' + item['version_number'])
+    elif published or remote['status'] == 'listed':
         if any(remote.get(key) != value for key, value in payload.items()):
             raise draft.DraftError('已公开版本的发布内容不一致，请核对：' + item['version_number'])
     return file
 
 
-def publish(client, items, payload, record, save, check_file=verify_file, *, protected_ids=()):
+def publish(client, items, payload, record, save, check_file=verify_file, *,
+            protected_ids=(), update_changelog=False):
     target_ids = {item['id'] for item in items}
     allowed_ids = target_ids.union(protected_ids)
     if client.request('GET', '/user').get('username') != draft.OWNER:
@@ -149,7 +159,7 @@ def publish(client, items, payload, record, save, check_file=verify_file, *, pro
     # Check every target before the first public write.
     for item in items:
         remote = client.request('GET', '/version/' + item['id'])
-        file = validate(remote, item, payload)
+        file = validate(remote, item, payload, update_changelog=update_changelog)
         check_file(file, item)
         remotes[item['id']] = remote
         print(f'已核对版本及 JAR：{item["version_number"]} ({file["size"]} bytes)', flush=True)
@@ -157,17 +167,21 @@ def publish(client, items, payload, record, save, check_file=verify_file, *, pro
     save()
     for item in items:
         remote = remotes[item['id']]
-        if remote['status'] == 'draft':
+        if update_changelog:
+            if remote.get('changelog') != payload['changelog']:
+                client.request('PATCH', '/version/' + item['id'], payload)
+        elif remote['status'] == 'draft':
             client.request('PATCH', '/version/' + item['id'], payload)
         confirmed = client.request('GET', '/version/' + item['id'])
-        file = validate(confirmed, item, payload, published=True)
+        file = validate(confirmed, item, payload, published=True, update_changelog=update_changelog)
         record['versions'].append({'id': confirmed['id'], 'version_number': confirmed['version_number'],
                                    'status': confirmed['status'], 'version_type': confirmed['version_type'],
                                    'changelog': confirmed['changelog'], 'sha512': item['sha512'],
                                    'sha256': item['sha256'], 'filename': file['filename'], 'size': file['size'],
                                    'url': f'https://modrinth.com/mod/cad-editor/version/{confirmed["id"]}'})
         save()
-        print('已正式发布并核对：' + item['version_number'], flush=True)
+        action = '已更新日志并核对：' if update_changelog else '已正式发布并核对：'
+        print(action + item['version_number'], flush=True)
     after = client.request('GET', '/project/' + draft.PROJECT_ID)
     protected = ('id', 'slug', 'title', 'description', 'body', 'license', 'source_url',
                  'issues_url', 'wiki_url', 'discord_url', 'gallery', 'icon_url', 'status')
@@ -189,6 +203,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', type=Path, required=True)
     parser.add_argument('--paper', action='store_true', help='Publish only the Paper CI draft receipt')
+    parser.add_argument('--update-changelog', action='store_true',
+                        help='Update changelog only on already-listed reviewed versions')
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--output', type=Path, default=draft.ROOT / f'logs/modrinth/published-{VERSION}.json')
     args = parser.parse_args()
@@ -198,7 +214,7 @@ def main():
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     try:
-        items, payload = prepare(args.manifest, paper=args.paper)
+        items, payload = prepare(args.manifest, paper=args.paper, update_changelog=args.update_changelog)
         print(f'原项目 MJW1h2CF：核对 {len(items)} 个 {VERSION} 包。', flush=True)
         print(payload['changelog'], flush=True)
         if not args.apply:
@@ -207,7 +223,7 @@ def main():
         if not token:
             raise draft.DraftError('缺少 MODRINTH_TOKEN / MODRINTH。')
         publish(Publisher(token, payload, {item['id'] for item in items}), items, payload, record, save,
-                protected_ids=IDS if args.paper else ())
+                protected_ids=IDS if args.paper else (), update_changelog=args.update_changelog)
         print('完成：https://modrinth.com/mod/cad-editor/versions')
         return 0
     except (draft.DraftError, OSError, ValueError, KeyError) as error:

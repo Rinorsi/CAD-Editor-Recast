@@ -1,6 +1,12 @@
 name: Publish reviewed Modrinth 0.101.1 versions
 on:
   workflow_dispatch:
+    inputs:
+      update_changelog:
+        description: Update changelog only on already-listed 0.101.1 versions
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -26,12 +32,14 @@ jobs:
         run: >-
           python3 tools/modrinth-publish-reviewed.py
           --manifest release/reviewed-modrinth/draft-upload.json
+          ${{ inputs.update_changelog && '--update-changelog' || '' }}
       - name: Verify remote jars and publish all eight versions
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN || secrets.MODRINTH }}
         run: >-
           python3 tools/modrinth-publish-reviewed.py
           --manifest release/reviewed-modrinth/draft-upload.json
+          ${{ inputs.update_changelog && '--update-changelog' || '' }}
           --apply
       - uses: actions/upload-artifact@v5
         if: always()
