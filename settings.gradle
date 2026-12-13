@@ -42,7 +42,7 @@ stonecutter {
             branch(name) { for (String v in ['26.4', '26.3', '26.2', '26.1']) version(v) }
         }
         if (providers.gradleProperty('withPaper').isPresent()) {
-            branch('paper') { for (String v in ['26.3', '26.2', '26.1']) version(v) }
+            branch('paper') { for (String v in ['26.4', '26.3', '26.2', '26.1']) version(v) }
         }
     }
 }

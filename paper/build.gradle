@@ -1,6 +1,7 @@
 plugins { id 'java'; id 'io.papermc.paperweight.userdev' version '2.0.0-beta.24' }
 
-def bundles = ['26.1': '26.1.2.build.74-stable', '26.2': '26.2.build.123-stable', '26.3': '26.3.build.249-stable']
+def bundles = ['26.1': '26.1.2.build.74-stable', '26.2': '26.2.build.123-stable', '26.3': '26.3.build.249-stable',
+               '26.4': '26.4.build.66-alpha']
 def gameVersion = project.name == '26.1' ? '26.1.2' : project.name
 base.archivesName = 'cadeditor-paper-' + gameVersion
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
