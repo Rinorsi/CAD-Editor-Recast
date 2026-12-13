@@ -37,6 +37,19 @@ class PaperPlatformTest {
     }
 
     @Test
+    void historyCommandKeysResolveInServerCatalogs() {
+        for (String locale : new String[] {"en_us", "zh_cn", "zh_tw"}) {
+            var messages = dev.rinorsi.editor.EditorI18n.catalog(locale);
+            for (String suffix : new String[] {
+                "scope.all", "scope.own", "outcome.ok", "outcome.pending", "outcome.rejected", "outcome.denied", "outcome.note"
+            }) {
+                String key = "cadeditor.message.history." + suffix;
+                assertTrue(!messages.getOrDefault(key, "").isBlank(), locale + ": " + key);
+            }
+        }
+    }
+
+    @Test
     void theEditorsServerLanguageFilesShip() throws Exception {
         for (String locale : new String[] {"en_us", "zh_cn"}) {
             try (InputStream in =
