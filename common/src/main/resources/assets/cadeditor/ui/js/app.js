@@ -59,6 +59,30 @@ var EditorNoticeSequence = 0;
 // Page transport capability is not item data and must survive draft restore/rebuild.
 var EditorInventoryCapability = '';
 var EditorInventorySessionStale = false;
+// Park the pending redraw with the document. A timer that expired off screen
+// must not rebuild every card on the first frame back.
+var EditorRegistryRefresh = (function () {
+  var kinds = [], timer = null, paused = false, dirty = false;
+  function schedule() {
+    if (paused || !dirty) return;
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (paused || !dirty) return;
+      var pending = kinds; kinds = []; timer = null; dirty = false;
+      try { redrawRegistryPage(pending); }
+      catch (e) { EditorDiag.error('registry.redraw', e); }
+    }, 400);
+  }
+  return {
+    receive: function (kind, changed) {
+      dirty = true; // Metadata-only updates have an empty list of kinds.
+      (changed || [kind]).forEach(function (k) { if (kinds.indexOf(k) < 0) kinds.push(k); });
+      schedule();
+    },
+    pause: function () { paused = true; clearTimeout(timer); timer = null; },
+    resume: function () { paused = false; schedule(); }
+  };
+})();
 var EditorReopen = (function () {
   var parked = false,
     generation = 0;
@@ -80,6 +104,7 @@ var EditorReopen = (function () {
       editorLeaveTimer = null;
       generation++;
       parked = true;
+      EditorRegistryRefresh.pause();
       return true;
     },
     resume: function () {
@@ -89,7 +114,9 @@ var EditorReopen = (function () {
       var current = generation;
       if (oriel.send('editor_ready', { phase: 'boot' }) === false) return false;
       requestAnimationFrame(function () {
-        if (current === generation && !parked) oriel.send('editor_ready', { phase: 'first_frame_callback' });
+        if (current !== generation || parked) return;
+        oriel.send('editor_ready', { phase: 'first_frame_callback' });
+        EditorRegistryRefresh.resume();
       });
       return true;
     }
@@ -185,13 +212,7 @@ function mountEditor() {
   /* 注册表数据到齐后，如果界面上没有打开的窗口，就重画当前页，让名称/列表换成实时数据 */
   /* 连着到几批数据时只重画一次，但要把这几批的类别合在一起：以前只用最后一批的类别，最后一批恰好不是物品数据时，
      顶部分页（书的「内容」页等）就不会更新，要点一下分页才刷新 */
-  var regT = null, regKinds = [];
-  Reg.on(function (kind, kinds) {
-    var got = kinds || [kind];
-    got.forEach(function (k) { if (regKinds.indexOf(k) < 0) regKinds.push(k); });
-    clearTimeout(regT);
-    regT = setTimeout(function () { var ks = regKinds; regKinds = []; try { redrawRegistryPage(ks); } catch (e) { if (typeof EditorDiag !== 'undefined') EditorDiag.error('registry.redraw', e); } }, 400);
-  });
+  Reg.on(EditorRegistryRefresh.receive);
   OrielEditor = { open: function (st) {
     if (!EditorInventorySessionStale) EditorInventoryCapability = st && typeof st.capability === 'string' ? st.capability : '';
     EditorDiag.phase('item.load', function () { loadStack(st); });

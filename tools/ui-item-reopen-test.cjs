@@ -50,6 +50,29 @@ function item() {
   assert.equal(c.EditorReopen.resume(), false);
 }
 
+{
+  const { c, timers } = item();
+  const delivered = [];
+  c.redrawRegistryPage = kinds => delivered.push(Array.from(kinds));
+  c.EditorRegistryRefresh.receive('item_meta_one');
+  assert.equal(c.EditorReopen.park(), true);
+  // The test scheduler deliberately retains cancelled callbacks.
+  timers.shift().fn();
+  c.EditorRegistryRefresh.receive('translate');
+  assert.deepEqual(delivered, []);
+  assert.equal(c.EditorReopen.resume(), true);
+  const frame = timers.shift();
+  assert.equal(frame.ms, 16);
+  frame.fn();
+  assert.deepEqual(delivered, []);
+  assert.equal(timers.length, 1);
+  timers.shift().fn();
+  assert.deepEqual(delivered, [['item_meta_one', 'translate']]);
+  c.EditorRegistryRefresh.receive(undefined, []);
+  timers.shift().fn();
+  assert.deepEqual(delivered[1], [], 'metadata-only updates also refresh the page');
+}
+
 const blocked = {
   write: (c) => (c.EditorBridge.pending = {}),
   saved: (c) => (c.EditorBridge.sequence = 1),
