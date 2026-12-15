@@ -30,7 +30,7 @@ public final class RegistryBridge {
         }
     }
     private static final class State {
-        Object document; boolean pending; String generation;
+        Object document; boolean pending, paused; String generation;
         final dev.rinorsi.editor.registry.search.LazyCatalog features=new dev.rinorsi.editor.registry.search.LazyCatalog();
         JsonObject meta; String lazySignature="";boolean featureReplyPending;
         final Map<String,java.util.concurrent.CompletableFuture<java.util.List<String>>> legacyCatalogs=new java.util.LinkedHashMap<>();
@@ -42,6 +42,8 @@ public final class RegistryBridge {
     private static final AtomicLong GENERATION = new AtomicLong();
     private static boolean ticking;
     private static final AtomicLong RELOAD = new AtomicLong();
+    private static final AtomicLong CLIENT_RESOURCES = new AtomicLong();
+    private static final LazyCounts LAZY_COUNTS = new LazyCounts();
     private static Object world, language;
     private static long observedReload = -1;
     private static RegistryWarmup warmup;
@@ -57,6 +59,53 @@ public final class RegistryBridge {
     private static int maxPagesPerTick;
     private static final Map<String, java.util.concurrent.CompletableFuture<java.util.List<String>>> RESOURCE_CACHE = new java.util.LinkedHashMap<>(64, 0.75f, true);
     private RegistryBridge() {}
+    public static long reloadVersion() {
+        return RELOAD.get();
+    }
+
+    /** Server tags change on join. The unbound script shell only depends on client assets. */
+    public static long clientResourceVersion() {
+        return CLIENT_RESOURCES.get();
+    }
+
+    /** The held item is already in the client registry. It need not wait for every catalog to finish. */
+    public static boolean sendInitialItem(DocumentDriver driver, JsonObject stack) {
+        var mc = Minecraft.getInstance();
+        if (driver.serverSession()
+                || !DOCUMENTS.containsKey(driver)
+                || mc.level == null
+                || mc.level != world
+                || observedReload != RELOAD.get()
+                || warmup == null) return false;
+        try {
+            var id = Identifier.parse(stack.get("id").getAsString());
+            var access = mc.level.registryAccess();
+            var result = new JsonObject();
+            result.addProperty("generation", warmup.generation());
+            result.add("defaults", ItemDefaults.entries(access, id).get(0));
+            var item = access.lookup(net.minecraft.core.registries.Registries.ITEM)
+                    .orElse(net.minecraft.core.registries.BuiltInRegistries.ITEM).get(id).orElseThrow().value();
+            var meta = ItemMetadata.entry(item, access);
+            // Only these categories consult creative combat membership in kindFromFacts.
+            if ((meta.get("tool").getAsBoolean() || meta.get("weapon").getAsBoolean())
+                    && CreativeCombatItems.current(mc).contains(item)) meta.addProperty("creative_combat", true);
+            result.add("meta", meta);
+            String payload = result.toString();
+            if (payload.length() > RegistryPages.MAX_CHARS) return false;
+            // One delivery to this document. No retained root data to replay on a resource reload.
+            driver.receive("item_start", payload);
+            return true;
+        } catch (RuntimeException error) {
+            dev.rinorsi.editor.EditorDiagnostics.failure("registry.initial_item", "fallback", error);
+            return false;
+        }
+    }
+
+    public static void pauseDelivery(DocumentDriver driver, boolean paused) {
+        var state = DOCUMENTS.get(driver);
+        if (state != null) state.paused = paused;
+    }
+
     public static void attach(DocumentDriver driver) {
         initialize();
         if (driver.serverSession() || DOCUMENTS.containsKey(driver)) return;
@@ -84,7 +133,7 @@ public final class RegistryBridge {
         // Class loading / JSON codecs are primed on an auxiliary thread, with no game state access.
         java.util.concurrent.CompletableFuture.runAsync(RegistryWarmup::prime).exceptionally(error -> { dev.rinorsi.editor.EditorDiagnostics.failure("registry.prime", "startup", error); return null; });
         ClientPlatform.get().onTagsReload(RELOAD::incrementAndGet);
-        ClientPlatform.get().onResourcesReload(RELOAD::incrementAndGet);
+        ClientPlatform.get().onResourcesReload(() -> { CLIENT_RESOURCES.incrementAndGet(); RELOAD.incrementAndGet(); });
         ClientPlatform.get().onTick(client -> {
                 long registryTickStart = System.nanoTime();
                 if (client.level == null) { if (world != null) { SearchChannel.reset("disconnected"); EntityRegistryChannel.invalidateSchemas(); } world = null; warmup = null; return; }
@@ -99,7 +148,7 @@ public final class RegistryBridge {
                     warmup = new RegistryWarmup(Long.toString(GENERATION.incrementAndGet()), sources,true);
                     SearchChannel.reset(warmup.generation());
                     DOCUMENTS.values().forEach(state -> { state.generation = null; state.pages.clear(); state.interactive.clear(); state.waiting.clear();state.legacyCatalogs.clear(); });
-                    RESOURCE_CACHE.clear();EXTRA_COUNTS.clear();
+                    RESOURCE_CACHE.clear();EXTRA_COUNTS.clear();LAZY_COUNTS.reset();
                     if(DOCUMENTS.values().stream().anyMatch(state->state.features.enabled())){
                         for(String source:LAZY_SOURCES)SearchChannel.prepare(source);
                         DOCUMENTS.values().forEach(state->{if(state.features.enabled())state.featureReplyPending=true;});
@@ -112,7 +161,7 @@ public final class RegistryBridge {
                 for (var entry : java.util.List.copyOf(DOCUMENTS.entrySet())) {
                     var d = entry.getKey();
                     var state = entry.getValue();
-                    if (d.serverSession() || d.document() == null) continue;
+                    if (state.paused || d.serverSession() || d.document() == null) continue;
                     boolean changed=d.document()!=state.document;
                     if(changed){
                         state.document = d.document(); state.features.document(d.document()); state.pending = true; state.pages.clear(); state.interactive.clear(); state.generation = null;state.legacyCatalogs.clear();if(!state.features.enabled())state.featureReplyPending=false;
@@ -219,16 +268,76 @@ public final class RegistryBridge {
     private static void featureReply(DocumentDriver driver,State state){
         JsonObject reply=new JsonObject();JsonArray accepted=new JsonArray();if(state.features.enabled())accepted.add(dev.rinorsi.editor.registry.search.LazyCatalog.FEATURE);reply.add("accepted",accepted);reply.add("lazy",state.features.enabled()?lazyCounts():new JsonObject());driver.patch("registry.client_features",reply);
     }
-    private static JsonObject lazyCounts(){
-        Map<String,Integer> all=new java.util.TreeMap<>();
-        if(Minecraft.getInstance().level!=null)LIVE_COUNTS.forEach((kind,count)->{
-            if(dev.rinorsi.editor.registry.search.LazyCatalog.lazy(kind,count)){all.put(kind,count);if(kind.startsWith("tags:minecraft:"))all.put("tags:"+kind.substring(15),count);}
-        });
-        RegistrySnapshot.KINDS.forEach((alias,path)->{Integer count=all.get("minecraft:"+path);if(count!=null)all.put(alias,count);});
-        SearchChannel.counts().forEach((kind,count)->{if(count>=0&&dev.rinorsi.editor.registry.search.LazyCatalog.lazy(kind,count)){all.put(kind,count);if(kind.startsWith("tags:minecraft:"))all.put("tags:"+kind.substring(15),count);if(kind.equals("minecraft:loot_table")){all.put("loot_table",count);all.put("loot_tables",count);}if(kind.equals("minecraft:recipe")){all.put("recipe",count);all.put("recipes",count);}}});
-        EXTRA_COUNTS.forEach((kind,count)->{if(dev.rinorsi.editor.registry.search.LazyCatalog.lazy(kind,count)){all.put(kind,count);all.put(SearchChannel.canonical(kind),count);}});
-        JsonObject lazy=new JsonObject();all.forEach((kind,count)->{JsonObject value=new JsonObject();value.addProperty("count",count);lazy.add(kind,value);});return lazy;
+    private static JsonObject lazyCounts() {
+        return LAZY_COUNTS.get(
+                Minecraft.getInstance().level == null ? Map.of() : LIVE_COUNTS, SearchChannel.counts(), EXTRA_COUNTS);
     }
+
+    /** Client-thread snapshots. Published JSON is only ever attached to outgoing messages. */
+    static final class LazyCounts {
+        private Map<String, Integer> live, search, extra;
+        private JsonObject cached;
+
+        void reset() {
+            live = search = extra = null;
+            cached = null;
+        }
+
+        JsonObject get(Map<String, Integer> live, Map<String, Integer> search, Map<String, Integer> extra) {
+            if (cached != null && this.live.equals(live) && this.search.equals(search) && this.extra.equals(extra)) {
+                return cached;
+            }
+            // Supplement counts can arrive from a worker while the page is open.
+            this.live = Map.copyOf(live);
+            this.search = Map.copyOf(search);
+            this.extra = Map.copyOf(extra);
+            cached = buildLazyCounts(this.live, this.search, this.extra);
+            return cached;
+        }
+    }
+
+    private static JsonObject buildLazyCounts(
+            Map<String, Integer> live, Map<String, Integer> search, Map<String, Integer> extra) {
+        Map<String, Integer> all = new java.util.TreeMap<>();
+        live.forEach((kind, count) -> {
+            if (dev.rinorsi.editor.registry.search.LazyCatalog.lazy(kind, count)) {
+                all.put(kind, count);
+                if (kind.startsWith("tags:minecraft:")) all.put("tags:" + kind.substring(15), count);
+            }
+        });
+        RegistrySnapshot.KINDS.forEach((alias, path) -> {
+            Integer count = all.get("minecraft:" + path);
+            if (count != null) all.put(alias, count);
+        });
+        search.forEach((kind, count) -> {
+            if (count >= 0 && dev.rinorsi.editor.registry.search.LazyCatalog.lazy(kind, count)) {
+                all.put(kind, count);
+                if (kind.startsWith("tags:minecraft:")) all.put("tags:" + kind.substring(15), count);
+                if (kind.equals("minecraft:loot_table")) {
+                    all.put("loot_table", count);
+                    all.put("loot_tables", count);
+                }
+                if (kind.equals("minecraft:recipe")) {
+                    all.put("recipe", count);
+                    all.put("recipes", count);
+                }
+            }
+        });
+        extra.forEach((kind, count) -> {
+            if (dev.rinorsi.editor.registry.search.LazyCatalog.lazy(kind, count)) {
+                all.put(kind, count);
+                all.put(SearchChannel.canonical(kind), count);
+            }
+        });
+        JsonObject lazy = new JsonObject();
+        all.forEach((kind, count) -> {
+            JsonObject value = new JsonObject();
+            value.addProperty("count", count);
+            lazy.add(kind, value);
+        });
+        return lazy;
+    }
+
     private static void queue(DocumentDriver driver, String key, String json) { queuePages(driver, key, java.util.List.of(json)); }
     private static void queuePages(DocumentDriver driver, String key, java.util.List<String> json) {
         queuePages(driver, key, json, new JsonObject());

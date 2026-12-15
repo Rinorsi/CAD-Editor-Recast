@@ -25,6 +25,7 @@ function onStoreEvent(ev) {
 }
 
 document.addEventListener('keydown', function (e) {
+  if (typeof Store === 'undefined' || typeof UI === 'undefined' || UI.opening) return;
   var k = (e.key || '').toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
   if (e.key === 'Escape') {
     // An input may already have closed its own popup. Never pop a second layer.
@@ -58,6 +59,42 @@ var EditorNoticeSequence = 0;
 // Page transport capability is not item data and must survive draft restore/rebuild.
 var EditorInventoryCapability = '';
 var EditorInventorySessionStale = false;
+var EditorReopen = (function () {
+  var parked = false,
+    generation = 0;
+  function clean() {
+    var d = Store.doc();
+    if (!d || Store.docs.length !== 1 || VaultOnly || NestedItem || weActive()) return false;
+    if (EditorBridge.pending || EditorBridge.sequence || EditorInventorySessionStale)
+      return false;
+    if (d.hist.length !== 1 || d.hi || snapOf(d) !== d.base || ItemRawBuffers.get(d)) return false;
+    if (d.draftUnknown || d.draftSubmitted || Drafts.busy || Drafts.queue.length || Object.keys(Prefs.pending).length || Object.keys(Prefs.delayed).length) return false;
+    if (UI.opening || UI.loading || UI.rawEditing || UI.dragging || UI.tab === 'item-stack') return false;
+    if (KPop.el || $('modal') || $('detailwin') || $('advwin')) return false;
+    return !!($('win') && $('edbody') && UI.page && !PendingCode.flushing && !PendingCode.entries.length);
+  }
+  return {
+    park: function () {
+      if (parked || !clean()) return false;
+      clearTimeout(editorLeaveTimer);
+      editorLeaveTimer = null;
+      generation++;
+      parked = true;
+      return true;
+    },
+    resume: function () {
+      if (!parked || !clean()) return false;
+      parked = false;
+      $('win').classList.remove('leave');
+      var current = generation;
+      if (oriel.send('editor_ready', { phase: 'boot' }) === false) return false;
+      requestAnimationFrame(function () {
+        if (current === generation && !parked) oriel.send('editor_ready', { phase: 'first_frame_callback' });
+      });
+      return true;
+    }
+  };
+})();
 function receiveInventorySession(state) {
   if (!state || !state.stale) return;
   EditorInventorySessionStale = true;
@@ -83,14 +120,20 @@ function receiveEditorResult(result) {
   }
   var st = result.item;
   if (!st || !st.id || !st.comps || !st.removed) { if (typeof Drafts !== 'undefined') Drafts.unresolved(p.doc, true); toast(I18n.t("cadeditor.ui.app.761da2fa93"), 'error'); return; }
-  var d = p.doc, unchanged = snapOf(d) === p.snap;
-  var savedComps = nbtHydrate(st.comps, st.component_snbt || {});
-  if (unchanged) { d.id = st.id; d.count = st.count; d.comps = savedComps; d.removed = clone(st.removed); }
-  d.base = snapOf({ id: st.id, count: st.count, comps: savedComps, removed: st.removed, snbt: st.component_snbt || {} });
-  d.snbt = clone(st.component_snbt || {});   // 新基线的类型参照
+  var d = p.doc, current = snapOf(d), unchanged = current === p.snap;
+  var savedSnbt = clone(st.component_snbt || {}), savedComps = nbtHydrate(st.comps, savedSnbt);
+  var confirmed = snapOf({ id: st.id, count: st.count, comps: savedComps, removed: st.removed, snbt: savedSnbt });
+  // Preserve live bindings and any newer edits. Only a normalized server reply needs a replacement.
+  var replace = unchanged && confirmed !== current;
+  if (replace) { d.id = st.id; d.count = st.count; d.comps = savedComps; d.removed = clone(st.removed); }
+  d.base = confirmed;
+  d.snbt = savedSnbt;
   if (typeof ItemHistory !== 'undefined') { ItemHistory.note(d, unchanged ? d.base : snapOf(d)); ItemHistory.flush(); }
   if (typeof Drafts !== 'undefined') Drafts.saved(d, p); // matching confirmed version clears now; later edits persist immediately
-  if (Store.doc() === d) rebuild();
+  if (Store.doc() === d) {
+    if (replace || typeof $ !== 'function' || !$('edbody') || NestedItem) rebuild();
+    else refreshSaveState();
+  }
   toast(unchanged ? I18n.t("cadeditor.ui.app.3e78195347") : I18n.t("cadeditor.ui.app.7d0ced875f"), 'ok');
 }
 /* 独立保险库：不是编辑某件物品，只开保险库窗口；收起编辑器外壳，关掉窗口就回到原界面 */
@@ -133,10 +176,11 @@ function redrawRegistryPage(kinds) {
   if (!(UI.tab === 'item-stack' && (UI.cmdFmt === 'tree' || UI.cmdFmt === 'snbt' && raw && raw.view && raw.view.parentNode === body))) drawTabBody();
   if (refreshShell) drawFooter();
 }
-function boot() {
+function mountEditor() {
   Store.subscribe(onStoreEvent);
   EditorDiag.phase('boot.prefs', function () { Prefs.init(typeof oriel !== 'undefined' ? oriel.data : null); });
   EditorDiag.phase('boot.registry', function () { Reg.attach(); });
+  if (typeof EditorBoot !== 'undefined' && EditorBoot.staged) Reg.primeItem(EditorBoot.openingItem());
   Valid.on(function () { if (Store.docs.length) { drawFooter(); if (typeof paintProblems === 'function') paintProblems(); } });
   /* 注册表数据到齐后，如果界面上没有打开的窗口，就重画当前页，让名称/列表换成实时数据 */
   /* 连着到几批数据时只重画一次，但要把这几批的类别合在一起：以前只用最后一批的类别，最后一批恰好不是物品数据时，
@@ -151,9 +195,32 @@ function boot() {
   OrielEditor = { open: function (st) {
     if (!EditorInventorySessionStale) EditorInventoryCapability = st && typeof st.capability === 'string' ? st.capability : '';
     EditorDiag.phase('item.load', function () { loadStack(st); });
-    EditorDiag.phase('item.render', rebuild);
-    EditorDiag.phase('item.drafts', function () { if (typeof Drafts !== 'undefined') Drafts.offer(Store.doc()); });
-    if (EditorInventoryCapability) toast(EditorInventoryCapability, 'info', 'inventory-capability');
+    function finish() {
+      EditorDiag.phase('item.drafts', function () { if (typeof Drafts !== 'undefined') Drafts.offer(Store.doc()); });
+      if (EditorInventoryCapability) toast(EditorInventoryCapability, 'info', 'inventory-capability');
+    }
+    if (typeof EditorBoot !== 'undefined' && EditorBoot.staged && !EditorBoot.mounted) {
+      EditorBoot.mounted = true;
+      var at = Date.now();
+      UI.opening = true;
+      itemRenderPhase('topbar', function () { drawTopbar(true); });
+      var tabs = itemRenderPhase('shell', drawItemShell);
+      function controls() {
+        try {
+          EditorDiag.phase('item.render', function () { drawItemControls(tabs, true); });
+          itemRenderPhase('footer', drawFooter);
+          itemRenderPhase('layout', fitEditorWindow);
+          finish();
+        } finally { UI.opening = false; }
+        oriel.send('item_controls', {});
+        EditorDiag.ready();
+      }
+      if (EditorBoot.prepared() && Reg.openingItem && Date.now() - at < 500) controls();
+      else requestAnimationFrame(controls);
+    } else {
+      EditorDiag.phase('item.render', rebuild);
+      finish();
+    }
   } };
   if (typeof Drafts !== 'undefined') Drafts.attach();
   if (typeof oriel !== 'undefined' && oriel.on) oriel.on('data', function (data, key) {
@@ -193,6 +260,13 @@ function boot() {
   if (init) OrielEditor.open(init); else rebuild();
   if (typeof oriel !== 'undefined' && oriel.data) receiveInventorySession(oriel.data.inventory_session);
 }
-EditorDiag.scriptGroup('scripts.pages');
+function startEditor() {
+  EditorDiag.scriptGroup('scripts.pages');
+  mountEditor();
+  if (!UI.opening) EditorDiag.ready();
+}
+function boot() {
+  if (typeof EditorBoot !== 'undefined') EditorBoot.start(startEditor);
+  else startEditor();
+}
 boot();
-if (typeof EditorDiag !== 'undefined') EditorDiag.ready();

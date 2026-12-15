@@ -389,10 +389,12 @@ function closeEditor() {
   }
   closeEditorNow();
 }
+var editorLeaveTimer = null;
 function closeEditorNow() {
   snd('minecraft:block.wooden_trapdoor.close', 0.4, 1.4);
   var w = $('win'); if (w) w.classList.add('leave');
-  setTimeout(function () { if (typeof oriel !== 'undefined' && oriel.close) oriel.close(); }, w && uiMotionEnabled() ? 150 : 0);
+  clearTimeout(editorLeaveTimer);
+  editorLeaveTimer = setTimeout(function () { if (typeof oriel !== 'undefined' && oriel.close) oriel.close(); }, w && uiMotionEnabled() ? 150 : 0);
 }
 
 function rebuild() {
@@ -598,25 +600,36 @@ function ensureResize() {
   rz.addEventListener('mousedown', startResize); rz.addEventListener('dblclick', function () { UI.winW = 0; UI.winH = 0; applyWinStyle(); Prefs.set('winW', 0); Prefs.set('winH', 0); });
   wn.appendChild(rz);
 }
-function drawEdit(fitAfterCards) {
-  var tabs = itemRenderPhase('shell', function () {
-    migrateStackRoute();
-    rememberItemScroll($('edbody'));
-    var host = clear($('screen')), kind = kindOfItem(Store.doc().id), tabs = tabsOfKind(kind);
-    resolveInitialItemTab(tabs);
-    applyWinStyle();
-    var hero = h('aside', { class: 'ed-hero', id: 'hero', title: '' });
-    var split = makeSplit(hero);
-    var right = h('section', { class: 'ed-right' });
-    var tabbar = h('div', { class: 'ed-tabs', id: 'tabbar' });
-    tabbar.addEventListener('wheel', tabsWheel);
-    var tools = h('div', { class: 'ed-tools', id: 'edtools' });
-    var body = h('div', { class: 'ed-body', id: 'edbody' });
-    right.appendChild(edTabsScroll(tabbar)); right.appendChild(tools); right.appendChild(body);
-    host.appendChild(hero); host.appendChild(split); host.appendChild(right);
-    ensureResize();
-    return tabs;
+function refreshSaveState() {
+  drawTopbar();
+  drawFooter();
+  if (UI.page && UI.page.cards) UI.page.cards.forEach(function (card) {
+    if (card.comps && card.comps.indexOf('damage') >= 0) card.update();
   });
+  if ($('advwin') && UI.adv === 'diff') drawAdvContent();
+}
+function drawEdit(fitAfterCards) {
+  drawItemControls(itemRenderPhase('shell', drawItemShell), fitAfterCards);
+}
+function drawItemShell() {
+  migrateStackRoute();
+  rememberItemScroll($('edbody'));
+  var host = clear($('screen')), kind = kindOfItem(Store.doc().id), tabs = tabsOfKind(kind);
+  resolveInitialItemTab(tabs);
+  applyWinStyle();
+  var hero = h('aside', { class: 'ed-hero', id: 'hero', title: '' });
+  var split = makeSplit(hero);
+  var right = h('section', { class: 'ed-right' });
+  var tabbar = h('div', { class: 'ed-tabs', id: 'tabbar' });
+  tabbar.addEventListener('wheel', tabsWheel);
+  var tools = h('div', { class: 'ed-tools', id: 'edtools' });
+  var body = h('div', { class: 'ed-body', id: 'edbody' });
+  right.appendChild(edTabsScroll(tabbar)); right.appendChild(tools); right.appendChild(body);
+  host.appendChild(hero); host.appendChild(split); host.appendChild(right);
+  ensureResize();
+  return tabs;
+}
+function drawItemControls(tabs, fitAfterCards) {
   itemRenderPhase('hero', function () { drawHero(fitAfterCards); });
   itemRenderPhase('tabbar', function () { drawTabbar(tabs); });
   itemRenderPhase('cards', function () { drawTabBody(tabs, true); });

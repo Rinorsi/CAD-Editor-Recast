@@ -20,7 +20,11 @@ final class EditorPageTrace {
     private boolean working;
 
     EditorPageTrace(EditorUiLog log, LongSupplier clock) {
-        this.log = log; this.clock = clock; started = clock.getAsLong();
+        this(log, clock, clock.getAsLong());
+    }
+
+    EditorPageTrace(EditorUiLog log, LongSupplier clock, long started) {
+        this.log = log; this.clock = clock; this.started = started;
     }
 
     void accept(JsonElement value) {

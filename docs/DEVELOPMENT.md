@@ -23,6 +23,14 @@
 
 `tools/oriel.sh`、`tools/shot.sh`、`tools/preview/shot.sh` 是需要 Oriel 源码（`../Oriel-UI`）的开发脚本，不属于“只有发布 jar”的接入路径；日常启动使用独立 Loom 入口（根目录 `启动物品工坊预览.bat`）。
 
+## 快捷栏物品页的启动与复用
+
+进入世界前，26.4 的 Windows Vulkan 客户端在受支持的设备、堆余量充足且页面脚本来自模组时，最多预备一个空白页面。预备过程只需要语言与当前版本支持的组件功能。使用 `-Dcadeditor.disableItemPreparation=true` 可单独关闭预备。调试源码热更新时不预备。脚本顺序由 `editor-start.js` 维护，后续按需功能仍由 `editor-features.js` 加载。
+
+每次从快捷栏开启编辑器都经过原有的打开流程。只有匹配服务端返回了相同的槽位、物品快照及基线，且世界、连接、资源、语言和偏好未发生变化时，才可复用未编辑过的页面。一次保存尝试、未完成的草稿、容器切换或 30 秒超时都会阻止复用。包含当前页最多保留两个页面，其他设备最多一个，堆余量不足时释放。页面不保存用于下一次写回的服务端会话标识。
+
+复测时从新启动的 Vulkan 客户端连接测试服。打开同一快捷栏物品，等控件可用后正常关闭，再连续重开 5 次。用 `python tools/check-reopen.py logs/latest.log --expected 5` 检查首帧回调和绘制准备时间。首开的 `site=item.first` 与重开的 `site=item.reopen` 分别记录，计时不包含显示器呈现。另测切换两个槽位、关闭后由服务端改变数量、改动后撤销、等待服务端确认时继续编辑，以及 Esc 和关闭按钮交替使用。
+
 ## 热更新：只使用 Oriel 0.12 原生 dev-sources
 
 在游戏目录的 `config/oriel/dev-sources.properties` 写一行：

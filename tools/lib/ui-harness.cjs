@@ -100,8 +100,9 @@ function create(opts) {
   };
   for (const f of files) {
     execute(f);
+    if (f === 'js/editor-start.js' && html.includes('EditorBoot.settings()')) ctx.EditorBoot.settings();
     // Older unit fixtures call module internals directly. Route tests can use the real lazy path.
-    if (f === 'js/experimental/settings-layout/adapter.js' && !opts.lazyFeatures && ctx.EditorFeatureFiles) {
+    if ((f === 'js/experimental/settings-layout/adapter.js' || f === 'js/editor-start.js' && !ctx.EditorBoot.staged) && !opts.lazyFeatures && ctx.EditorFeatureFiles) {
       for (const feature of Object.keys(ctx.EditorFeatureFiles)) ctx.EditorScripts.feature(feature);
     }
   }
