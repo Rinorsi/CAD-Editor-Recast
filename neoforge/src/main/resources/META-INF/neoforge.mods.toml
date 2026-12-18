@@ -12,6 +12,8 @@ displayURL="https://github.com/Rinorsi/CAD-Editor-Recast"
 credits="界面使用优易库 Oriel UI（作者：云诺羲Rinorsi）；https://github.com/Rinorsi/Oriel-UI；作者 B站：https://b23.tv/hjUvs0c；爱发电：https://afdian.com/a/Rinorsi"
 description="Visual item, block and entity editor built on Oriel UI."
 [[mixins]]
+config="cadeditor.mixins.json"
+[[mixins]]
 config="cadeditor.client.mixins.json"
 [[dependencies.cadeditor]]
 modId="neoforge"

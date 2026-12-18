@@ -46,6 +46,21 @@ public final class EditorClipboardHostTest {
                     creations += (int) count;
                     continue;
                 }
+                if (name.equals("EditorScreen") && entry.getKey().equals("EditorPageHost.java")) {
+                    String source = entry.getValue();
+                    long count = creation.matcher(source).results().count();
+                    check(count == 1 && source.contains("item.driver().pushData(data.toString())")
+                            && source.contains("screen = item;") && source.contains("attachCommon(screen, null)"),
+                            "a fresh hotbar page receives initial data and the normal host channels");
+                    creations += (int) count;
+                    continue;
+                }
+                if (name.equals("EditorScreen") && entry.getKey().equals("ItemPagePrimer.java")) {
+                    long count = creation.matcher(entry.getValue()).results().count();
+                    checkPreparedPage(count, sources);
+                    creations += (int) count;
+                    continue;
+                }
                 if (exempt(entry.getKey())) continue;
                 long count = creation.matcher(entry.getValue()).results().count();
                 check(count == hosted.matcher(entry.getValue()).results().count(),
@@ -99,6 +114,51 @@ public final class EditorClipboardHostTest {
         String bridge = sources.get("EditorClipboard.java");
         check(!bridge.contains("net.minecraft") && !bridge.contains("dev.oriel"), "policy stays OS-free");
         System.out.println("PASS EditorPageHost: " + checks + " source checks (no client classes loaded)");
+    }
+
+    // An empty document may prepare bundled scripts, but it must not get clipboard,
+    // audio or registry access before the actual item is selected and bound.
+    private static void checkPreparedPage(long count, java.util.Map<String, String> sources) {
+        String primer = sources.get("ItemPagePrimer.java").replaceAll("\\s+", "");
+        String host = sources.get("EditorPageHost.java").replaceAll("\\s+", "");
+        String client = sources.get("EditorClient.java").replaceAll("\\s+", "");
+        check(
+                count == 1 && primer.contains("page=newEditorScreen(PAGE);EditorPageHost.prepareItem(page);"),
+                "an unbound item page must enter the common host immediately");
+        int start = host.indexOf("staticvoidprepareItem(");
+        int activate = host.indexOf("staticbooleanactivateItem(");
+        String empty = host.substring(start, activate);
+        check(
+                empty.contains("screen.preparing=true;")
+                        && empty.contains("screen.driver().pushData(data.toString())")
+                        && !empty.contains("declare(data)")
+                        && !empty.contains("attachCommon(")
+                        && !empty.contains("EditorPrefs.read()")
+                        && !empty.contains("setScreen("),
+                "preparation never grants capabilities or shows an item");
+        check(
+                host.contains("if(driver.owner()instanceofEditorScreenscreen&&screen.preparing)return;driver.uiScale(uiScalePreference());bindPage("),
+                "preparing screens do not register live channels through the load hook");
+        String live = host.substring(activate, host.indexOf("staticOrielScreenopen(", activate));
+        check(
+                live.contains("declare(data);driver.pushData(data.toString());")
+                        && live.contains("bindPage(driver,trace);attachCommon(screen,null);returntrue;")
+                        && live.indexOf("returntrue;") == live.lastIndexOf("returntrue;"),
+                "activation must bind the live data and all common channels before success");
+        check(
+                !primer.contains("setScreen(")
+                        && primer.contains(
+                                "&&EditorPageHost.activateItem(page,data,started,complete)){varready=page;page=null;returnready;}")
+                        && !primer.contains("returnpage;")
+                        && primer.contains("finally{close();}"),
+                "only the successfully activated instance may leave the primer");
+        check(client.contains("request.add(\"slot\",slot.deepCopy());")
+                        && client.contains("if(!EditorSessions.sameSlot(slot,StackCodec.object(edit,\"slot\")))"),
+                "validate the requested slot and write using the current server response");
+        check(
+                client.contains("primer.take(mc,itemPages,data,started)")
+                        && client.contains("if(prepared!=null){screen=prepared;mc.gui.setScreen(prepared);}"),
+                "only the owner displays a prepared page");
     }
 
     private static boolean exempt(String name) {

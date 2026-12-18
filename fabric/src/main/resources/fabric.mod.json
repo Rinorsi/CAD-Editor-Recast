@@ -24,7 +24,7 @@
     ]
   },
   "accessWidener": "cadeditor.accesswidener",
-  "mixins": ["cadeditor.client.mixins.json"],
+  "mixins": ["cadeditor.mixins.json", "cadeditor.client.mixins.json"],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
     "fabric-api": "*",

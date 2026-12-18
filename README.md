@@ -39,7 +39,7 @@ CAD Editor（Component And Data Editor）的换代重写，界面基于 [Oriel U
 
 按键都在“控制”设置里的“CAD Editor”分类，可以改：编辑 = I，保险库 = O。按住 Shift 再按 I：只改手里的物品，空手就改自己。
 
-当前版本：<!-- editor-version -->0.101.1<!-- /editor-version --> · [更新日志](CHANGELOG.md) · [发版清单](docs/RELEASE.md)
+当前版本：<!-- editor-version -->0.101.2<!-- /editor-version --> · [更新日志](CHANGELOG.md) · [发版清单](docs/RELEASE.md)
 
 高级多行编辑、特殊浮点数、背包格完整编辑及窗口偏好见[操作说明](docs/EDITOR-INTERACTION.md)。页面背景默认 60% 不透明，可用 30%–100% 滑条或点击数字调整；半透明子窗口带磨砂，窗口化顶栏可拖动并记住位置。目前仅开放暗色模式，关于页跟随游戏语言。出错定位见[写回日志](docs/INVENTORY-WRITE-DIAGNOSTICS.md)。
 
@@ -62,7 +62,7 @@ Minecraft 26.1.2 / 26.2 / 26.3 / 26.4 · Fabric 或 NeoForge · Java 25 · **对
 
 ## 安装
 
-**客户端必装，服务端选装。** 房主未安装时仍可连接；完整服务端编辑能力需要房主安装并授权。
+**谁使用编辑器，谁安装客户端。** 房主开放局域网或独立服务器安装 CAD Editor 时，普通玩家可以不装 CAD Editor 和 Oriel。完整服务端编辑能力需要房主或服主安装并授权。
 
 服务端未安装 CAD Editor 时，也能打开交互距离内方块／实体的只读页面。顶部常驻“只读 · 服务端未安装 CAD Editor，无法编辑数据”，只显示打开时客户端已同步的信息及方块状态，无法修改、应用、撤销或恢复草稿。完整服务端 NBT 与世界写入仍需服务端模组。
 
@@ -70,12 +70,14 @@ Minecraft 26.1.2 / 26.2 / 26.3 / 26.4 · Fabric 或 NeoForge · Java 25 · **对
 
 | 安装位置 | 必需文件 |
 |---|---|
-| 客户端 `mods/` | 一个匹配目标的 CAD Editor jar（内含 Oriel）；Fabric 另放 Fabric API |
+| 使用编辑器的客户端 `mods/` | 一个匹配目标的 CAD Editor jar（内含 Oriel）；Fabric 另放 Fabric API |
 | 需要完整编辑能力的服务器 `mods/`（选装） | 相同游戏版本与加载器的 CAD Editor（内含 Oriel）和对应依赖；管理员授予写入权限 |
 
-Minecraft 26.1.2、26.2 和 26.3 的 Paper 服务端可安装对应的 CAD Editor 插件，放入 `plugins/`。客户端使用 Fabric 或 NeoForge 模组。[服务端配置](docs/SERVER.md)
+Minecraft 26.1.2、26.2 和 26.3 的 Paper 服务端可安装对应的 CAD Editor 插件，放入 `plugins/`。Paper 26.4 可从源码构建，目前使用 Alpha 开发包。客户端使用同版本的 Fabric 或 NeoForge 模组。[服务端配置](docs/SERVER.md)
 
-房主选择安装完整后端时，还需考虑 Oriel 的客户端前置要求：Fabric 26.1.2 / Oriel 0.11 实测中，未安装 Oriel 的旁观客户端会因缺少 `oriel` 注册表项被拒绝连接。此时其他玩家也应安装匹配的 Oriel；这与“房主完全不装 Editor/Oriel、操作者仅在客户端安装”的场景不同，后者已完成真实 LAN 库存/Vault 验证。其他版本和加载器的这一连接组合尚未实测。
+普通玩家免装适用于默认内嵌的 Oriel 瘦包。另装 Oriel 完整版、其他模组强制依赖 Oriel 或客户端安装了不兼容的 Oriel 时，仍可能被拒绝连接。服务器上其他模组的安装要求照常生效。仅在独立服务器安装时，管理员仍需在本机安装编辑器才能使用界面。
+
+对准铁傀儡打开「关系」页，可以选择在线玩家作为主人，也可以清除归属。归属保存在原版实体标签 `cadeditor.owner.<UUID>` 中，便于命令和数据包读取，不会改变铁傀儡的 AI 或玩家建造标记。
 
 只在客户端安装时，本机保险库的保存、整理、导入导出可正常使用，不要求 OP。服务器授予原版权威查询及对应命令权限后，可逐项修改自己的游戏模式、经验等级、本等级整数点数、同维度位置/旋转，以及一个可同步属性的基础值；每笔只发送一条修改命令，服务器回读确认后才算保存。本级点数不设置累计经验；位置不跨维度；属性必须存在服务器原始 base，修饰符不随之覆盖。生命、饥饿、独立能力、完整重生配置等仍提示需要服务端 Editor，不能混入命令提交。完整自身/其他玩家、容器及世界编辑需要服务端安装并授权。详见[自身命令合同](docs/self-player-command-contract.md)和[扩展字段合同与验收范围](docs/self-player-next-contract.md)。
 

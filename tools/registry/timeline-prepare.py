@@ -34,8 +34,18 @@ hashes={}
 for p in ui.rglob('*'):
     if p.is_file(): hashes[str(p.relative_to(ui))]=hashlib.sha256(p.read_bytes()).hexdigest()
     if p.suffix=='.js': p.write_text(p.read_text(encoding='utf-8').replace('oriel.send(', 'timelineSend('),encoding='utf-8')
-shutil.copy2(root/'tools/registry/timeline/page-probe.js',ui/'page-probe.js')
-p=ui/'index.html'; s=p.read_text(encoding='utf-8'); s=s.replace('<script src="js/data.js">','<script>function timelineSend(c,v){if(c==="registry"&&typeof TL!=="undefined")TL.requests.push({t:Date.now(),phase:TL.phase,value:v});return oriel.send(c,v);}</script><script src="js/data.js">'); s=s.replace('<script src="js/app.js">','<script src="page-probe.js"></script><script src="js/app.js">');p.write_text(s,encoding='utf-8')
+shutil.copy2(root/'tools/registry/timeline/page-probe.js',ui/'js/page-probe.js')
+# Install the transport before diagnostics, but hook Reg only once staged scripts have loaded.
+p=ui/'index.html'
+s=p.read_text(encoding='utf-8')
+anchor='<script src="js/diagnostics.js">'
+assert s.count(anchor)==1
+p.write_text(s.replace(anchor,'<script>function timelineSend(c,v){if(c==="registry"&&typeof TL!=="undefined")TL.requests.push({t:Date.now(),phase:TL.phase,value:v});return oriel.send(c,v);}</script>'+anchor),encoding='utf-8')
+p=ui/'js/app.js'
+s=p.read_text(encoding='utf-8')
+anchor='function mountEditor() {'
+assert s.count(anchor)==1
+p.write_text(s.replace(anchor,anchor+"\n  EditorScripts.load('page-probe');"),encoding='utf-8')
 (out/'source-hashes.json').write_text(json.dumps(hashes,indent=2),encoding='utf-8')
 s=(root/'tools/registry/supplement-run.ps1').read_text(encoding='utf-8')
 s=s.replace("'/registry-supplement'", "'/registry-timeline'")

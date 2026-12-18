@@ -85,9 +85,10 @@ final class EntityViewsSimple {
             var leash=new JsonObject();leash.addProperty("readOnly",true);leash.addProperty("reason","Leash relationships are protected; no graph-safe write/undo adapter");
             var data=leashable.getLeashData();leash.add("data",data==null?JsonNull.INSTANCE:Leashable.LeashData.CODEC.encodeStart(access.createSerializationContext(JsonOps.INSTANCE),data).getOrThrow());out.add("leash",leash);
         }
-        if(entity instanceof TamableAnimal tame) {
-            var view=new JsonObject();var owner=tame.getOwnerReference();
-            view.add("Owner",owner==null?JsonNull.INSTANCE:new JsonPrimitive(owner.getUUID().toString()));
+        if(entity instanceof TamableAnimal || entity.getType()==net.minecraft.world.entity.EntityTypes.IRON_GOLEM) {
+            var view=new JsonObject();var owner=ownerId(entity);
+            if(entity.getType()==net.minecraft.world.entity.EntityTypes.IRON_GOLEM)view.addProperty("tagOnly",true);
+            view.add("Owner",owner==null?JsonNull.INSTANCE:new JsonPrimitive(owner.toString()));
             var players=new JsonArray();var server=entity.level().getServer();
             if(server!=null)for(var player:server.getPlayerList().getPlayers()) {
                 var row=new JsonObject();row.addProperty("uuid",player.getStringUUID());row.addProperty("name",player.getName().getString());players.add(row);
@@ -119,11 +120,13 @@ final class EntityViewsSimple {
             schema.add("fields",fields);out.add(section.getKey(),schema);
         }
         // Read-only relation views carry their metadata inline to keep near-budget schemas small.
-        if(entity instanceof TamableAnimal) {
+        if(entity instanceof TamableAnimal || entity.getType()==net.minecraft.world.entity.EntityTypes.IRON_GOLEM) {
             var section=new JsonObject();section.addProperty("write","entity.owner");
             section.addProperty("field","Owner");section.addProperty("type","UUID string or null");
             section.addProperty("candidates","world.views.owner.players; live server PlayerList");
-            section.addProperty("codec","EntityReference.codec()");section.addProperty("null","clear owner and tame state");out.add("owner",section);
+            boolean tagOnly=entity.getType()==net.minecraft.world.entity.EntityTypes.IRON_GOLEM;
+            section.addProperty("codec",tagOnly ? "Tags: "+GOLEM_OWNER+"<uuid>" : "EntityReference.codec()");
+            section.addProperty("null",tagOnly ? "clear ownership tag" : "clear owner and tame state");out.add("owner",section);
         }
     }
     static void apply(Entity source, CompoundTag nbt, JsonObject edit, Level level, RegistryAccess access) {
@@ -141,19 +144,55 @@ final class EntityViewsSimple {
                 } else nbt.put(key,encode(spec,value,access));
             }
         }
-        if(edit.has("owner")) {
-            require(source instanceof TamableAnimal,"Owner requires TamableAnimal");
-            var data=edit.getAsJsonObject("owner");require(data.size()==1&&data.has("Owner"),"owner accepts only Owner");
-            var value=data.get("Owner");
-            if(value.isJsonNull())nbt.remove("Owner");
-            else {
-                require(value.isJsonPrimitive()&&value.getAsJsonPrimitive().isString(),"Owner must be a UUID string or null");
-                var id=UUID.fromString(value.getAsString());require(id.toString().equalsIgnoreCase(value.getAsString()),"Owner requires canonical UUID format");
-                var current=((TamableAnimal)source).getOwnerReference();var server=level.getServer();
-                require(current!=null&&current.getUUID().equals(id)||server!=null&&server.getPlayerList().getPlayer(id)!=null,"New owner must be an online player");
-                nbt.put("Owner",EntityReference.<LivingEntity>codec().encodeStart(access.createSerializationContext(NbtOps.INSTANCE),EntityReference.of(id)).getOrThrow());
-            }
+        if(edit.has("owner") && source.getType()!=net.minecraft.world.entity.EntityTypes.IRON_GOLEM) {
+            require(source instanceof TamableAnimal,"Unsupported owner target");
+            var id=requestedOwner(source,edit,level);
+            if(id==null)nbt.remove("Owner");
+            else nbt.put("Owner",EntityReference.<LivingEntity>codec().encodeStart(access.createSerializationContext(NbtOps.INSTANCE),EntityReference.of(id)).getOrThrow());
         }
+    }
+
+    private static final String GOLEM_OWNER="cadeditor.owner.";
+
+    private static UUID ownerId(Entity source) {
+        if(source instanceof TamableAnimal tame) {
+            var ref=tame.getOwnerReference();
+            return ref==null ? null : ref.getUUID();
+        }
+        // Multiple valid tags are ambiguous. Do not privilege an arbitrary offline UUID.
+        UUID found=null;
+        for(String tag:source.entityTags()) {
+            if(!tag.startsWith(GOLEM_OWNER))continue;
+            String suffix=tag.substring(GOLEM_OWNER.length());
+            try {
+                var id=UUID.fromString(suffix);
+                if(!id.toString().equalsIgnoreCase(suffix))continue;
+                if(found!=null)return null;
+                found=id;
+            } catch(IllegalArgumentException ignored) { /* A malformed tag must not prevent opening the editor. */ }
+        }
+        return found;
+    }
+
+    private static UUID requestedOwner(Entity source, JsonObject edit, Level level) {
+        var data=edit.getAsJsonObject("owner");
+        require(data.size()==1&&data.has("Owner"),"owner accepts only Owner");
+        var value=data.get("Owner");
+        if(value.isJsonNull())return null;
+        require(value.isJsonPrimitive()&&value.getAsJsonPrimitive().isString(),"Owner must be a UUID string or null");
+        var id=UUID.fromString(value.getAsString());
+        require(id.toString().equalsIgnoreCase(value.getAsString()),"Owner requires canonical UUID format");
+        var server=level.getServer();
+        require(id.equals(ownerId(source))||server!=null&&server.getPlayerList().getPlayer(id)!=null,"New owner must be an online player");
+        return id;
+    }
+
+    /** The detached vanilla entity handles tag order and capacity. No tame or AI state changes. */
+    static void applyGolemOwner(Entity source, Entity copy, JsonObject edit, Level level) {
+        if(source.getType()!=net.minecraft.world.entity.EntityTypes.IRON_GOLEM || !edit.has("owner"))return;
+        var id=requestedOwner(source,edit,level);
+        for(String tag:List.copyOf(copy.entityTags()))if(tag.startsWith(GOLEM_OWNER))copy.removeTag(tag);
+        if(id!=null)require(copy.addTag(GOLEM_OWNER+id),"No room for the golem owner tag");
     }
     private static JsonArray pickupOptions() {
         var options=new JsonArray();for(var pickup:AbstractArrow.Pickup.values()) {

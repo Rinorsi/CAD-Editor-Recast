@@ -22,6 +22,13 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class NeoForgePlatform implements ModPlatform {
+    @Override
+    public boolean otherModRequiresOriel() {
+        return ModList.get().getMods().stream().filter(mod -> !mod.getModId().equals("cadeditor"))
+                .flatMap(mod -> mod.getDependencies().stream())
+                .anyMatch(dep -> dep.getModId().equals("oriel") && dep.getType().name().equals("REQUIRED"));
+    }
+
     private BiConsumer<ServerPlayer, EditorPackets.Request> receiver;
     public Path configDir() { return FMLPaths.CONFIGDIR.get(); }
     public List<String> modIds() { return ModList.get().getMods().stream().map(m -> m.getModId()).toList(); }

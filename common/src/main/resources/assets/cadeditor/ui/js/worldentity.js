@@ -751,7 +751,8 @@ function evRelationTab(body) {
     if (cur && !entries.some(function (e) { return e.v === cur; })) entries.push({ v: cur, label: I18n.t("cadeditor.ui.worldentity.38405b5fdc"), sub: cur });
     var sel = kSelect(entries, cur || null, function (v) { evSet('owner', 'Owner', v); weRender(); }, { width: 240, empty: I18n.t("cadeditor.ui.pages.c7bcc6d27f"), placeholder: I18n.t("cadeditor.ui.worldentity.e9a396c7c4") });
     var right = [sel.el]; if (cur) right.push(kBtn(I18n.t("cadeditor.ui.picker.bce2377283"), function () { evSet('owner', 'Owner', null); weRender(); }, { icon: 'trash' }));
-    body.appendChild(xRow({ icon: false, title: I18n.t("cadeditor.ui.vaultworld.991e63fe29"), sub: I18n.t("cadeditor.ui.worldentity.a2c1a4a59d"), right: h('div', { class: 'k-row' }, right) }));
+    var hint = own.tagOnly ? I18n.t("cadeditor.ui.worldentity.golem_owner") : I18n.t("cadeditor.ui.worldentity.a2c1a4a59d");
+    body.appendChild(xRow({ icon: false, title: I18n.t("cadeditor.ui.vaultworld.991e63fe29"), sub: hint, right: h('div', { class: 'k-row' }, right) }));
   }
   var team = evGroup('team'), leash = evGroup('leash');
   body.appendChild(xSec('users', I18n.t("cadeditor.ui.worldentity.3b5ec3533b")));

@@ -82,7 +82,7 @@ function kindFromFacts(id, dc, meta) {
   return 'generic';
 }
 function liveKind(id) {
-  if (typeof Reg === 'undefined' || !Reg.live()) return null;
+  if (typeof Reg === 'undefined' || (!Reg.live() && (!Reg.openingItem || Reg.openingItem.meta.id !== fullId(id)))) return null;
   var full = fullId(id), dc = Reg.defaultsOf(full), meta = Reg.itemMeta(full);
   if (!dc || meta === null) return null;
   var special = typeof itemSpecialKind === 'function' && itemSpecialKind(meta);

@@ -46,6 +46,8 @@ schema.fields 绑定真实保存路径；loaderProbes 是输入、实际保存�
 
 ## P2-1 驯服关系
 
+铁傀儡也提供 `world.views.owner`，并标记 `tagOnly: true`。新主人沿用在线玩家校验。保存只替换原版实体标签中保留的 `cadeditor.owner.` 前缀，后缀为标准 UUID，清除只删除该前缀标签。该值供地图和命令读取，不授予权限，不改 AI、玩家建造标记或队伍。下文的驯服和解除驯服规则仅适用于可驯服动物。
+
 已有 schema 覆盖：狼/猫/鹦鹉等 TamableAnimal 的 `extras[id=sitting]` 由真实 setter 探测，26.1.2 实际保存键为 `Sitting`（boolean），不是 `OrderedToSit`；继续按该路径编辑，不新增重复控件。Owner 的 extras 仅为原始 UUID NBT 探针，补充以下关系接口。
 
 `world.views.owner` / `entity_schema.views.owner` 适用全部 TamableAnimal。视图字段 `Owner` 为规范 UUID 字符串或 null；`players` 为当前服务器 PlayerList 的 `{uuid,name}` 列表（跨维度在线玩家），`available` 表示存在服务器列表；这些候选/状态只读。无服务器时列表为空，不冒充完整在线名单。

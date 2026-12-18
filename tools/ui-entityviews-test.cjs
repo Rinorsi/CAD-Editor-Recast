@@ -35,6 +35,9 @@ const body = () => c.h('div');
   assert.equal(c.weTabs().find(x => x.id === 'ents').label, '实体设置', '多个视图合并成「实体设置」');
   open({ owner: { Owner: null, players: [], available: true }, team: { name: null, options: [] } });
   assert.ok(c.weTabs().some(x => x.id === 'relations'), '驯服动物有「关系」页');
+  open({ owner: { tagOnly: true, Owner: null, players: [], available: true } });
+  const golem = body(); c.evRelationTab(golem);
+  assert.ok(golem.textContent.includes('仅记录归属') && !golem.textContent.includes('驯服'));
   open({ team: { name: 'red', options: ['red'], available: true, readOnly: true } });
   assert.ok(c.weTabs().some(x => x.id === 'relations'), '在队伍里也显示');
 }

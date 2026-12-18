@@ -31,14 +31,13 @@ public final class ItemMetadata {
         if (only != null && !registry.containsKey(only))
             throw new IllegalArgumentException(EditorI18n.tr("cadeditor.message.itemmetadata.unknown_item", (only)));
         JsonArray entries = new JsonArray();
-        registry.listElements()
-                .filter(h -> only == null || h.key().identifier().equals(only))
-                .sorted(java.util.Comparator.comparing(h -> h.key().identifier().toString()))
-                .forEach(h -> {
-                    var facts = entry(h.value(), access);
-                    if (combatItems.contains(h.value())) facts.addProperty("creative_combat", true);
-                    entries.add(facts);
-                });
+        var matches = only == null ? registry.listElements().sorted(java.util.Comparator.comparing(h -> h.key().identifier().toString()))
+                : registry.get(only).stream();
+        matches.forEach(h -> {
+            var facts = entry(h.value(), access);
+            if (combatItems.contains(h.value())) facts.addProperty("creative_combat", true);
+            entries.add(facts);
+        });
         return entries;
     }
 

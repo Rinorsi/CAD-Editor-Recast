@@ -11,6 +11,9 @@ import net.minecraft.world.inventory.PlayerEnderChestContainer;
 import net.minecraft.world.level.GameType;
 
 public interface ModPlatform extends Platform {
+    /** Keep the join requirement when another installed mod depends on Oriel. */
+    boolean otherModRequiresOriel();
+
     @Override
     default int enderChestSize() { return new PlayerEnderChestContainer().getContainerSize(); }
 

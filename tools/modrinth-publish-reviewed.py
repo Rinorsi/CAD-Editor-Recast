@@ -109,9 +109,9 @@ def verify_file(file, item):
         raise draft.DraftError('JAR 实际下载内容与构建回执不一致：' + item['version_number'])
 
 
-def validate(remote, item, payload, published=False, update_changelog=False):
+def validate(remote, item, payload, published=False, update_changelog=False, version=VERSION):
     loader, mc = item['version_number'].split('+', 1)[1].split('-', 1)
-    filename = f'cadeditor-{loader}-{mc}-{VERSION}.jar'
+    filename = f'cadeditor-{loader}-{mc}-{version}.jar'
     url = f'https://cdn.modrinth.com/data/{draft.PROJECT_ID}/versions/{item["id"]}/{filename}'
     files = remote.get('files', [])
     file = files[0] if len(files) == 1 else {}
@@ -125,7 +125,7 @@ def validate(remote, item, payload, published=False, update_changelog=False):
             or dependencies != expected_dependencies
             or remote.get('status') not in allowed_statuses
             or (update_changelog and remote.get('version_type') != 'release')
-            or remote.get('name') != f'CAD Editor Recast {VERSION} ({loader} {mc})'
+            or remote.get('name') != f'CAD Editor Recast {version} ({loader} {mc})'
             or file.get('filename') != filename or file.get('url') != url
             or file.get('primary') is not True or not isinstance(file.get('size'), int)
             or file['size'] <= 0 or file.get('hashes', {}).get('sha512') != item['sha512']):
@@ -140,7 +140,7 @@ def validate(remote, item, payload, published=False, update_changelog=False):
 
 
 def publish(client, items, payload, record, save, check_file=verify_file, *,
-            protected_ids=(), update_changelog=False):
+            protected_ids=(), update_changelog=False, version=VERSION):
     target_ids = {item['id'] for item in items}
     allowed_ids = target_ids.union(protected_ids)
     if client.request('GET', '/user').get('username') != draft.OWNER:
@@ -152,14 +152,14 @@ def publish(client, items, payload, record, save, check_file=verify_file, *,
     before_list = client.request('GET', '/project/' + draft.PROJECT_ID + '/version')
     if not set(protected_ids) <= {version['id'] for version in before_list if version['status'] == 'listed'}:
         raise draft.DraftError('未找到应保留的原有公开版本，已停止。')
-    if any(v['id'] not in allowed_ids and v['version_number'].startswith(VERSION + '+') for v in before_list):
+    if any(v['id'] not in allowed_ids and v['version_number'].startswith(version + '+') for v in before_list):
         raise draft.DraftError('存在额外的同版本公开条目，请人工核对。')
     remotes = {}
     # Read drafts by exact ID: project version listings intentionally omit drafts.
     # Check every target before the first public write.
     for item in items:
         remote = client.request('GET', '/version/' + item['id'])
-        file = validate(remote, item, payload, update_changelog=update_changelog)
+        file = validate(remote, item, payload, update_changelog=update_changelog, version=version)
         check_file(file, item)
         remotes[item['id']] = remote
         print(f'已核对版本及 JAR：{item["version_number"]} ({file["size"]} bytes)', flush=True)
@@ -173,7 +173,7 @@ def publish(client, items, payload, record, save, check_file=verify_file, *,
         elif remote['status'] == 'draft':
             client.request('PATCH', '/version/' + item['id'], payload)
         confirmed = client.request('GET', '/version/' + item['id'])
-        file = validate(confirmed, item, payload, published=True, update_changelog=update_changelog)
+        file = validate(confirmed, item, payload, published=True, update_changelog=update_changelog, version=version)
         record['versions'].append({'id': confirmed['id'], 'version_number': confirmed['version_number'],
                                    'status': confirmed['status'], 'version_type': confirmed['version_type'],
                                    'changelog': confirmed['changelog'], 'sha512': item['sha512'],

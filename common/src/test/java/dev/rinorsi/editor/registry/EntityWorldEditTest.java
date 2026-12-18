@@ -94,6 +94,18 @@ public final class EntityWorldEditTest {
             reject(()->edit(tame,"{owner:{UUID:null}}"),"identity cannot masquerade as owner");
         }
         reject(()->edit(create(net.minecraft.world.entity.EntityTypes.ZOMBIE),"{owner:{Owner:null}}"),"owner target guard");
+        var golem=create(net.minecraft.world.entity.EntityTypes.IRON_GOLEM);
+        var owner=UUID.randomUUID();var tag="cadeditor.owner."+owner;
+        golem.addTag("map_guard");golem.addTag(tag);
+        var view=EntityWorldEdit.views(golem,WorldTarget.saveEntity(golem,access),access).getAsJsonObject("owner");
+        check(view.get("tagOnly").getAsBoolean()&&view.get("Owner").getAsString().equals(owner.toString()),"golem tag owner");
+        var copy=create(net.minecraft.world.entity.EntityTypes.IRON_GOLEM);
+        EntityWorldEdit.load(copy,edit(golem,"{owner:{Owner:'"+owner+"'}}"),access);
+        check(copy.entityTags().equals(golem.entityTags()),"retain offline golem owner and map tags");
+        EntityWorldEdit.load(copy,edit(golem,"{owner:{Owner:null}}"),access);
+        check(copy.entityTags().equals(java.util.Set.of("map_guard"))&&golem.entityTags().contains(tag),"clear on detached golem only");
+        reject(()->edit(golem,"{owner:{Owner:'"+UUID.randomUUID()+"'}}"),"new golem owner must be online");
+        reject(()->edit(golem,"{owner:{Owner:'invalid'}}"),"invalid golem owner");
     }
     private static void droppedItemViews(){
         var item=(net.minecraft.world.entity.item.ItemEntity)create(net.minecraft.world.entity.EntityTypes.ITEM);item.setItem(new ItemStack(Items.STICK));

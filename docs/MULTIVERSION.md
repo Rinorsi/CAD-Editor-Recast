@@ -1,4 +1,4 @@
-> 当前构建配置（<!-- editor-version -->0.101.1<!-- /editor-version -->）：八目标使用 Oriel 0.17.0 瘦包 Maven 工件。默认 Jar-in-Jar，`-PorielEmbedded=false` 生成外部依赖版。开发热更新使用官方 sourceRoot/dev-sources。下方验收记录对应各自版本和产物。
+> 当前构建配置（<!-- editor-version -->0.101.2<!-- /editor-version -->）：八目标使用 Oriel 0.17.0 瘦包 Maven 工件。默认 Jar-in-Jar，`-PorielEmbedded=false` 生成外部依赖版。开发热更新使用官方 sourceRoot/dev-sources。下方验收记录对应各自版本和产物。
 
 # 多版本、多加载器架构
 

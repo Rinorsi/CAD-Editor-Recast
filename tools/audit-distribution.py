@@ -13,6 +13,8 @@ def audit(path, mode, inputs):
     with zipfile.ZipFile(path) as jar:
         names = jar.namelist()
         assert 'assets/cadeditor/ui/index.html' in names, 'Editor page missing'
+        assert 'dev/rinorsi/editor/mixin/server/OrielJoinMixin.class' in names
+        assert 'OrielJoinMixin' in json.loads(jar.read('cadeditor.mixins.json'))['mixins']
         assert 'NOTICE' in names, 'Editor third-party notice missing'
         forbidden = [n for n in names if re.search(
             r'(?:^|/)(?:test-vault|dev-sources[.]properties|java[.]args)(?:/|$)|'
@@ -22,12 +24,14 @@ def audit(path, mode, inputs):
             loader = 'fabric'
             meta = json.loads(jar.read('fabric.mod.json'))
             assert meta['id'] == 'cadeditor'
+            assert 'cadeditor.mixins.json' in meta['mixins']
             assert meta['depends']['oriel'] == '>=0.17.0 <0.18.0'
             declared = [x['file'] for x in meta.get('jars', [])]
         else:
             loader = 'neoforge'
             meta = tomllib.loads(jar.read('META-INF/neoforge.mods.toml').decode())
             assert meta['mods'][0]['modId'] == 'cadeditor'
+            assert any(m['config'] == 'cadeditor.mixins.json' for m in meta['mixins'])
             dep = next(d for d in meta['dependencies']['cadeditor'] if d['modId'] == 'oriel')
             assert dep['versionRange'] == '[0.17.0,0.18.0)'
             declared = []

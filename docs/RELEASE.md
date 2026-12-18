@@ -1,6 +1,6 @@
 # 发版清单
 
-当前版本：<!-- editor-version -->0.101.1<!-- /editor-version -->。唯一版本定义为根目录 `gradle.properties` 的 `version`；元数据 `${version}` 由 Gradle 展开。新的文档版本引用使用上述标记；历史版本、验收回执、已发布更新日志保持原样。
+当前版本：<!-- editor-version -->0.101.2<!-- /editor-version -->。唯一版本定义为根目录 `gradle.properties` 的 `version`；元数据 `${version}` 由 Gradle 展开。新的文档版本引用使用上述标记；历史版本、验收回执、已发布更新日志保持原样。
 
 当前版本的玩家改动见[更新日志](../CHANGELOG.md)，Paper 安装与权限迁移见[服务端配置](SERVER.md)。本地验收包不代表正式发布。
 
@@ -13,7 +13,7 @@
 
 ## CI 的 Oriel 依赖
 
-当前源码依赖 Oriel UI 0.17.0 瘦包。CI 默认固定至 Oriel UI 分支 `work/oriel-26.4-fixes-and-coldstart` 的 `cb59503cbf752cf256d363c281b4ff46f0cd1b6c`，直接构建八个目标。
+当前源码依赖 Oriel UI 0.17.0 瘦包。CI 默认固定至 `b78a199ec07faa88e66242a353c662f4e3493d99`，直接构建八个目标。Windows 本地检出依赖时保留仓库原始换行，避免自动转换 CRLF 导致核心哈希不匹配。
 2026-11-12 已核对 `Rinorsi/Oriel-UI` 为公开仓库，默认来源无需额外配置 `ORIEL_READ_TOKEN`。同步源码不代表云端八目标 CI 已通过，仍须查看对应提交的构建与检查结果。
 文末已有验收记录属于历史包，不代表新的提交已通过云端构建或已发布。
 
@@ -36,6 +36,8 @@ CI 检出公开的 `Rinorsi/Oriel-UI` 并构建前置。仓库变量 `ORIEL_REPO
 不采用默认 100% 不透明度与全屏特效，保留暗色、60% 与局部磨砂。未引入全局重发队列或 `diag_batch`：设置重试只保留用户最新值，其他回执、失败日志与首屏计时维持各自的发送和处理时序。这些是移植取舍，不表示全部运行验收已通过。
 
 ## Modrinth 草稿上传
+
+0.101.2 的公开发布入口为 GitHub Actions 的 Build and release。在 main 手动运行并将 modrinth_release 填为 0.101.2，才会在本次八个模组和四个 Paper 构建及 REVIEW 通过后发布。留空只构建。发布使用 docs/releases/0.101.2-modrinth.md 中的双语日志，先上传草稿，逐个下载检查 SHA-256 与 SHA-512，全部匹配后才逐个设为 Release 并公开。若中断，先查看 modrinth-0.101.2-receipts 中的回执和远端状态，避免重复上传。保留同批 12 个构建包和完整草稿回执时可用 tools/modrinth-batch.py 的 --resume 配合 --apply 继续。下方旧流程仍仅创建草稿。
 
 目标为原 CAD Editor 项目：`MJW1h2CF`（https://modrinth.com/mod/cad-editor），新建的 Recast 项目 `kR9FVdqy` 暂停使用，不删除。GitHub 继续使用 Rinorsi/CAD-Editor-Recast。
 
@@ -65,7 +67,7 @@ Oriel 默认已内嵌，不要求玩家另装或配置 Oriel 平台项目 ID。�
 
 ## Oriel 内嵌发行与开发热更新
 
-当前 <!-- editor-version -->0.101.1<!-- /editor-version --> 默认使用 Jar-in-Jar 内嵌修复版 Oriel 0.17.0 瘦包。依赖范围为同 minor（低于0.18），保留库 mod id 及第三方声明。不内嵌完整版、模板、showcase 或开发探针。玩家无需另装 Oriel；Fabric API 仍需安装。
+当前 <!-- editor-version -->0.101.2<!-- /editor-version --> 默认使用 Jar-in-Jar 内嵌修复版 Oriel 0.17.0 瘦包。依赖范围为同 minor（低于0.18），保留库 mod id 及第三方声明。不内嵌完整版、模板、showcase 或开发探针。玩家无需另装 Oriel；Fabric API 仍需安装。
 
 开发环境继续使用官方热更新：Gradle runClient 配置 oriel.sourceRoot 指向 common；直接运行发行 jar 做开发，使用实例自己的 config/oriel/dev-sources.properties。开发路径和配置不放进发行目录。Java 库更新仍需重启。
 

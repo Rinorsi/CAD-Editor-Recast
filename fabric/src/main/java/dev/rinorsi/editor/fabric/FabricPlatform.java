@@ -24,6 +24,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 
 public final class FabricPlatform implements ModPlatform {
+    @Override
+    public boolean otherModRequiresOriel() {
+        return FabricLoader.getInstance().getAllMods().stream().map(mod -> mod.getMetadata())
+                .filter(mod -> !mod.getId().equals("cadeditor"))
+                .flatMap(mod -> mod.getDependencies().stream())
+                .anyMatch(dep -> dep.getModId().equals("oriel")
+                        && dep.getKind() == net.fabricmc.loader.api.metadata.ModDependency.Kind.DEPENDS);
+    }
+
     private static final @Nullable MethodHandle PERMISSIONS_CHECK = permissionsApi();
     @Override
     public boolean hasPermission(ServerPlayer player, String node, boolean fallback) {
