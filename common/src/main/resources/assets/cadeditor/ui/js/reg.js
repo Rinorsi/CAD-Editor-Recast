@@ -130,6 +130,11 @@ var Reg = {
         delete this.kinds.equipment_slot_groups; delete this.kinds.spawner_info;
         delete this.tblAsk.equipment_slot_groups; delete this.tblAsk.spawner_info;
       }
+      if (this.openingItem && String(this.openingItem.generation) !== newGen) {
+        delete this.defs[this.openingItem.defaults.id];
+        delete this.imeta[this.openingItem.meta.id];
+      }
+      this.openingItem = null;
       if (this.meta && val && this.meta.generation !== val.generation) {
         this.clearRangeFacts();
         this.kinds = {}; this.defs = {}; this.defAsk = {}; this.imeta = {}; this.imAsk = {}; this.imAll = false;
@@ -174,6 +179,13 @@ var Reg = {
     this.fire(kind);
   },
   /* 物品原型默认组件：按需向宿主要；未到不是空原型，也不能用预览样例替代。 */
+  openingItem: null,
+  primeItem: function (entry) {
+    if (!entry || (this.meta && String(this.meta.generation) !== String(entry.generation))) return;
+    this.openingItem = entry;
+    this.defs[entry.defaults.id] = entry.defaults;
+    this.imeta[entry.meta.id] = entry.meta;
+  },
   defs: {}, defAsk: {},
   ingestDef: function (v) {
     var ents = v.entries || [];
@@ -183,7 +195,7 @@ var Reg = {
   },
   defaultsOf: function (full) {
     full = this.full(full);
-    if (!this.live()) return null;
+    if (!this.live() && (!this.openingItem || this.openingItem.defaults.id !== full)) return null;
     var e = this.defs[full];
     if (e) return e.comps || null;
     if (e === undefined && !this.defAsk[full] && typeof oriel !== 'undefined' && oriel.send) { this.defAsk[full] = 1; oriel.send('registry', { name: 'item_defaults_one', id: full }); }
@@ -304,8 +316,8 @@ var Reg = {
     return this.eggMap[this.full(entity)] || null;
   },
   itemMeta: function (full) {
-    if (!this.live()) return false;
     full = this.full(full);
+    if (!this.live() && (!this.openingItem || this.openingItem.meta.id !== full)) return false;
     var m = this.imeta[full];
     if (m !== undefined) return m;
     if (this.imAll) return false;

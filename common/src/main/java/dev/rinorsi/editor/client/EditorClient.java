@@ -37,6 +37,8 @@ public final class EditorClient  {
 
     private KeyMapping key;
     private final dev.rinorsi.editor.EditorWire.Receiver transfer = new dev.rinorsi.editor.EditorWire.Receiver();
+    private final ItemPageCache itemPages = new ItemPageCache();
+    private final ItemPagePrimer primer = new ItemPagePrimer();
     private OrielScreen screen;
     private JsonObject slot;
     private ItemStack original;
@@ -70,7 +72,7 @@ public final class EditorClient  {
         VaultClient.initialize(() -> screen != null || opening != null || WorldEditorClient.active());
         dev.rinorsi.editor.registry.RegistryBridge.initialize();
         EditorPageController.register();
-        ClientPlatform.get().onStopping(client -> { EditorPrefs.flush(); EditorPageHost.closeLog(); });
+        ClientPlatform.get().onStopping(client -> { primer.close(); itemPages.clear(); EditorPrefs.flush(); EditorPageHost.closeLog(); });
         key = ClientPlatform.get().registerKey(new KeyMapping("key.cadeditor.edit", InputConstants.KEY_I, EditorKeyBindings.CATEGORY));
         ClientPlatform.get().onCommands(dispatcher -> dispatcher.register(
                 LiteralArgumentBuilder.<Object>literal("cade").executes(context -> {
@@ -84,6 +86,7 @@ public final class EditorClient  {
         ServerLink.initialize();
         HistoryClient.initialize();
         ClientPlatform.get().onTick(client -> {
+            itemPages.tick(client, screen);
             if (closeNextTick != null) {
                 var closing = closeNextTick; closeNextTick = null;
                 if (client.player != null && client.player.containerMenu == closing) client.player.closeContainer();
@@ -91,6 +94,7 @@ public final class EditorClient  {
             if (openNextTick) { openNextTick = false; open(); }
             while (key.consumeClick()) if (client.gui.screen() == null) open();
             tick(client);
+            if (screen == null && opening == null) primer.tick(client, itemPages);
         });
         ClientPlatform.get().receive(packet -> {
             try { receive(packet.json()); }
@@ -100,6 +104,7 @@ public final class EditorClient  {
             }
         });
         ClientPlatform.get().onDisconnect(client -> {
+            primer.close(); itemPages.clear();
             transfer.clear();
             if (pending != null || opening != null) EditorWriteLog.warning("client.disconnect.pending", pending != null ? pending : opening, traceContext());
             EditorPrefs.flush();
@@ -185,36 +190,71 @@ public final class EditorClient  {
 
     private void show(JsonObject item) {
         long snapshotNanos = openStarted == 0 ? -1 : System.nanoTime() - openStarted;
+        long started = openStarted;
         openStarted = 0;
         slot = StackCodec.object(item, "slot").deepCopy();
         baseline = item.has("baseline") ? StackCodec.string(item, "baseline")
                 : EditorSessions.fingerprint(original, Minecraft.getInstance().level.registryAccess());
         item.addProperty("baseline", baseline);
         JsonObject data = new JsonObject();
-        data.add("stack", item);
         data.add("prefs", EditorPrefs.read());
-        screen = EditorPageHost.open(PAGE, data, snapshotNanos);
+        // Even a cache hit follows the normal server open and uses the newly decoded stack.
+        var mc = Minecraft.getInstance();
+        boolean hotbar = connected && commandSession == null && mc.gameMode != null
+                && mc.gui.screen() == null && mc.player.containerMenu == mc.player.inventoryMenu
+                && "inventory".equals(StackCodec.string(slot, "kind"))
+                && slot.get("index").getAsInt() == mc.player.getInventory().getSelectedSlot();
+        var view = hotbar ? ItemPageCache.presentation(item) : item;
+        data.add("stack", view);
+        var key = hotbar ? ItemPageCache.Key.current(mc, data.get("prefs"), view) : null;
+        var cached = itemPages.take(key, started);
+        if (cached != null) {
+            screen = cached;
+            mc.gui.setScreen(cached);
+            EditorWriteLog.event("client.page.reopened", opening, traceContext());
+            return;
+        }
+        if (hotbar) data.addProperty("hotbarItem", true);
+        var prepared = hotbar ? primer.take(mc, itemPages, data, started) : null;
+        if (prepared != null) {
+            screen = prepared;
+            mc.gui.setScreen(prepared);
+        } else {
+            primer.close();
+            screen = EditorPageHost.open(PAGE, data, snapshotNanos);
+        }
+        if (key != null && screen instanceof EditorScreen first) {
+            boolean supplied = EditorPageHost.sendInitialItem(first, item);
+            first.firstOpen(started, prepared != null && supplied);
+            itemPages.watch(first, key, () -> screen == first && pending == null && creativePrediction == null,
+                    () -> endSession(first));
+        }
         EditorWriteLog.event("client.page.opened", opening, traceContext());
         commandPage = commandSession == null ? null : new CommandPage(screen.driver().document());
         OrielScreen owner = screen;
         screen.driver().onMessage("apply", value -> Minecraft.getInstance().execute(() -> {
             if (screen == owner && Minecraft.getInstance().gui.screen() == owner) apply(value);
-        })).onClose(() -> {
-            if (pending != null) EditorWriteLog.warning("client.page.close.pending", pending, traceContext() + " outcome=unknown no_automatic_retry=true");
-            EditorPrefs.flush();
-            if (connected && slot != null && ServerLink.connected()) {
-                var close = request("close", "close-" + UUID.randomUUID());
-                close.add("slot", slot);
-                send(close);
-            }
-            var mc = Minecraft.getInstance();
-            // Closing a menu changes the Screen too. Defer until outside Screen.removed to avoid re-entry.
-            if (!(owner instanceof EditorLayerScreen layer && layer.keepsMenu())
-                    && mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu) closeNextTick = mc.player.containerMenu;
-            if (commandSession != null) commandSession.invalidate();
-            commandSession = null;
-            screen = null; pending = null; creativePrediction = null; slot = null;
-        });
+        })).onClose(() -> endSession(owner));
+    }
+
+    private void endSession(OrielScreen owner) {
+        // Evicting an old document must not close a newly opened server session.
+        if (screen != owner) return;
+        if (pending != null) EditorWriteLog.warning("client.page.close.pending", pending, traceContext() + " outcome=unknown no_automatic_retry=true");
+        EditorPrefs.flush();
+        if (connected && slot != null && ServerLink.connected()) {
+            var close = request("close", "close-" + UUID.randomUUID());
+            close.add("slot", slot);
+            send(close);
+        }
+        var mc = Minecraft.getInstance();
+        // Closing a menu changes the Screen too. Defer until outside Screen.removed to avoid re-entry.
+        if (!(owner instanceof EditorLayerScreen layer && layer.keepsMenu())
+                && mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu) closeNextTick = mc.player.containerMenu;
+        if (commandSession != null) commandSession.invalidate();
+        commandSession = null;
+        screen = null; pending = null; creativePrediction = null; slot = null;
+        commandPage = null; original = null; baseline = null;
     }
 
     private void apply(JsonElement value) {
@@ -250,6 +290,7 @@ public final class EditorClient  {
                 JsonObject request = edit.deepCopy();
                 request.addProperty("op", "apply");
                 // Bind to the host's last confirmed stack, never to mutable page draft data.
+                request.add("slot", slot.deepCopy());
                 request.addProperty("baseline", baseline);
                 send(request);
             } else {

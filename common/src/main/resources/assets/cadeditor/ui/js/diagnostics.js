@@ -1,10 +1,25 @@
 /* Always-on failure reporting. No document/request snapshots; exception text may quote invalid input. */
 var EditorDiag = (function () {
   var sites = {}, count = 0, booted = false, scriptAt = Date.now();
-  var renderStages = {};
+  var renderStages = {}, batch = [], scheduled = false;
+  function flush() {
+    scheduled = false;
+    if (!batch.length) return;
+    var items = batch; batch = [];
+    try { oriel.send('diag_batch', { items: items }); } catch (ignored) {}
+  }
   function send(channel, data) {
     try {
-      if (typeof oriel !== 'undefined' && oriel.send) return oriel.send(channel, data) !== false;
+      if (typeof oriel !== 'undefined' && oriel.send) {
+        if (oriel.data && oriel.data.prepareItem) return false;
+        if (oriel.data && oriel.data.hotbarItem && channel === 'editor_ready' && data.phase === 'work') {
+          if (batch.length < 64) batch.push({ channel: channel, data: data });
+          if (!scheduled) { scheduled = true; setTimeout(flush, 0); }
+          return true;
+        }
+        if (channel === 'editor_ready' && data.phase === 'boot') flush();
+        return oriel.send(channel, data) !== false;
+      }
       if (channel === 'log' && typeof console !== 'undefined' && console.warn) console.warn(data.msg);
     } catch (ignored) { /* A broken logger must not recursively report or stop editing. */ }
     return false;
@@ -25,6 +40,7 @@ var EditorDiag = (function () {
   }
   send('editor_ready', {phase:'scripts_start'});
   return {
+    startLive: function () { scriptAt = Date.now(); },
     scriptGroup: function (name) {
       var now = Date.now();
       send('editor_ready', {phase:'work',stage:name,state:'end',elapsedMs:now-scriptAt});

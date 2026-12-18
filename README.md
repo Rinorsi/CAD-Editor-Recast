@@ -73,7 +73,7 @@ Minecraft 26.1.2 / 26.2 / 26.3 / 26.4 · Fabric 或 NeoForge · Java 25 · **对
 | 客户端 `mods/` | 一个匹配目标的 CAD Editor jar（内含 Oriel）；Fabric 另放 Fabric API |
 | 需要完整编辑能力的服务器 `mods/`（选装） | 相同游戏版本与加载器的 CAD Editor（内含 Oriel）和对应依赖；管理员授予写入权限 |
 
-Minecraft 26.1.2、26.2 和 26.3 的 Paper 服务端可安装对应的 CAD Editor 插件，放入 `plugins/`。客户端使用 Fabric 或 NeoForge 模组。[服务端配置](docs/SERVER.md)
+Minecraft 26.1.2、26.2 和 26.3 的 Paper 服务端可安装对应的 CAD Editor 插件，放入 `plugins/`。Paper 26.4 可从源码构建，目前使用 Alpha 开发包。客户端使用同版本的 Fabric 或 NeoForge 模组。[服务端配置](docs/SERVER.md)
 
 房主选择安装完整后端时，还需考虑 Oriel 的客户端前置要求：Fabric 26.1.2 / Oriel 0.11 实测中，未安装 Oriel 的旁观客户端会因缺少 `oriel` 注册表项被拒绝连接。此时其他玩家也应安装匹配的 Oriel；这与“房主完全不装 Editor/Oriel、操作者仅在客户端安装”的场景不同，后者已完成真实 LAN 库存/Vault 验证。其他版本和加载器的这一连接组合尚未实测。
 

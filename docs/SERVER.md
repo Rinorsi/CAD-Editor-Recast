@@ -1,10 +1,12 @@
 # 服务端适配与权限
 
-分别构建 Minecraft 26.1.2、26.2、26.3 的 Fabric、NeoForge 和 Paper 目标。服务器与客户端使用相同的 Minecraft 版本；这里不承诺 ViaVersion 或代理的跨版本转换。Paper 插件不需要 Oriel，客户端仍需匹配版本的模组。
+分别构建 Minecraft 26.1.2、26.2、26.3 和 26.4 的 Fabric、NeoForge 和 Paper 目标。服务器与客户端使用相同的 Minecraft 版本。Paper 插件不需要 Oriel，客户端仍需匹配版本的模组。未验证 ViaVersion 或代理的跨版本转换。
 
 - Fabric / NeoForge：把对应模组放到服务器的 `mods/`，配置为 `config/cadeditor.json`。
 - Paper：把对应版本的 `cadeditor-paper-<Minecraft 版本>-<编辑器版本>.jar` 放到 `plugins/`，配置为 `plugins/CADEditor/cadeditor.json`。不要把 Fabric 或 NeoForge 的 jar 放进去。
-- Paper 本地构建：`./gradlew -PwithPaper :paper:26.1:build :paper:26.2:build :paper:26.3:build`。Gradle 项目 `:paper:26.1` 对应 Minecraft 26.1.2。
+- 本地单独构建 Paper 26.4 可运行 `./gradlew -PwithPaper --configure-on-demand :paper:26.4:build`。当前使用 Paper 26.4 的 Alpha 开发包。旧版任务仍为 `:paper:26.1:build`、`:paper:26.2:build` 和 `:paper:26.3:build`，其中 `:paper:26.1` 对应 Minecraft 26.1.2。
+
+Fabric 客户端也注册了 `/cadeditor`。若客户端拦截了服务端子命令，可用 `/cadeditor:cadeditor permissions` 查询权限，或用 `/cadeditor:cadeditor history list 1` 查看记录。Paper 控制台可直接执行 `cadeditor history list 1`。
 
 ## 默认行为
 
@@ -25,6 +27,6 @@
 ./gradlew.bat -PmcTest=false "-PeditorSmokeRun=$env:TEMP/cadeditor-paper-smoke" -PeditorSmokePaperPort=35683 :neoforge:26.3:runClient
 ```
 
-客户端写出 `matrix-smoke.json`，记录握手状态、服务端声明的协议与权限，并退出。检查客户端与 Paper 的版本分别为 26.1.2、26.2、26.3 时的对应组合。
+客户端写出 `matrix-smoke.json`，记录握手状态、服务端声明的协议与权限，并退出。测试 26.4 时将任务换为 `:fabric:26.4:runClient` 或 `:neoforge:26.4:runClient`，并连接同版本 Paper。
 
 默认只测握手，不写游戏数据。仅在一次性测试服上加 `-PeditorSmokePaperEdit` 可额外测试物品写回：给测试账号物品编辑权限，让它以生存模式加入，并从控制台给它主手放一把测试用钻石剑。探针修改名称和耐久，等待服务端确认后关闭并重新打开物品页，对照读回结果；不要对真实存档使用这个选项。
