@@ -79,10 +79,25 @@ for (const [base,word] of [['attackDamage','攻击伤害'],['attackSpeed','攻�
  const e=list.find(x=>x.base===base);assert(c.settingsEntryMatches(e,word),base+' searchable by player-facing label');
 }
 let state=c.settingsState();state.filter='all';c.drawItemSettings(c.$('edbody'));
+const scrollBody=c.$('edbody');
+const missing=scrollBody.querySelectorAll('.setting-missing').find(row=>row.getAttribute('data-component')==='repair_cost') || scrollBody.querySelector('.setting-missing');
+const missingId=missing.getAttribute('data-component');
+const keep=scrollBody.querySelector('.setting-card');
+scrollBody.scrollTop=357;
+missing.querySelector('.k-btn').click();
+assert.equal(state.filter,'all');assert.equal(scrollBody.scrollTop,357);
+assert(c.inDocument(keep),'adding does not remount unrelated editors');
+assert(c.Ctx.has(missingId));assert(!c.inDocument(missing));
+const addedCard=state.cards.find(card=>card.comps.includes(missingId));
+addedCard.enumReads['enum:test']=true;
+assert(c.settingsRefreshEnums(['enum:test']));
+assert(!c.inDocument(addedCard.el));assert(c.inDocument(keep));
+assert.equal(scrollBody.scrollTop,357);assert.equal(state.filter,'all');
+c.Store.undo();assert.equal(c.snapOf(c.Store.doc()),original);
 state.query='food';c.drawItemSettings(c.$('edbody'));
 assert(c.$('edbody').textContent.includes('未添加'),'search includes addable components');
 assert.equal(c.snapOf(c.Store.doc()),original,'search, tabs and viewing do not change typed values');
-c.addSetting('food');assert.equal(c.UI.tab,'settings');assert(c.Ctx.has('food'));
+c.addSetting('food');assert.equal(c.UI.tab,'settings');assert(c.Ctx.has('food'));assert.equal(state.filter,'all');assert.equal(state.query,'food');
 assert(entries().some(e=>e.base==='food'&&e.modified),'new addition appears in modified filter');
 assert(c.$('edbody').textContent.includes('食物'),'adding remains visible on settings');
 assert(c.nbtComponentText(c.Store.doc(),'custom_data').includes('9007199254740993L'));

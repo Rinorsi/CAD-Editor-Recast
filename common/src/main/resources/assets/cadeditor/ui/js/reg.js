@@ -578,6 +578,7 @@ var Reg = {
   /* 通用候选：{v,label,sub}；没推送过的注册表（战利品表等）第一次用到时按需请求 */
   rowToOpt: function (reg, e) { return { v: e.id, label: reg === 'sound_event' ? Reg.soundLabel(e) : ((reg === 'jukebox_song' && e.description) ? e.description : (e.name || e.id)), sub: e.id, n: e.count, rgb: e.rgb, sound: e.sound_event, len: e.length_in_seconds, frame: e.has_frame }; },
   options: function (reg) {
+    if (this.formEnumReads && typeof reg==='string' && reg.indexOf('enum:')===0) this.formEnumReads[reg]=true;
     var direct = this.isDirect(reg), kind = this.KIND[reg] || (direct ? reg : 'minecraft:' + reg), ck = 'opt:' + kind;
     if (this.lazyKind(reg)) return this.cachedOpts(reg);   /* 大目录不在页面里：只有已经查过 / 搜到过的行 */
     if (this.cache[ck]) return this.cache[ck];

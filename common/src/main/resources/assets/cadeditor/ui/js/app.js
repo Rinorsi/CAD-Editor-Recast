@@ -17,7 +17,10 @@ function onStoreEvent(ev) {
     if ($('advwin')) drawAdvContent();
     if ($('detailwin')) drawDetail();
   } else {
-    refreshItemHero(ev.cids); refreshItemTabs(); drawTopbar(); drawFooter();
+    refreshItemHero(ev.cids); refreshItemTabs();
+    var deferFit=UI.tab==='settings' && !!$('settings-topline');
+    drawTopbar(deferFit); drawFooter();
+    if(deferFit)scheduleFit();
     if (UI.page) { UI.page.cards.forEach(function (c) {
       if (!ev.cids || c.depends && c.depends['*'] || ev.cids.some(function (cid) { return c.comps.indexOf(cid) >= 0 || c.depends && c.depends[cid] || cid === '#count' && c.comps.indexOf('max_stack_size') >= 0; })) c.update();
     }); paintProblems(); }

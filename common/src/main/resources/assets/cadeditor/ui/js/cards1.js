@@ -129,7 +129,7 @@ CARDS.lore = function () {
   }
   kSortable(list, { onMove: function (from, to) { var x = lines.splice(from, 1)[0]; lines.splice(to, 0, x); commit(); draw(); } });
   var add = xAdd(I18n.t("cadeditor.ui.cards1.754ae9e271"));
-  activate(add, function () { lines.push(''); commit(); draw(); UIOpen['lore-' + (lines.length - 1)] = true; draw(); });
+  activate(add, function () { lines.push(''); commit(); UIOpen['lore-' + (lines.length - 1)] = true; draw(); });
   var scroll = h('div', { class: 'k-scrollbox tall' }, [list]);
   card.body.appendChild(scroll); card.body.appendChild(add); draw();
   if (typeof imageArtButton === 'function') card.body.appendChild(imageArtButton(Ctx));

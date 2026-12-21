@@ -82,15 +82,7 @@ var OrganizedSettings = (function (global) {
   decorate();
   if (hadCommandView) drawFooter();
 };
-  organized.addSetting = function addSetting(cid) {
-  addItemComponent(cid, function () {
-    var state = settingsState(); state.reveal = cid; state.query = ''; state.filter = 'current';
-    var content = settingsContentTab(kindOfItem(Store.doc().id));
-    UI.tab = content && content.cards.some(function (spec) { return cardComps(spec).indexOf(cid) >= 0; }) ? 'content' : 'settings'; drawTabbar(); drawTabBody();
-    toast(I18n.t("cadeditor.ui.screens.89b86c31c1", (CIDX[cid].name)), 'ok');
-  });
-
-};
+  organized.addSetting = settingsAddComponent;
   organized.jumpToComp = function jumpToComp(cid, msg) {
   if (cid === '#count') cid = 'max_stack_size';   /* 数量超过最大堆叠：去改「最大堆叠」那张卡 */
   if (!cid || cid.charAt(0) === '#') { toast(msg || I18n.t("cadeditor.ui.screens.aa4da3a4e4"), 'info'); return; }
@@ -345,6 +337,7 @@ var OrganizedSettings = (function (global) {
   }
   // Registry replies do not change the raw draft. Detaching its existing view
   // still blurs the native textarea and interrupts input/IME/undo. Keep it mounted.
+  if (!categoryChanged && !refreshShell && settingsRefreshEnums(kinds)) return;
   var raw = ItemRawBuffers.get(Store.doc());
   if (!(UI.tab === 'item-stack' && (UI.cmdFmt === 'tree' || UI.cmdFmt === 'snbt' && raw && raw.view && raw.view.parentNode === $('edbody')))) drawTabBody();
 

@@ -145,6 +145,7 @@ function toast(text, kind, key) {
   var ms = Math.max(2400, Math.min(8000, 1500 + String(text).length * 70));
   t._t1 = setTimeout(function () { t.classList.add('out'); }, ms);
   t._t2 = setTimeout(function () { t.remove(); if (TOAST_LIVE[key] === t) delete TOAST_LIVE[key]; }, ms + 500);
+  return t;
 }
 var ModalParents = [];
 var VaultOnly = false, ModalSwap = false;   // 独立保险库页（主菜单打开，没有物品）：最后一个窗口关掉就关页面
@@ -356,8 +357,10 @@ function drawTopbar(deferFit) {
   bar.insertBefore(more, ap);
   activate(more, function () { var r = more.getBoundingClientRect(); var items = fold.filter(function (f) { return f.hid; }).sort(function (a, b) { return a.rank - b.rank; }).map(function (f) { return { label: f.label, icon: f.icon, run: f.run }; }); kMenu(r.left, r.bottom + 2, items); });
   bar._fold = { fold: fold, more: more };
-  if (deferFit !== true) fitTopbar();
-  if (typeof settingsFitPath==='function') settingsFitPath();
+  if (deferFit !== true) {
+    fitTopbar();
+    if (typeof settingsFitPath==='function') settingsFitPath();
+  }
 }
 function fitTopbar() {
   var bar = $('topbar'); if (!bar || !bar._fold) return;
@@ -728,9 +731,10 @@ function growable(root) {
     grip.addEventListener('dblclick', function () { ta.style.height = ''; ta.style.minHeight = ''; delete UI.taH[key]; });
   });
 }
-function decorate() {
-  Array.prototype.forEach.call(document.querySelectorAll('.k-btn, .k-mini, .ed-addset, .ed-tab, .k-chip, .k-tile'), function (e) { e.classList.add('m-ripple'); });
-  Array.prototype.forEach.call(document.querySelectorAll('.k-chead'), function (e) { e.classList.add('m-spot'); });
+function decorate(root) {
+  root = root && root.querySelectorAll ? root : document;
+  Array.prototype.forEach.call(root.querySelectorAll('.k-btn, .k-mini, .ed-addset, .ed-tab, .k-chip, .k-tile'), function (e) { e.classList.add('m-ripple'); });
+  Array.prototype.forEach.call(root.querySelectorAll('.k-chead'), function (e) { e.classList.add('m-spot'); });
 }
 /* 工具栏左边的空白处：显示页面现在滚到哪一段、哪一张卡片（页签名 › 分段 › 卡片） */
 var crumbTab = null, crumbT = null, crumbLast = '', crumbParts = [];
@@ -918,7 +922,8 @@ function refreshItemHero(cids) {
   var tip = hero.querySelector('.k-scrollbox.tip');
   if (tip) {
     var top = tip.scrollTop;
-    clear(tip).appendChild(buildTooltip(d, UI.tipAdv)); fitTip();
+    clear(tip).appendChild(buildTooltip(d, UI.tipAdv));
+    if (UI.tab==='settings') scheduleFit();else fitTip();
     if (top) tip.scrollTop = top;
   }
 }
@@ -1271,7 +1276,7 @@ function openAddSetting() {
   var win = modalShell({ icon: 'plus', title: I18n.t("cadeditor.ui.screens.e0f4860f6c"), sub: I18n.t("cadeditor.ui.screens.a351ecd609"), cls: 'addwin', body: h('div', { class: 'addbody' }, [cats, h('div', { class: 'addmain' }, [h('div', { class: 'addtop' }, [sbox.el]), list])]) });
   paintCats(); paint(); openModal(win, true); windowify(win, 'add'); q.focus();
 }
-function addItemComponent(cid, reveal) {
+function addItemComponent(cid, reveal, inPlace) {
   var d = Store.doc(), c = CIDX[cid];
   if (!c) return;
   var label = I18n.t("cadeditor.ui.screens.a096166f25", (c.name));
@@ -1282,14 +1287,15 @@ function addItemComponent(cid, reveal) {
     openRegPick({ reg: cid, current: previous, title: c.name, onPick: function (id) {
       var current = effectiveView(d)[cid];
       if (editorItemFeature('dispenseBehavior') && Store.doc() === d && (current == null || typeof current === 'string') && id) {
-        Store.set(cid, Reg.full(id), { structural: true, label: label });
-        reveal();
+        Store.set(cid, Reg.full(id), { structural: !inPlace, label: label });
+        reveal(true);
       }
     } });
     return;
   }
-  if (effectiveView(d)[cid] === undefined) Store.set(cid, defaultFor(c.schema), { structural: true, label: label });
-  reveal();
+  var missing = effectiveView(d)[cid] === undefined;
+  if (missing) Store.set(cid, defaultFor(c.schema), { structural: !inPlace, label: label });
+  reveal(missing);
 }
 /* 把一个组件加到物品上，然后跳到能编辑它的那一页 */
 function addSetting(cid) {

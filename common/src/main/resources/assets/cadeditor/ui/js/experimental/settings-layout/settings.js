@@ -300,13 +300,110 @@ function settingsToolbar(item) {
   var header=$('settings-topline');header._jump=settingsJumpButton();header.insertBefore(header._jump,$('tabbar'));
 
 }
+// Add a component without changing the active filter or rebuilding the rest of the form.
+function settingsAddComponent(cid,source) {
+  var owner=Store.doc();
+  addItemComponent(cid,function(changed){
+    var body=$('edbody'), state=settingsState(), kind=kindOfItem(owner.id);
+    var content=settingsContentTab(kind);
+    if(content && content.cards.some(function(spec){return cardComps(spec).indexOf(cid)>=0;})){
+      UI.tab='content';drawTabbar();drawTabBody();return;
+    }
+    if(UI.tab!=='settings' || !body || body._settingsOwner!==state){
+      state.reveal=cid;state.filter='current';state.query='';UI.tab='settings';drawTabbar();drawTabBody();return;
+    }
+    if(!changed){jumpToComp(cid);return;}
+    var inline=source && source.closest('#edbody')===body;
+    var target=settingsInsertComponent(body,state,cid,kind,inline?source:null);
+    var notice=toast(I18n.t('cadeditor.ui.screens.89b86c31c1',CIDX[cid].name),'ok');
+    if(!notice || inline)return;
+    var locate=kBtn(I18n.t('cadeditor.ui.settings.locate'),function(){
+      if(Store.doc()!==owner || !Ctx.has(cid))return;
+      if(target && body===$('edbody') && target.closest('#edbody')===body)settingsJump(target,body);else jumpToComp(cid);
+      notice.remove();
+    },{cls:'sm'});
+    locate.style.pointerEvents='auto';notice.appendChild(locate);
+  },true);
+}
+// Enum replies can arrive after the click. Only remount their consumers, once.
+function settingsRefreshEnums(kinds){
+  if(UI.tab!=='settings' || !kinds || !kinds.length || !kinds.every(function(k){return k.indexOf('enum:')===0;}))return false;
+  var body=$('edbody'),state=settingsState();
+  if(!body || body._settingsOwner!==state || !state.renderEntry)return false;
+  var pending=state.cards.filter(function(card){return card.enumReads && kinds.some(function(k){return card.enumReads[k];});});
+  if(!pending.length || pending.some(function(c){return !c.el.parentNode || c.settingsEntry.base==='enchants';}))return false;
+  pending.forEach(function(card){
+    var holder=h('div'),index=state.cards.indexOf(card);
+    if(!state.renderEntry(holder,card.settingsEntry))return;
+    var next=state.cards.pop();state.cards[index]=next;
+    card.el.parentNode.replaceChild(next.el,card.el);decorate(next.el);
+  });
+  paintProblems();return true;
+}
+function settingsInsertComponent(body,state,cid,kind,source){
+  var tab=tabsOfKind(kind)[0], favorites=settingsFavoriteKeys();
+  var entries=tab.settingsEntries.filter(function(e){return e.cids.indexOf(cid)>=0 && settingsShowEntry(e,state,favorites);});
+  if(!entries.length)return null;
+  var rows=source?[source]:body.querySelectorAll('[data-setting-key]'),byKey=Object.create(null);
+  Array.prototype.forEach.call(rows,function(row){byKey[row.getAttribute('data-setting-key')]=row;});
+  // Linked rows can share controls and headings. Keep their normal grouping on rebuild.
+  var entry=entries[0],old=byKey[entry.key],top=source?0:body.scrollTop;
+  if(entries.length!==1 || !state.renderEntry || ['maxDamage','damage','stack','enchants','rarity','glint'].indexOf(entry.base)>=0){
+    var savedTop=body.scrollTop;drawItemSettings(body,tab);restoreEditorScroll(body,savedTop);
+    return state.cards.map(function(c){return c.el;}).find(function(el){return el.getAttribute('data-setting-key')===entry.key;});
+  }
+  var section,after=null,anchor=null,anchorTop=0;
+  if(!old){
+    var groups=itemSectionGroups(tab.settingsEntries),group=groups.find(function(g){return g.entries.indexOf(entry)>=0;});
+    if(!group || state.filter==='favorites')return null;
+    section=$('setting-section-'+group.id);
+    if(!section){
+      var index=groups.indexOf(group),next=null;
+      for(var n=index+1;n<groups.length && !next;n++)next=$('setting-section-'+groups[n].id);
+      section=settingsSection(body,group.id,I18n.t(group.key),group.icon);
+      section.firstChild.appendChild(h('div',{class:'grow'}));
+      if(group.id==='effects')section.classList.add('setting-special');
+      if(next){
+        body.insertBefore(section,next);
+        var added=state.sections.pop();
+        state.sections.splice(state.sections.findIndex(function(s){return s.el===next;}),0,added);
+      }
+      var empty=body.querySelector('.k-empty');if(empty && empty.parentNode===body)empty.remove();
+    }
+    for(var i=group.entries.indexOf(entry)+1;i<group.entries.length && !after;i++)after=byKey[group.entries[i].key];
+    while(after && after.parentNode!==section)after=after.parentNode;
+  }
+  if(!source && top>0){
+    var view=body.getBoundingClientRect();
+    for(var k=0;k<rows.length;k++){
+      var y=rows[k].getBoundingClientRect().top;
+      if(y>=view.top && rows[k]!==old){anchor=rows[k];anchorTop=y;break;}
+    }
+  }
+  var holder=h('div');
+  if(!state.renderEntry(holder,entry))return null;
+  var node=holder.firstChild;
+  if(old){
+    old.parentNode.replaceChild(node,old);
+    var previous=state.cards.findIndex(function(c){return c.el===old;});
+    if(previous>=0)state.cards.splice(previous,1);
+  }else section.insertBefore(node,after);
+  UI.page.tab=tab;
+  decorate(node);paintProblems();
+  if(anchor && body.scrollTop===top){
+    var dy=(anchor.getBoundingClientRect().top-anchorTop)/uiScaleFactor();
+    if(Math.abs(dy)>0.5)restoreEditorScroll(body,top+dy);
+  }
+  if(!old)settingsNav();
+  return node;
+}
 function settingsMissing(e) {
   var c = e.meta, cid = e.cids[0];
   var row = h('div', {class:'setting-missing','data-setting-key':e.key,'data-component':cid || ''});
   row.appendChild(h('span',{class:'setting-missing-name',text:settingsEntryLabel(e)}));
   var star=settingsFavoriteButton(e.key);if(star)row.appendChild(star);
   row.appendChild(h('span',{class:'setting-missing-state',text:I18n.t('cadeditor.ui.settings.absent')}));
-  if (cid && c) row.appendChild(kBtn(I18n.t('cadeditor.ui.settings.add'),function () { addSetting(cid); },{icon:'plus'}));
+  if (cid && c) row.appendChild(kBtn(I18n.t('cadeditor.ui.settings.add'),function () { addSetting(cid,row); },{icon:'plus'}));
   return row;
 }
 function settingsIsMissing(e) {
@@ -484,11 +581,13 @@ function drawItemSettings(body, tab) {
     if (settingsIsMissing(e)) { section.appendChild(settingsMissing(e)); return true; }
     var direct=e.base==='potion'||e.base==='enchants';
     var inline=direct || !!SETTING_INLINE[e.base] || e.base==='lore';
-    var card;
+    var card,previous=Reg.formEnumReads,reads=Object.create(null);
+    Reg.formEnumReads=reads;
     SETTINGS_BUILD=inline || e.present || e.customized || e.modified;
     try { card=e.base==='potion' ? CARDS.potion() : makeCard(e.spec); }
-    finally { SETTINGS_BUILD=false; }
+    finally { SETTINGS_BUILD=false; Reg.formEnumReads=previous; }
     if (!card) return false;
+    card.enumReads=reads;card.settingsEntry=e;
     settingsMarkIncomplete(card);
     try { card.update(); } catch (error) { if (typeof EditorDiag !== 'undefined') EditorDiag.error('settings.card.update',error); }
     card.el.setAttribute('data-setting-key', e.key); card.el.setAttribute('data-component',e.cids.join(' '));
@@ -501,6 +600,7 @@ function drawItemSettings(body, tab) {
     if (state.reveal && e.cids.indexOf(state.reveal) >= 0) { card.el.classList.add('setting-flash'); state.target = card.el; }
     return true;
   }
+  state.renderEntry=renderEntry;
   // Build each section off the live tree. Favorites keeps its attached drag root.
   var fragment = !favoriteView && document.createDocumentFragment ? document.createDocumentFragment() : body;
   if (favoriteView && entries.length) settingsSortFavorites(body, entries, renderEntry);
