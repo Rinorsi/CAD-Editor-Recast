@@ -487,20 +487,22 @@ function settingsDenseCard(card,e){
   if(reset){var label=reset.textContent;clear(reset).appendChild(uiIcon('refresh',14));reset.setAttribute('aria-label',label);setTip(reset,label);}
   if(e.base==='lore' && reset){
     var add=card.body.querySelector('.k-add'), art=card.body.querySelector('.ia-entry');
+    var actions=h('div',{class:'lore-actions'});
+    head.insertBefore(actions,reset);
     if(add){
       var title=add.textContent;
       clear(add).appendChild(uiIcon('plus',14));setTip(add,title);add.setAttribute('aria-label',title);
-      head.insertBefore(add,reset);
+      actions.appendChild(add);
       var scroll=card.body.querySelector('.k-scrollbox');
       function placeLines(){
         if(!scroll)return;
         var single=(Ctx.get('lore')||[]).length===1;
-        if(single && scroll.parentNode!==head)head.insertBefore(scroll,add);
+        if(single && scroll.parentNode!==head)head.insertBefore(scroll,actions);
         if(!single && scroll.parentNode===head)card.body.appendChild(scroll);
       }
       card.onLoreDraw=placeLines;placeLines();
     }
-    if(art)head.insertBefore(art,reset);
+    if(art){art.setAttribute('aria-label',art.textContent);actions.appendChild(art);}
   }
   if(e.base==='name'||e.base==='lore'){
     card.el.classList.add('setting-text');

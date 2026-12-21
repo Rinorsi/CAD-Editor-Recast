@@ -35,6 +35,7 @@
 .ew .setting-nav.ed-tabs .ed-tab:not(.on) span, .ew .settings-topline > .ed-tabs .ed-tab:not(.on) span { display: inline; }
 .settings-body { padding: 4px 4px 12px; }
 .setting-section { flex: none; margin: 6px 0 4px; padding: 0 0 1px; }
+.settings-body > .setting-section:not(:first-child) { border-top:1px solid var(--ln3); padding-top:3px; }
 .setting-heading { display: flex; align-items: center; gap: 6px; padding: 5px 8px 4px; color: var(--tx2); font-size: 12px; border-bottom: 1px solid var(--ln3); }
 .setting-heading .o-ico, .setting-heading img { -mc-tint: var(--acc2); }
 .setting-section > .k-card, .setting-section > .setting-missing { border-bottom: 1px solid var(--ln); }
@@ -77,7 +78,23 @@
 .item-pages .ed-stage:not(.ent) {height:66px;}
 .item-pages .ed-name {font-size:16px;line-height:21px;}
 .item-paged .setting-card[data-setting-key="name"] .k-rdprev,.item-paged .setting-card[data-setting-key="lore"] .k-rdprev {display:none;}
-.item-paged .setting-text .k-rdbar {order:2;}
+.item-paged .setting-text .k-rdbar {order:2;margin-right:-25px;gap:1px;}
+.item-paged .setting-card.setting-text > .k-chead {align-items:flex-start;gap:4px;}
+.item-paged .setting-card.setting-text > .k-chead > .k-ctx {padding-top:4px;}
+.item-paged .setting-card.setting-text > .k-chead > .setting-star {margin:1px 2px 0 0;}
+.item-paged .setting-text .k-chead > .k-reset {margin-top:1px;}
+.item-paged .setting-text .format-tools,.item-paged .setting-text .k-lrow > .del {width:22px;height:22px;}
+.item-paged .setting-text .format-tools[aria-expanded=true] {--ico:var(--acc2);}
+.item-paged .setting-text .k-chead .k-lrow {padding:0;}
+.item-paged .setting-text .k-rdb {min-width:18px;height:19px;padding:0 2px;}
+.item-paged .setting-text .k-rdsep {margin:0 2px;}
+/* Let the second line use the space below the format, delete and list buttons. */
+.item-paged .setting-text .k-chead > .k-scrollbox {overflow:visible;}
+.item-paged .setting-text .k-chead .k-lrow .k-rdbar {margin-right:-100px;}
+.item-paged.form-small .setting-card.setting-text > .k-chead {flex-wrap:wrap;}
+.item-paged.form-small .setting-text .k-chead > .k-scrollbox {order:2;flex:0 0 100%;}
+.item-paged.form-small .setting-text .k-chead .k-lrow .k-rdbar {margin-right:-50px;}
+.item-paged.form-small .setting-text .k-chead > .k-rd .k-rdbar {margin-left:-82px;}
 .item-paged .setting-text .k-rd:not(.formatting) .k-rdbar {display:none;}
 .item-paged .setting-text .format-tools {position:absolute;right:0;top:0;}
 .item-paged .setting-text .k-rdedit {position:relative;padding-right:25px;}
@@ -109,9 +126,11 @@
 .item-paged .setting-special .k-color {flex-direction:row;align-items:center;flex-wrap:wrap;}
 .item-paged .setting-special .k-xbody .k-fxlist {gap:8px;}
 .item-paged .setting-special .k-xrow > .k-fxlist {flex-direction:row;flex-wrap:wrap;gap:6px 12px;padding:3px 6px 6px 28px;}
-.item-paged .setting-text .k-chead > .ia-entry {min-height:22px;}
-.item-paged .setting-text .k-chead > .ia-entry > span {display:none;}
-.item-paged .setting-text .k-chead > .k-add {margin-left:auto;padding:2px;}
+.item-paged .lore-actions {display:flex;align-items:center;gap:3px;flex:none;margin-left:auto;height:22px;}
+.item-paged .lore-actions .k-add,.item-paged .lore-actions .ia-entry {height:22px;min-height:22px;width:22px;padding:0;justify-content:center;}
+.item-paged .lore-actions .ia-entry > span {display:none;}
+.item-paged .lore-actions .ia-entry {margin:0;border:none;border-image:none;box-shadow:none;background:none;}
+.item-paged .lore-actions .ia-entry:hover,.item-paged .lore-actions .k-add:hover {background:var(--hi);}
 .item-paged .setting-text .k-chead > .k-scrollbox {flex:1 1 100px;min-width:75px;max-height:none;}
 .item-paged .setting-text .k-chead .k-lrow {border:0;}
 .item-paged .setting-text .k-chead .k-grip,.item-paged .setting-text .k-chead .ix,.item-paged .setting-text .k-cval {display:none;}
