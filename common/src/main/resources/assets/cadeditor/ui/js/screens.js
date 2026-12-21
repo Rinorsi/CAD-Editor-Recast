@@ -332,20 +332,20 @@ function drawTopbar(deferFit) {
   var bar = clear($('topbar')), d = Store.doc();
   if (NestedItem) bar.appendChild(kBtn(I18n.t("cadeditor.ui.screens.2bab713fde"), returnFromNestedItem, { icon: 'back', cls: 'k-nav-back', title: NestedItem.options.title }));
   var kind = kindOfItem(d.id), info = KIND_INFO[kind];
-  edTopHead(bar, { icon: itemIcon(heroItemId(d), 22), title: displayName(d), crumb: info.name, crumbTitle: d.label || '' });
+  edTopHead(bar, { icon: itemIcon(heroItemId(d), 22), title: displayName(d), crumb: info.name === displayName(d) ? "" : info.name, crumbTitle: d.label || '' });
   var un = h('div', { class: 'k-ibtn' + (Store.canUndo() ? '' : ' dis'), title: I18n.t("cadeditor.ui.screens.b3d5fe5c6e") }, [uiIcon('undo', 14)]); activate(un, function () { Store.undo(); });
   var re = h('div', { class: 'k-ibtn' + (Store.canRedo() ? '' : ' dis'), title: I18n.t("cadeditor.ui.screens.898084ca4f") }, [uiIcon('redo', 14)]); activate(re, function () { Store.redo(); });
   var hi = h('div', { class: 'k-ibtn', title: I18n.t("cadeditor.ui.screens.193a768c43") }, [uiIcon('clock', 14)]); activate(hi, function () { openAdvanced('hist'); });
   var vb = h('div', { class: 'k-ibtn', title: I18n.t("cadeditor.ui.screens.08d788da56") }, [uiIcon('chest', 14)]); activate(vb, function () { openVault(); });
   var fold = [];
   var unified = typeof OrganizedSettings !== 'undefined' && Prefs.get('experimentalSettingsLayout',true) !== false;
-  bar.appendChild(un); bar.appendChild(re); if(!unified) bar.appendChild(hi); bar.appendChild(vb);
+  bar.appendChild(un); bar.appendChild(re); bar.appendChild(hi); bar.appendChild(vb);
   var sr = h('div', { class: 'k-search', title: I18n.t("cadeditor.ui.screens.116951f118") }, [uiIcon('search', 12), h('span', { text: I18n.t("cadeditor.ui.screens.75f684e058") }), h('span', { class: 'k-kbd', text: 'Ctrl K' })]); activate(sr, openPalette);
   var ad = h('div', { class: 'k-ibtn', title: I18n.t("cadeditor.ui.screens.2d36ea135b") }, [uiIcon('code', 14)]); activate(ad, function () { openAdvanced(); });
   var th = h('div', { class: 'k-ibtn', title: I18n.t("cadeditor.ui.common.settings") }, [uiIcon('sliders', 14)]); activate(th, openSettings);
-  bar.appendChild(sr); bar.appendChild(ad); bar.appendChild(th);
+  bar.appendChild(sr); if(!unified) bar.appendChild(ad); bar.appendChild(th);
   fold.push({ el: th, label: I18n.t("cadeditor.ui.common.settings"), icon: 'sliders', rank: 2, run: openSettings }, { el: ad, label: I18n.t("cadeditor.ui.screens.d6e61888b0"), icon: 'code', rank: 3, run: function () { openAdvanced(); } }, { el: hi, label: I18n.t("cadeditor.ui.screens.193a768c43"), icon: 'clock', rank: 4, run: function () { openAdvanced('hist'); } }, { el: re, label: I18n.t("cadeditor.ui.screens.03717b6f10"), icon: 'redo', rank: 5, run: function () { Store.redo(); } }, { el: un, label: I18n.t("cadeditor.ui.screens.926a50b98e"), icon: 'undo', rank: 6, run: function () { Store.undo(); } });
-  if(unified) fold=fold.filter(function(f){return f.el!==hi;});
+  if(unified) fold=fold.filter(function(f){return f.el!==ad;});
   var n = diffDoc(d).length;
   var ap = edApplyBtn({ dirty: n || (NestedItem && NestedItem.options.commitUnchanged), count: n, label: NestedItem ? I18n.t("cadeditor.ui.eschema.778c339528") : I18n.t("cadeditor.ui.common.apply"), tip: NestedItem ? I18n.t("cadeditor.ui.screens.c13b8c8cb7") : I18n.t("cadeditor.ui.screens.aafa3e9a7c"), tipOff: I18n.t("cadeditor.ui.screens.a10fdff631"), onClick: openApply });
   bar.appendChild(ap);
@@ -1576,14 +1576,9 @@ function drawFooter() {
     f.appendChild(capability);
   }
   f.appendChild(h('div', { class: 'grow' }));
-  var historyLabel=I18n.t('cadeditor.ui.screens.d16bf8bdc5',d.hi,d.hist.length-1);
-  var historyLink;
-  if(typeof itemSectionLinks==='function' && Prefs.get('experimentalSettingsLayout',true)!==false){
-    if(UI.tab==='settings' && !weActive()) itemSectionLinks(f);
-    historyLink=h('span',{class:'it item-history'},[uiIcon('clock',12),historyLabel]);
-    activate(historyLink,function(){openAdvanced('hist');});
-  } else historyLink=h('span',{class:'it',text:historyLabel});
-  f.appendChild(historyLink);
+  if(typeof OrganizedSettings==='undefined' || !Prefs.get('experimentalSettingsLayout',true)) {
+    f.appendChild(h('span',{class:'it',text:I18n.t('cadeditor.ui.screens.d16bf8bdc5',d.hi,d.hist.length-1)}));
+  }
 }
 function applyToGame() {
   if (itemRawBlocked()) { toast(I18n.t("cadeditor.ui.screens.1ac8498557"), 'warn'); return; }

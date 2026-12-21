@@ -119,6 +119,7 @@ CARDS.lore = function () {
       list.appendChild(row);
     });
     if (!lines.length) list.appendChild(xEmpty(I18n.t("cadeditor.ui.cards1.b6b9d30be0")));
+    if (card.onLoreDraw) card.onLoreDraw();
   }
   kSortable(list, { onMove: function (from, to) { var x = lines.splice(from, 1)[0]; lines.splice(to, 0, x); commit(); draw(); } });
   var add = xAdd(I18n.t("cadeditor.ui.cards1.754ae9e271"));

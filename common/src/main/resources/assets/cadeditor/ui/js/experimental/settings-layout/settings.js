@@ -205,6 +205,18 @@ function itemSettingsToolbar() {
     drawFooter();
   });
   header.insertBefore(filters.el,bar);
+  var jump=h('div',{class:'setting-locate',role:'button',title:I18n.t('cadeditor.ui.settings.locate')},[
+    uiIcon('list',16),h('span',{text:I18n.t('cadeditor.ui.settings.locate')}),uiIcon('down',8)]);
+  activate(jump,function(){
+    var rect=jump.getBoundingClientRect();
+    var items=state.sections.map(function(section){
+      return {label:section.label,run:function(){if(inDocument(section.el))settingsJump(section.el);}};
+    });
+    if(items.length)items.push({sep:true});
+    items.push({label:I18n.t('cadeditor.ui.screens.d6e61888b0'),icon:'code',run:function(){openAdvanced();}});
+    kMenu(rect.left,rect.bottom+2,items);
+  });
+  header.insertBefore(jump,bar);
   header.appendChild(kBtn(I18n.t('cadeditor.ui.settings.add'),openAddSetting,{icon:'plus',cls:'item-add',title:I18n.t('cadeditor.ui.settings.add')}));
 }
 function settingsToolbar(item) {
@@ -286,12 +298,17 @@ function settingsSortFavorites(body, entries, renderEntry) {
 // Each component stays in its own section, with no duplicate quick-edit model.
 function itemSectionGroups(entries) {
   var groups=SETTING_GROUPS.slice();
-  groups.splice(3,0,{id:'ench',key:'cadeditor.ui.cards1.5cfebda177',icon:'enchant'});
+  groups[0]={id:'look',key:'cadeditor.ui.settings.general'};
+  groups[1]={id:'combat',key:'cadeditor.ui.settings.combat_durability'};
+  groups.splice(2,0,{id:'ench',key:'cadeditor.ui.cards1.5cfebda177',icon:'enchant'});
+  groups.splice(3,0,{id:'attributes',key:'cadeditor.ui.settings.combat'});
   groups.splice(1,0,{id:'effects',key:'cadeditor.ui.picker.86a00cf742',icon:'flask'});
   groups.push({id:'extra-look',key:'cadeditor.ui.settings.appearance_extra',icon:'eye'});
   function sectionOf(e){
     if(e.base==='enchants'||e.base==='enchantable')return 'ench';
     if(e.base==='potion')return 'effects';
+    if(['maxDamage','unbreakable','damage'].indexOf(e.base)>=0)return 'combat';
+    if(e.group==='combat' && !SETTING_ATTRS[e.base])return 'attributes';
     if(e.group==='look' && ['name','lore','rarity','glint','dye','trim'].indexOf(e.base)<0)return 'extra-look';
     return e.group;
   }
@@ -299,19 +316,6 @@ function itemSectionGroups(entries) {
     return {id:g.id,key:g.id==='dura'?'cadeditor.ui.pages.5ad0c596f2':g.key,icon:g.icon,
       entries:entries.filter(function(e){return sectionOf(e)===g.id;})};
   }).filter(function(g){return g.entries.length;});
-}
-function itemSectionLinks(footer){
-  var state=settingsState();
-  if(!state.sections.length || state.filter==='favorites')return;
-  var links=h('div',{class:'item-links'});
-  var labels={look:'cadeditor.ui.eschema.86a63f23a0',combat:'cadeditor.ui.pages.a642a31e11',
-    'extra-look':'cadeditor.ui.detail.d2909f1647',use:'cadeditor.ui.vault.use',data:'cadeditor.ui.detail.d2909f1647'};
-  state.sections.forEach(function(s){
-    var link=h('span',{class:'item-link',title:s.label,text:labels[s.id]?I18n.t(labels[s.id]):s.label});
-    activate(link,function(){if(inDocument(s.el))settingsJump(s.el);});
-    links.appendChild(link);
-  });
-  edTabsScroll(links);footer.appendChild(links);
 }
 function settingsDenseCard(card,e){
   var head=card.el.querySelector('.k-chead');if(!head)return;
@@ -324,7 +328,19 @@ function settingsDenseCard(card,e){
   if(slot && sprites[e.base])clear(slot).appendChild(itemIcon(sprites[e.base],16));
   if(e.base==='lore' && reset){
     var add=card.body.querySelector('.k-add'), art=card.body.querySelector('.ia-entry');
-    if(add)head.insertBefore(add,reset);
+    if(add){
+      var title=add.textContent;
+      clear(add).appendChild(uiIcon('plus',14));setTip(add,title);add.setAttribute('aria-label',title);
+      head.insertBefore(add,reset);
+      var scroll=card.body.querySelector('.k-scrollbox');
+      function placeLines(){
+        if(!scroll)return;
+        var single=(Ctx.get('lore')||[]).length===1;
+        if(single && scroll.parentNode!==head)head.insertBefore(scroll,add);
+        if(!single && scroll.parentNode===head)card.body.appendChild(scroll);
+      }
+      card.onLoreDraw=placeLines;placeLines();
+    }
     if(art)head.insertBefore(art,reset);
   }
   if(e.base==='name'||e.base==='lore'){
@@ -332,6 +348,7 @@ function settingsDenseCard(card,e){
     var rich=card.body.querySelector('.k-rd.single');
     if(e.base==='name' && rich && reset)head.insertBefore(rich,reset);
   }
+  if((e.base==='rarity'||e.base==='glint') && reset)head.appendChild(reset);
   if(!SETTING_ATTRS[e.base] && e.base!=='maxDamage' && e.base!=='damage' && e.base!=='enchantable')return;
   var number=card.body.querySelector('.k-num');if(!number || !reset)return;
   card.el.classList.add('setting-number');
@@ -398,8 +415,26 @@ function drawItemSettings(body, tab) {
   if (favoriteView && entries.length) settingsSortFavorites(body, entries, renderEntry);
   if(!favoriteView)itemSectionGroups(entries).forEach(function(g){
     var section=settingsSection(fragment,g.id,I18n.t(g.key),g.icon);
+    var heading=section.firstChild;
+    heading.appendChild(h('div',{class:'form-rule'}));
     if(g.id==='ench'||g.id==='effects')section.classList.add('setting-special');
     g.entries.forEach(function(e){renderEntry(section,e);});
+    if(g.id==='look'){
+      var rarity,glint;
+      Array.prototype.forEach.call(section.children,function(row){
+        var key=row.getAttribute('data-setting-key');
+        if(key==='rarity')rarity=row;
+        if(key==='glint')glint=row;
+      });
+      if(rarity && glint){
+        var pair=h('div',{class:'setting-pair'});
+        section.insertBefore(pair,rarity);pair.appendChild(rarity);pair.appendChild(glint);
+      }
+    }
+    if(g.id==='ench'){
+      var buttons=section.querySelectorAll('.k-addbig');
+      if(buttons.length===1)heading.appendChild(buttons[0]);
+    }
   });
   if (fragment !== body) body.appendChild(fragment);
   if (!state.sections.length) body.appendChild(xEmpty(I18n.t(favoriteView && !state.query ? 'cadeditor.ui.settings.favorites_empty' : 'cadeditor.ui.settings.empty')));
