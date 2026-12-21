@@ -356,6 +356,7 @@ CARDS.stack = function () {
 /* ==================== 附魔 ====================
    上半：已选清单（可拖拽排序、限高滚动、右键菜单、等级可输入任意数）；下半：可展开的目录（搜索 + 适用筛选 + 自定义 ID）。 */
 CARDS.enchants = function (cid) {
+  var paged = typeof SETTINGS_BUILD !== 'undefined' && SETTINGS_BUILD;
   var stored = cid === 'stored_enchantments';
   var card = kCard({ id: cid, icon: itemIcon('enchanted_book', 18), title: stored ? I18n.t("cadeditor.ui.cards1.6295c517fd") : I18n.t("cadeditor.ui.cards1.5cfebda177"), desc: stored ? I18n.t("cadeditor.ui.cards1.b457ba9e68") : I18n.t("cadeditor.ui.cards1.328529590f"), comps: [cid], span: 2,
     value: function () { var m = Ctx.get(cid); var n = m ? Object.keys(m).length : 0; return n ? I18n.t("cadeditor.ui.cards1.a88dddda1c", (n)) : ''; },
@@ -381,6 +382,11 @@ CARDS.enchants = function (cid) {
     var rom = h('span', { class: 'rom' });
     var rm = h('div', { class: 'k-mini del', text: '×', title: I18n.t("cadeditor.ui.cards1.aa490c34d9") }); activate(rm, function () { delete map[k]; commit(); drawSel(); drawCat(); });
     var row = h('div', { class: 'k-enrow k-srow' }, [kGrip(), h('div', { class: 'ic' }, [itemIcon(ENCH_ICON[id] || 'enchanted_book', 22)]), h('div', { class: 'tx' }, [h('div', { class: 'z', text: rg ? rg.name : (e ? e.name : id) }), meta]), rom, num.el, rm]);
+    if(paged && e && e.max!==null){
+      row.insertBefore(kBtn(I18n.t('cadeditor.ui.settings.max_level'),function(){
+        if(map[k]!==e.max){map[k]=e.max;commit();drawSel();}
+      },{title:I18n.t('cadeditor.ui.cards1.3386674c96',e.max)}),rm);
+    }
     paintMeta();
     onContext(row, function () {
       var keys = Object.keys(map), idx = keys.indexOf(k);

@@ -27,6 +27,19 @@ function kEffectList(getList, setList, o) {
       var lvl = (fx.amplifier || 0) + 1, dur = fx.duration === undefined ? (full ? 0 : 160) : fx.duration;
       var row = xRow({ grip: true, chevron: true, icon: effectIcon(id, 22), title: (info ? info.name : id) + (full && lvl > 1 ? ' ' + levelText(lvl) : ''), sub: (info ? info.kind : I18n.t("cadeditor.ui.cards3.8df52353a9")) + ' · ' + fmtDur(dur), onDelete: function () { arr.splice(i, 1); setList(arr); openIdx = -1; draw(); }, open: isOpen, onHead: function () { openIdx = isOpen ? -1 : i; draw(); } });
       var head = row.firstChild;
+      // The inline potion list keeps its full editor for presets, flags and tick precision.
+      if (o.quick && !isOpen) {
+        var remove = head.querySelector('.del') || head.lastChild;
+        head.classList.add('setting-quick-effect');
+        var quickLevel = kNumber(lvl,{min:1,max:256,step:1,noSlider:true,onChange:function(n){
+          arr[i].amplifier=n-1;setList(arr);
+          head.querySelector('.z').textContent=(info?info.name:id)+(n>1?' '+levelText(n):'');
+        }}).el;
+        setTip(quickLevel,I18n.t('cadeditor.ui.cards3.3b072f39a6'));
+        head.insertBefore(quickLevel,remove);
+        var clock = kBtn(fmtDur(dur),function(){openIdx=i;draw();},{title:I18n.t('cadeditor.ui.cards3.cc758c3337')});
+        clock.classList.add('setting-clock');head.insertBefore(clock,remove);
+      }
       if (isOpen) {
         var body = h('div', { class: 'k-xbody' });
         if (full) {
@@ -258,7 +271,7 @@ CARDS.potion = function () {
   card.body.appendChild(fieldRow(I18n.t("cadeditor.ui.cards3.cc05a1373c"), psel.el));
   var col = kColor(typeof v.custom_color === 'number' ? v.custom_color : null, function (c) { put(function (o) { if (c === null) delete o.custom_color; else o.custom_color = c; }); }, { allowNone: true });
   card.body.appendChild(fieldRow(I18n.t("cadeditor.ui.cards3.a6bbde2603"), col.el, I18n.t("cadeditor.ui.cards3.ee0a02cf9f")));
-  var fx = kEffectList(function () { return potionObj().custom_effects || []; }, function (l) { put(function (o) { o.custom_effects = l; }); }, { empty: I18n.t("cadeditor.ui.cards3.772f4f18b0") });
+  var fx = kEffectList(function () { return potionObj().custom_effects || []; }, function (l) { put(function (o) { o.custom_effects = l; }); }, { quick: typeof SETTINGS_BUILD !== 'undefined' && SETTINGS_BUILD, empty: I18n.t("cadeditor.ui.cards3.772f4f18b0") });
   card.body.appendChild(fieldRow(I18n.t("cadeditor.ui.cards3.9a71571acf"), fx.el, I18n.t("cadeditor.ui.cards3.0c3a3be882")));
   card.live.push(function () { var o = potionObj(); psel.set(o.potion ? Reg.full(o.potion) : ''); });
   return card;

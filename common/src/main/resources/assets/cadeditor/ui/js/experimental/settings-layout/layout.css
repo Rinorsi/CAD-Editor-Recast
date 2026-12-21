@@ -71,6 +71,93 @@
 .setting-inline.presets-open .setting-preset-toggle { color: var(--tx); }
 .setting-inline .k-effect { margin: 3px 0 0; padding: 0 6px; }
 .setting-more { display: flex; justify-content: center; padding: 8px 0 4px; }
+/* Paged item settings share the existing toolbar, preview and status bar. */
+.item-pages .setting-navrow { flex-wrap:nowrap;align-items:center; }
+.item-pages .setting-navrow > .page-strip { flex:1 1 0;gap:2px; }
+.setting-page { flex:1 0 auto;display:flex;align-items:center;justify-content:center;height:27px;padding:0 5px;white-space:nowrap;color:var(--tx2);border-bottom:2px solid transparent;cursor:pointer; }
+.setting-page:hover { background:var(--hi);color:var(--tx); }
+.setting-page.on { color:var(--acc2);background:color-mix(in srgb,var(--acc) 14%,transparent);border-bottom-color:var(--acc2); }
+.item-paged.settings-body { padding:6px 8px; }
+.item-paged .setting-section { margin:0 0 6px; background:var(--s1); }
+.item-paged .setting-heading { min-height:24px;padding:2px 7px;background:var(--s3);color:var(--tx);border-top:1px solid var(--ln3);border-bottom:1px solid var(--ln2); }
+.item-paged .setting-card:nth-child(odd) { background:var(--well); }
+.item-paged .setting-card > .k-chead { min-height:29px; padding:3px 7px; gap:6px; }
+.item-paged .setting-number > .k-chead {padding-bottom:2px;}
+.item-paged .setting-number.setting-inline > .k-cbody {padding-bottom:0;margin-bottom:0;}
+.item-paged .setting-number .k-cbody {border-left:0;}
+.item-paged .setting-special .setting-card > .k-chead {background:var(--s3);}
+.item-paged .setting-special > .setting-heading {display:none;}
+.item-paged .setting-special .setting-clock {width:63px;flex:none;}
+.item-paged .setting-special .setting-quick-effect .s {display:none;}
+.item-paged .setting-special .k-xhead {gap:4px;}
+.item-paged .setting-special .k-effects > .k-scrollbox {max-height:none;}
+.item-paged .setting-special .k-xhead > .k-num {flex:none;width:112px;}
+.item-paged .setting-special .k-xhead > .tx {min-width:55px;}
+.item-paged .setting-special .k-color {flex-direction:row;align-items:center;flex-wrap:wrap;}
+.item-paged .setting-special .k-xbody .k-fxlist {gap:8px;}
+.item-paged .setting-special .k-xhead .k-numrow {gap:0;}
+.item-paged .setting-card > .k-chead .k-cdesc {display:none;}
+.item-paged .setting-card > .k-chead .k-ctitle {text-overflow:ellipsis;overflow:hidden;}
+.item-paged .setting-card > .k-chead .k-cico { width:19px;height:20px;background:none;border:0; }
+.item-paged .setting-card > .k-chead .k-badge { width:5px;height:5px;font-size:0;padding:0;vertical-align:middle; }
+.item-paged .setting-card > .k-chead .k-reset { height:20px;width:20px;padding:1px;background:none;border:0;--ico:var(--tx2); }
+.item-paged .setting-card > .k-chead .k-reset:hover {background:var(--hi);--ico:var(--tx);}
+.item-paged .setting-number > .k-chead .k-ctx {flex:0 0 80px;}
+.item-paged .setting-number > .k-chead .k-cval {display:none;}
+.item-paged .setting-number > .k-chead .k-num {flex:1 1 0;min-width:112px;}
+.item-paged .setting-number .k-numrow { gap:5px; }
+.item-paged .setting-number .k-numrow .k-slider {flex:1 1 52px;}
+.item-paged .setting-number .k-numin.big {height:22px;}
+.item-paged .setting-card.setting-inline > .k-cbody { padding:0 7px 4px 32px; margin:0; }
+.item-paged .setting-number .k-effect { margin:0;padding:0;background:none;border:0; }
+.item-paged .setting-number .setting-hint:not(.warn):not(.bad):not(.info) {display:none;}
+.item-paged .setting-number .k-hearts {margin:0;}
+.item-paged .setting-shortcut {display:flex;gap:4px;align-items:center;color:var(--acc2);cursor:pointer;}
+.item-paged .setting-shortcut:hover {color:var(--tx);}
+.setting-navrow .page-filter {display:none;}
+.item-pages .setting-page {padding:0 3px;}
+.item-paged .setting-card[data-setting-key="potion"] > .k-cbody,
+.item-paged .setting-card[data-setting-key="enchants:enchantments"] > .k-cbody {padding:0 7px 5px;}
+.item-paged .setting-card[data-setting-key="potion"] .k-fld > .lb .k-sub {display:none;}
+.item-paged .setting-card[data-setting-key="potion"] .k-fld {margin:2px 0;}
+.item-paged .setting-card.setting-inline > .k-cbody:empty {display:none;}
+.item-paged .setting-card .k-enrow {padding:3px;}
+.item-paged .setting-card .k-enrow .k-numrow {gap:3px;}
+.item-paged .setting-card .k-enrow .k-stepper .k-numin {height:22px;}
+@media (max-width:560px) {
+  .item-pages .settings-topline > .setting-tools-row {flex:1 1 80px;flex-wrap:nowrap;}
+  .item-pages .settings-topline > .ed-tabs .ed-tab {padding:0 3px;}
+  .item-pages .settings-topline .ed-tab .o-ico {display:none;}
+  .item-pages .setting-tools-row > .k-sbox {min-width:36px;}
+  .item-pages .setting-page {padding:0 3px;}
+  .item-pages .ed-hero {width:var(--hw,120px);padding:5px;max-width:30%;}
+  .item-pages .setting-navrow > .page-strip {gap:0;}
+  .item-pages .setting-page {padding:0 2px;}
+  .item-paged .setting-special .rs-field {flex-wrap:wrap;}
+  .item-paged .setting-special .rs-txt {flex:1 0 100%;}
+  .item-pages .setting-special .k-xhead {flex-wrap:wrap;}
+  .item-pages .setting-special .k-xhead .k-num {order:2;}
+  .item-pages .setting-special .setting-clock {order:3;}
+  .item-pages .setting-navrow .k-seg {display:none;}
+  .item-pages .setting-navrow .page-filter {display:flex;flex:none;padding:0 3px;min-width:0;}
+  .item-pages .setting-navrow {padding:0 3px;gap:3px;}
+  .item-pages .setting-tools-row > .k-btn > span {display:none;}
+  .item-pages .setting-tools-row > .k-btn {padding:0 3px;}
+  .item-pages .ed-name {font-size:16px;line-height:20px;}
+  .item-paged .setting-number .k-numrow {flex-wrap:wrap;}
+  .item-paged .setting-number .k-numrow .k-slider {flex-basis:42px;}
+  .item-pages .setting-navrow .k-segi {padding:0 3px;}
+  .item-paged.settings-body {padding:3px 4px;}
+  .item-paged .setting-card > .k-chead {padding:3px;gap:4px;flex-wrap:wrap;}
+  .item-paged .setting-number > .k-chead .k-ctx {flex-basis:62px;}
+  .item-paged .setting-heading {min-height:20px;}
+  .item-paged .setting-card.setting-inline > .k-cbody {padding-left:6px;}
+}
+@media (max-height:300px) {
+  .item-paged .setting-section {margin:0 0 3px;}
+  .item-paged .setting-heading {min-height:19px;padding:1px 5px;}
+  .item-paged .setting-card > .k-chead {min-height:26px;padding:2px 3px;}
+}
 @media (max-width: 560px) {
   .setting-card.setting-inline > .k-cbody { padding-left: 6px; }
 }
