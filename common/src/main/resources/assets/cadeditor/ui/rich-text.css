@@ -31,6 +31,8 @@
 .cp-sw .k-sw.cp-semi { opacity: 0.6; }
 .cp-lbl { margin-right: 2px; }
 .cp-grad { display: flex; flex-direction: column; gap: 4px; }
+.cp-grad .cp-numw { flex: none; }
+.cp-grad .cp-numw > span { flex: none; white-space: nowrap; }
 .cp-gbar { position: relative; height: 16px; margin: 0 5px; cursor: copy; border: 1px solid #000; background: repeating-linear-gradient(45deg, #9a9a9a 0 3px, #d0d0d0 3px 6px); }
 .cp-gfill { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .cp-stop { position: absolute; top: 9px; width: 8px; height: 10px; margin-left: -5px; cursor: ew-resize; border: 1px solid #000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6); }

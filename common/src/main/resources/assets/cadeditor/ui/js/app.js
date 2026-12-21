@@ -69,6 +69,8 @@ var EditorRegistryRefresh = (function () {
     clearTimeout(timer);
     timer = setTimeout(function () {
       if (paused || !dirty) return;
+      // Recreating the item page would detach a live picker from its anchor.
+      if (typeof KPop !== 'undefined' && KPop.el) { schedule(); return; }
       var pending = kinds; kinds = []; timer = null; dirty = false;
       try { redrawRegistryPage(pending); }
       catch (e) { EditorDiag.error('registry.redraw', e); }

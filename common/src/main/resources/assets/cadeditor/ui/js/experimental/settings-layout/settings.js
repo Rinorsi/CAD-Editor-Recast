@@ -424,7 +424,7 @@ function drawItemSettings(body, tab) {
   if (!state.sections.length) body.appendChild(xEmpty(I18n.t(favoriteView && !state.query ? 'cadeditor.ui.settings.favorites_empty' : 'cadeditor.ui.settings.empty')));
   if (hidden && !paged) body.appendChild(h('div',{class:'setting-more'},[kBtn(I18n.t('cadeditor.ui.settings.add') + ' · ' + hidden,openAddSetting,{icon:'plus'})]));
   settingsNav();
-  body.scrollTop = state.query ? 0 : (state.offsets[scrollKey]||0);
+  restoreEditorScroll(body, state.query ? 0 : (state.offsets[scrollKey]||0));
   if (state.target) { var target = state.target; state.target = null; setTimeout(function () { if (target.parentNode) settingsJump(target,body); },0); }
   state.reveal = null;
   if (!body._settingScroll) { body._settingScroll = true; body.addEventListener('scroll',settingsUpdateLocation); }

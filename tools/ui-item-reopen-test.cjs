@@ -20,6 +20,22 @@ function item() {
 }
 
 {
+  const { c, timers } = item();
+  const redraws=[];
+  c.redrawRegistryPage=kinds=>redraws.push(Array.from(kinds));
+  c.KPop.el=c.h('div');
+  c.EditorRegistryRefresh.receive('item_meta');
+  timers.pop().fn();
+  assert.equal(redraws.length,0,'do not remove an open picker anchor');
+  c.KPop.el=null;
+  timers.pop().fn();
+  assert.deepEqual(redraws,[['item_meta']],'flush the deferred registry change after the popup closes');
+  const scroller={scrollTo(opts){assert.equal(opts.behavior,'instant');this.scrollTop=opts.top;}};
+  c.restoreEditorScroll(scroller,93);
+  assert.equal(scroller.scrollTop,93);
+}
+
+{
   const { c, timers, sent } = item();
   const body = c.$('edbody');
   const model = c.$('hero').querySelector('.ed-stage');

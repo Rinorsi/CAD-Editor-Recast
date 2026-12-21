@@ -701,6 +701,11 @@ function kColorPicker(o) {
     /* 点空白处加一个停靠点（颜色取该处的渐变色） */
     bar.addEventListener('mousedown', function (e) {
       if (e.target !== bar && e.target !== fill) return;
+      if (e.button !== undefined && e.button !== 0) return;
+      // paintAll replaces the hit element. Don't let the document's outside-click
+      // handler see a detached gradient bar and dismiss the whole picker.
+      e.preventDefault();
+      e.stopPropagation();
       if (l.stops.length >= CP.MAX_STOPS) {
         toast(I18n.t('cadeditor.ui.colorpicker.max_stops', CP.MAX_STOPS), 'info', 'cp-stops');
         return;
@@ -713,7 +718,7 @@ function kColorPicker(o) {
       CP.sortStops(l.stops);
       st.sel[st.active] = l.stops.indexOf(ns);
       touch();
-      paintAll();
+      paintAll(true);
     });
     gradBox.appendChild(bar);
     var posIn = h('input', { class: 'k-input cp-num', type: 'text', spellcheck: 'false', maxlength: '3' });

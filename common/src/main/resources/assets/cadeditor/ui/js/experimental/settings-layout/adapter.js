@@ -58,11 +58,11 @@ var OrganizedSettings = (function (global) {
     advCmd(body);
     if (!footerWillDraw) drawFooter();
 
-    body.scrollTop = UI.bodyScroll[tab.id] || 0; return;
+    restoreEditorScroll(body, UI.bodyScroll[tab.id] || 0); return;
   }
   $('edtools').classList.remove('code-tools');
   $('edtools').classList.remove('settings-tools'); body.classList.remove('settings-body');
-  if (tab.id === 'settings') { settingsToolbar(true); drawItemSettings(body, tab); body.scrollTop = UI.bodyScroll[tab.id] || 0; if (!footerWillDraw) drawFooter(); return; }
+  if (tab.id === 'settings') { settingsToolbar(true); drawItemSettings(body, tab); restoreEditorScroll(body, UI.bodyScroll[tab.id] || 0); if (!footerWillDraw) drawFooter(); return; }
 
   var items = buildTabCards(kind, tab), cards = items.filter(function (c) { return !c.marker; });
   UI.page = { tab: tab, cards: cards };
@@ -76,7 +76,7 @@ var OrganizedSettings = (function (global) {
     list.appendChild(c.el);
   });
   if (!cards.length) body.appendChild(emptyMore());
-  body.scrollTop = UI.bodyScroll[tab.id] || 0;
+  restoreEditorScroll(body, UI.bodyScroll[tab.id] || 0);
   crumbBind(body, tab); setTimeout(updateCrumb, 0);
   paintProblems();
   decorate();

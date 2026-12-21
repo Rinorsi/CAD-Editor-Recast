@@ -314,8 +314,21 @@ function hostAccepts(value) {
   eq(plain(result), { text: null });
   // 打开即渐变：没动过也算一次渐变应用
   const g = c.kColorPicker({ layers: ['text', 'shadow'], mode: 'gradient', onApply: (r) => (result = r) });
+  const pressBar = (button, clientX) => {
+    const bar = g.el.querySelector('.cp-gbar'), target = bar.querySelector('.cp-gfill');
+    let stopped = false;
+    bar.fire('mousedown', {button, target, clientX, stopPropagation(){ stopped = true; }});
+    return stopped;
+  };
+  assert.equal(pressBar(2, 100), false);
+  assert.equal(g.value().text.stops.length, 2);
+  assert.equal(pressBar(0, 200), true, 'detached bar must not reach the document outside-click handler');
+  assert.equal(g.value().text.stops[1].p, 0.5);
+  assert.equal(g.el.querySelectorAll('.cp-stop').length, 3);
+  for (let i=0;i<CP.MAX_STOPS;i++) pressBar(0, 10+i*10);
+  assert.equal(g.value().text.stops.length, CP.MAX_STOPS);
   g.el.querySelector('.cp-foot').querySelector('.k-btn.pri').click();
-  assert.equal(result.text.stops.length, 2);
+  assert.equal(result.text.stops.length, CP.MAX_STOPS);
   assert.equal(result.shadow, undefined);
 }
 console.log(

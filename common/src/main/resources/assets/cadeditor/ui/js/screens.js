@@ -763,6 +763,12 @@ function updateCrumb() {
     host.appendChild(sp);
   });
 }
+// Rebuilding temporarily leaves an empty scroller. Restore its position in the
+// same layout pass instead of animating from the clamped zero offset.
+function restoreEditorScroll(body, top) {
+  if (typeof body.scrollTo === 'function') body.scrollTo({ top: top, behavior: 'instant' });
+  else body.scrollTop = top;
+}
 function rememberItemScroll(body) {
   if (body && body._itemDoc === Store.doc() && body._itemTab) UI.bodyScroll[body._itemTab] = body.scrollTop;
 }
@@ -783,7 +789,7 @@ function drawTabBody() {
     UI.page = { tab:tab, cards:[] }; clear($('edtools')); $('edtools').classList.add('code-tools');
     advCmd(body);
     drawFooter();
-    body.scrollTop = UI.bodyScroll[tab.id] || 0; return;
+    restoreEditorScroll(body, UI.bodyScroll[tab.id] || 0); return;
   }
   $('edtools').classList.remove('code-tools');
   var items = buildTabCards(kind, tab), cards = items.filter(function (c) { return !c.marker; });
@@ -798,7 +804,7 @@ function drawTabBody() {
     list.appendChild(c.el);
   });
   if (!cards.length) body.appendChild(emptyMore());
-  body.scrollTop = UI.bodyScroll[tab.id] || 0;
+  restoreEditorScroll(body, UI.bodyScroll[tab.id] || 0);
   crumbBind(body, tab); setTimeout(updateCrumb, 0);
   paintProblems();
   decorate();
