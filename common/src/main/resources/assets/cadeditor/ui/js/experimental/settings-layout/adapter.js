@@ -62,7 +62,7 @@ var OrganizedSettings = (function (global) {
   }
   $('edtools').classList.remove('code-tools');
   $('edtools').classList.remove('settings-tools'); body.classList.remove('settings-body');
-  if (tab.id === 'settings') { settingsToolbar(true); drawItemSettings(body, tab); restoreEditorScroll(body, UI.bodyScroll[tab.id] || 0); if (!footerWillDraw) drawFooter(); return; }
+  if (tab.id === 'settings') { settingsToolbar(true); drawItemSettings(body, tab); if (!footerWillDraw) drawFooter(); return; }
 
   var items = buildTabCards(kind, tab), cards = items.filter(function (c) { return !c.marker; });
   UI.page = { tab: tab, cards: cards };

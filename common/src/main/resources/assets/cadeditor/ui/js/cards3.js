@@ -51,13 +51,14 @@ function kEffectList(getList, setList, o) {
         var infTg = kToggle(inf, function (on) { arr[i].duration = on ? -1 : 600; setList(arr); draw(); }, I18n.t("cadeditor.ui.cards3.fe39c74ab5"));
         if (!inf) body.appendChild(fieldRow(I18n.t("cadeditor.ui.cards3.cc758c3337"), secs.el, I18n.t("cadeditor.ui.cards3.7590d68e6e")));
         body.appendChild(h('div', { class: 'k-fxlist' }, [infTg.el]));
-        if (full) {
-          var t1 = kToggle(fx.show_particles !== false, function (on) { arr[i].show_particles = on; setList(arr); }, I18n.t("cadeditor.ui.cards3.0f09d514f4"));
-          var t2 = kToggle(fx.show_icon !== false && (fx.show_icon === undefined ? fx.show_particles !== false : fx.show_icon), function (on) { arr[i].show_icon = on; setList(arr); }, I18n.t("cadeditor.ui.cards3.eb5dfa5d0f"));
-          var t3 = kToggle(!!fx.ambient, function (on) { arr[i].ambient = on; setList(arr); }, I18n.t("cadeditor.ui.cards3.8a22127db6"));
-          body.appendChild(h('div', { class: 'k-fxlist' }, [t1.el, t2.el, t3.el]));
-        }
         row.appendChild(body);
+      }
+      if (full && (isOpen || o.quick)) {
+        var controls=isOpen?body:row;
+        var t1 = kToggle(fx.show_particles !== false, function (on) { arr[i].show_particles = on; setList(arr); }, I18n.t("cadeditor.ui.cards3.0f09d514f4"));
+        var t2 = kToggle(fx.show_icon !== false && (fx.show_icon === undefined ? fx.show_particles !== false : fx.show_icon), function (on) { arr[i].show_icon = on; setList(arr); }, I18n.t("cadeditor.ui.cards3.eb5dfa5d0f"));
+        var t3 = kToggle(!!fx.ambient, function (on) { arr[i].ambient = on; setList(arr); }, I18n.t("cadeditor.ui.cards3.8a22127db6"));
+        controls.appendChild(h('div', { class: 'k-fxlist' }, [t1.el, t2.el, t3.el]));
       }
       onContext(row, function () { return [{ label: I18n.t("cadeditor.ui.common.copy"), icon: 'copy', run: function () { arr.splice(i + 1, 0, clone(fx)); setList(arr); draw(); } }, { sep: 1 }, { label: I18n.t("cadeditor.ui.common.delete"), icon: 'trash', danger: 1, run: function () { arr.splice(i, 1); setList(arr); draw(); } }]; });
       list.appendChild(row);

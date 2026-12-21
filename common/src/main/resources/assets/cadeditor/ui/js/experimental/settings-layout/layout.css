@@ -71,12 +71,35 @@
 .setting-inline.presets-open .setting-preset-toggle { color: var(--tx); }
 .setting-inline .k-effect { margin: 3px 0 0; padding: 0 6px; }
 .setting-more { display: flex; justify-content: center; padding: 8px 0 4px; }
-/* Paged item settings share the existing toolbar, preview and status bar. */
-.item-pages .setting-navrow { flex-wrap:nowrap;align-items:center; }
-.item-pages .setting-navrow > .page-strip { flex:1 1 0;gap:2px; }
-.setting-page { flex:1 0 auto;display:flex;align-items:center;justify-content:center;height:27px;padding:0 5px;white-space:nowrap;color:var(--tx2);border-bottom:2px solid transparent;cursor:pointer; }
-.setting-page:hover { background:var(--hi);color:var(--tx); }
-.setting-page.on { color:var(--acc2);background:color-mix(in srgb,var(--acc) 14%,transparent);border-bottom-color:var(--acc2); }
+/* Keep all item filters and the content/data routes on one row. */
+.settings-topline.item-filter-bar {height:30px;flex-wrap:nowrap;gap:5px;padding:0 7px;background:var(--well);border-bottom:1px solid var(--ln2);}
+.item-filter-bar #edtab-settings,.item-filter-bar .ed-ind {display:none;}
+.item-filter-bar > .ed-tabs {flex:1 1 0;min-width:0;justify-content:flex-end;height:29px;}
+.item-filter-bar > .ed-tabs .ed-tab {border:none;border-image:none;background:none;color:var(--tx2);}
+.item-filter-bar > .ed-tabs .ed-tab:hover {background:var(--hi);color:var(--tx);}
+.item-filter-bar > .k-seg {flex:none;background:none;border:0;box-shadow:none;padding:0;}
+.item-filter-bar > .k-seg .k-segi {height:29px;padding:0 10px;color:var(--tx2);border-bottom:2px solid transparent;}
+.item-filter-bar > .k-seg .k-segi.on {background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc2);border-bottom-color:var(--acc2);}
+.item-filter-bar .item-add {min-height:22px;}
+.ef .item-links {display:flex;align-items:center;min-width:0;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;}
+.item-link,.ef .item-history {color:var(--tx2);cursor:pointer;flex:none;white-space:nowrap;}
+.item-link:hover,.ef .item-history:hover {color:var(--acc2);}
+.ef .item-history {gap:4px;display:flex;align-items:center;}
+.item-paged .setting-card[data-setting-key="name"] .k-rdprev,.item-paged .setting-card[data-setting-key="lore"] .k-rdprev {display:none;}
+.item-paged .setting-text .k-rdbar {order:2;}
+.item-paged .setting-text .k-rd:not(.formatting) .k-rdbar {display:none;}
+.item-paged .setting-text .format-tools {position:absolute;right:0;top:0;}
+.item-paged .setting-text .k-rdedit {position:relative;padding-right:25px;}
+.item-paged .setting-card.setting-text > .k-chead .k-ctx {flex:0 0 80px;}
+.item-paged .setting-text .k-rd {flex:1;min-width:0;}
+@media(max-width:560px){
+  .settings-topline.item-filter-bar {padding:0 3px;gap:2px;}
+  .item-filter-bar > .k-seg .k-segi {padding:0 4px;}
+  .item-filter-bar > .ed-tabs .ed-tab {padding:0 3px;}
+  .item-filter-bar > .ed-tabs .ed-tab .o-ico,.item-filter-bar .item-add>span {display:none;}
+  .item-filter-bar .item-add {padding:0 3px;}
+  .item-paged .setting-card.setting-text > .k-chead .k-ctx {flex-basis:62px;}
+}
 .item-paged.settings-body { padding:6px 8px; }
 .item-paged .setting-section { margin:0 0 6px; background:var(--s1); }
 .item-paged .setting-heading { min-height:24px;padding:2px 7px;background:var(--s3);color:var(--tx);border-top:1px solid var(--ln3);border-bottom:1px solid var(--ln2); }
@@ -95,6 +118,17 @@
 .item-paged .setting-special .k-xhead > .tx {min-width:55px;}
 .item-paged .setting-special .k-color {flex-direction:row;align-items:center;flex-wrap:wrap;}
 .item-paged .setting-special .k-xbody .k-fxlist {gap:8px;}
+.item-paged .setting-special .k-xrow > .k-fxlist {flex-direction:row;flex-wrap:wrap;gap:6px 12px;padding:3px 6px 6px 28px;}
+.item-paged .setting-text .k-chead > .ia-entry {min-height:22px;}
+.item-paged .setting-text .k-chead > .ia-entry > span {display:none;}
+.item-paged .setting-text .k-chead > .k-add {margin-left:auto;}
+.item-paged .setting-text .k-lrow {padding:1px 0;}
+.item-paged .setting-text .k-cbody > .k-scrollbox {max-height:none;}
+.item-paged .setting-section {margin-bottom:4px;}
+.item-paged .setting-heading {min-height:21px;padding:1px 7px;}
+.item-paged .setting-card > .k-chead {min-height:26px;padding:2px 7px;}
+.item-paged .setting-card.setting-inline > .k-chead {padding-bottom:2px;}
+.item-paged .setting-card.setting-text > .k-cbody {padding-bottom:2px;}
 .item-paged .setting-special .k-xhead .k-numrow {gap:0;}
 .item-paged .setting-card > .k-chead .k-cdesc {display:none;}
 .item-paged .setting-card > .k-chead .k-ctitle {text-overflow:ellipsis;overflow:hidden;}
@@ -112,10 +146,6 @@
 .item-paged .setting-number .k-effect { margin:0;padding:0;background:none;border:0; }
 .item-paged .setting-number .setting-hint:not(.warn):not(.bad):not(.info) {display:none;}
 .item-paged .setting-number .k-hearts {margin:0;}
-.item-paged .setting-shortcut {display:flex;gap:4px;align-items:center;color:var(--acc2);cursor:pointer;}
-.item-paged .setting-shortcut:hover {color:var(--tx);}
-.setting-navrow .page-filter {display:none;}
-.item-pages .setting-page {padding:0 3px;}
 .item-paged .setting-card[data-setting-key="potion"] > .k-cbody,
 .item-paged .setting-card[data-setting-key="enchants:enchantments"] > .k-cbody {padding:0 7px 5px;}
 .item-paged .setting-card[data-setting-key="potion"] .k-fld > .lb .k-sub {display:none;}
@@ -125,28 +155,15 @@
 .item-paged .setting-card .k-enrow .k-numrow {gap:3px;}
 .item-paged .setting-card .k-enrow .k-stepper .k-numin {height:22px;}
 @media (max-width:560px) {
-  .item-pages .settings-topline > .setting-tools-row {flex:1 1 80px;flex-wrap:nowrap;}
-  .item-pages .settings-topline > .ed-tabs .ed-tab {padding:0 3px;}
-  .item-pages .settings-topline .ed-tab .o-ico {display:none;}
-  .item-pages .setting-tools-row > .k-sbox {min-width:36px;}
-  .item-pages .setting-page {padding:0 3px;}
   .item-pages .ed-hero {width:var(--hw,120px);padding:5px;max-width:30%;}
-  .item-pages .setting-navrow > .page-strip {gap:0;}
-  .item-pages .setting-page {padding:0 2px;}
   .item-paged .setting-special .rs-field {flex-wrap:wrap;}
   .item-paged .setting-special .rs-txt {flex:1 0 100%;}
   .item-pages .setting-special .k-xhead {flex-wrap:wrap;}
   .item-pages .setting-special .k-xhead .k-num {order:2;}
   .item-pages .setting-special .setting-clock {order:3;}
-  .item-pages .setting-navrow .k-seg {display:none;}
-  .item-pages .setting-navrow .page-filter {display:flex;flex:none;padding:0 3px;min-width:0;}
-  .item-pages .setting-navrow {padding:0 3px;gap:3px;}
-  .item-pages .setting-tools-row > .k-btn > span {display:none;}
-  .item-pages .setting-tools-row > .k-btn {padding:0 3px;}
   .item-pages .ed-name {font-size:16px;line-height:20px;}
   .item-paged .setting-number .k-numrow {flex-wrap:wrap;}
   .item-paged .setting-number .k-numrow .k-slider {flex-basis:42px;}
-  .item-pages .setting-navrow .k-segi {padding:0 3px;}
   .item-paged.settings-body {padding:3px 4px;}
   .item-paged .setting-card > .k-chead {padding:3px;gap:4px;flex-wrap:wrap;}
   .item-paged .setting-number > .k-chead .k-ctx {flex-basis:62px;}

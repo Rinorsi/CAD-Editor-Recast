@@ -91,6 +91,7 @@ CARDS.name = function () {
   var card = kCard({ id: 'name', icon: 'tag', title: I18n.t("cadeditor.ui.cards1.d44e9b3d3b"), desc: I18n.t("cadeditor.ui.cards1.c7465a8983"), comps: ['custom_name'], span: 2, summary: function () { var v = Ctx.get('custom_name'); var r = v === undefined ? null : tcRuns(v); return r ? r.runs.map(function (x) { return x.text; }).join('') : ''; } }, Ctx);
   var cur = Ctx.get('custom_name');
   var t = kRich(cur === undefined ? '' : cur, {
+    inlineFormat:typeof SETTINGS_BUILD!=='undefined' && SETTINGS_BUILD,
     placeholder: I18n.t("cadeditor.ui.cards1.05a896a304", (nameOfItem(Ctx.doc().id))), def: { color: itemTone(), italic: true, placeholder: I18n.t("cadeditor.ui.cards1.6ce352f312", (nameOfItem(Ctx.doc().id))) },
     onChange: function (v, empty) {
       if (empty) { if (Ctx.modified('custom_name')) Store.inherit('custom_name', { structural: false, key: 'k-custom_name' }); }
@@ -102,6 +103,7 @@ CARDS.name = function () {
 };
 
 CARDS.lore = function () {
+  var inlineLines=typeof SETTINGS_BUILD!=='undefined' && SETTINGS_BUILD;
   var card = kCard({ id: 'lore', icon: 'list', title: I18n.t("cadeditor.ui.cards1.a75800abd2"), desc: I18n.t("cadeditor.ui.cards1.0b54d45be3"), comps: ['lore'], span: 2, value: function () { var l = Ctx.get('lore'); return l && l.length ? I18n.t("cadeditor.ui.cards1.3708d3e1f1", (l.length)) : ''; } }, Ctx);
   var list = h('div', { class: 'k-sortlist' });
   var lines = Ctx.get('lore') || [];
@@ -110,7 +112,7 @@ CARDS.lore = function () {
   function draw() {
     clear(list);
     lines.forEach(function (line, i) {
-      var r = kRich(line, { compact: true, openKey: 'lore-' + i, placeholder: I18n.t("cadeditor.ui.cards1.a193acc89a", (i + 1)), def: { color: '#AA00AA', italic: true, placeholder: I18n.t("cadeditor.ui.cards1.1ec2d3ade7") }, onChange: function (v) { lines[i] = v; commit(); } });
+      var r = kRich(line, { inlineFormat:inlineLines, compact: !inlineLines, openKey: 'lore-' + i, placeholder: I18n.t("cadeditor.ui.cards1.a193acc89a", (i + 1)), def: { color: '#AA00AA', italic: true, placeholder: I18n.t("cadeditor.ui.cards1.1ec2d3ade7") }, onChange: function (v) { lines[i] = v; commit(); } });
       var rm = h('div', { class: 'k-mini del', text: '×', title: I18n.t("cadeditor.ui.cards1.5969c695db") }); activate(rm, function () { lines.splice(i, 1); commit(); draw(); });
       var row = h('div', { class: 'k-lrow k-srow' }, [kGrip(), h('span', { class: 'ix', text: String(i + 1) }), h('div', { class: 'grow' }, [r.el]), rm]);
       onContext(row, function () { return [{ label: I18n.t("cadeditor.ui.cards1.f853a70b12"), icon: 'up', dis: i === 0, run: function () { move(i, i - 1); } }, { label: I18n.t("cadeditor.ui.cards1.e75e8b4e5c"), icon: 'down', dis: i === lines.length - 1, run: function () { move(i, i + 1); } }, { label: I18n.t("cadeditor.ui.cards1.6c5b7ad884"), icon: 'copy', run: function () { lines.splice(i + 1, 0, clone(line)); commit(); draw(); } }, { label: I18n.t("cadeditor.ui.cards1.ff88720554"), run: function () { lines.splice(i, 0, ''); commit(); draw(); } }, { sep: 1 }, { label: I18n.t("cadeditor.ui.common.delete"), icon: 'trash', danger: 1, run: function () { lines.splice(i, 1); commit(); draw(); } }]; });

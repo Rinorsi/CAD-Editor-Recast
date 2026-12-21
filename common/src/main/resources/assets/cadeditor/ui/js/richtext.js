@@ -1828,6 +1828,15 @@ function kRichDoc(value, o) {
   }
   if (prev) wrap.appendChild(prev);
   wrap.appendChild(edit);
+  if (o.inlineFormat) {
+    var toggle=h('div',{class:'k-mini format-tools',role:'button','aria-expanded':'false',title:I18n.t('cadeditor.ui.code.format')},[uiIcon('palette',16)]);
+    activate(toggle,function(){
+      var shown=!wrap.classList.contains('formatting');
+      wrap.classList.toggle('formatting',shown);
+      toggle.setAttribute('aria-expanded',String(shown));
+    });
+    edit.appendChild(toggle);
+  }
   var openKey = o.openKey || 'rich',
     open = !o.compact || !!UIOpen[openKey];
   function sync() {
@@ -1908,6 +1917,7 @@ function kRichDoc(value, o) {
 function kRich(value, o) {
   o = o || {};
   return kRichDoc(value, {
+    inlineFormat: o.inlineFormat,
     compact: o.compact,
     openKey: o.openKey,
     placeholder: o.placeholder,
