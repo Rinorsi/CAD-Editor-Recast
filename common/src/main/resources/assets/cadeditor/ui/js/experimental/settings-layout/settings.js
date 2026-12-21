@@ -111,14 +111,12 @@ function settingsFavoriteButton(key) {
   });
   return button;
 }
-function settingsFavoriteOverlay(icon, key) {
-  var button = settingsFavoriteButton(key);
-  if (button) { icon.classList.add('setting-star-slot'); icon.appendChild(button); }
-  return icon;
-}
 function settingsMarkFavorite(card, key) {
-  var head = card.el.querySelector('.k-chead'), icon = head && head.querySelector('.k-cico');
-  if (icon && icon.parentNode === head) settingsFavoriteOverlay(icon, key);
+  var head=card.el.querySelector('.k-chead');if(!head)return;
+  var icon=head.querySelector('.k-cico'),label=head.querySelector('.k-ctx');
+  if(icon && icon.parentNode===head)icon.remove();
+  var star=settingsFavoriteButton(key);
+  if(star && label && label.parentNode===head)head.insertBefore(star,label.nextSibling);
 }
 function settingsShowEntry(e, state, favorites) {
   if (!settingsEntryMatches(e, state.query)) return false;
@@ -240,8 +238,8 @@ function settingsToolbar(item) {
 function settingsMissing(e) {
   var c = e.meta, cid = e.cids[0];
   var row = h('div', {class:'setting-missing','data-setting-key':e.key,'data-component':cid || ''});
-  row.appendChild(settingsFavoriteOverlay(h('div', { class:'k-cico' }, [uiIcon(settingsGroup(e.group).icon, 16)]), e.key));
   row.appendChild(h('span',{class:'setting-missing-name',text:settingsEntryLabel(e)}));
+  var star=settingsFavoriteButton(e.key);if(star)row.appendChild(star);
   row.appendChild(h('span',{class:'setting-missing-state',text:I18n.t('cadeditor.ui.settings.absent')}));
   if (cid && c) row.appendChild(kBtn(I18n.t('cadeditor.ui.settings.add'),function () { addSetting(cid); },{icon:'plus'}));
   return row;
@@ -323,9 +321,6 @@ function settingsDenseCard(card,e){
   if(desc)setTip(head.querySelector('.k-ctx'),desc.textContent);
   var reset=head.querySelector('.k-reset');
   if(reset){var label=reset.textContent;clear(reset).appendChild(uiIcon('refresh',14));reset.setAttribute('aria-label',label);setTip(reset,label);}
-  var sprites={name:'name_tag',lore:'feather',attackDamage:'iron_sword',maxDamage:Ctx.id(),damage:'iron_sword',repair:'experience_bottle'};
-  var slot=head.querySelector('.k-cico');
-  if(slot && sprites[e.base])clear(slot).appendChild(itemIcon(sprites[e.base],16));
   if(e.base==='lore' && reset){
     var add=card.body.querySelector('.k-add'), art=card.body.querySelector('.ia-entry');
     if(add){
@@ -387,8 +382,7 @@ function drawItemSettings(body, tab) {
   UI.page = {tab:tab,cards:state.cards};
   function renderEntry(section, e) {
     if (e.content) {
-      var icon = settingsFavoriteOverlay(h('div', { class:'k-cico' }, [uiIcon(settingsGroup(e.group).icon, 16)]), e.key);
-      section.appendChild(h('div',{class:'setting-progress-row','data-setting-key':e.key},[icon,h('span',{class:'grow',text:settingsEntryLabel(e)}),kBtn(I18n.t('cadeditor.ui.settings.open'),function () { UI.tab='content';drawTabbar();drawTabBody(); },{icon:'forward'})]));
+      section.appendChild(h('div',{class:'setting-progress-row','data-setting-key':e.key},[h('span',{class:'grow',text:settingsEntryLabel(e)}),settingsFavoriteButton(e.key),kBtn(I18n.t('cadeditor.ui.settings.open'),function () { UI.tab='content';drawTabbar();drawTabBody(); },{icon:'forward'})]));
       return true;
     }
     if (settingsIsMissing(e)) { section.appendChild(settingsMissing(e)); return true; }
