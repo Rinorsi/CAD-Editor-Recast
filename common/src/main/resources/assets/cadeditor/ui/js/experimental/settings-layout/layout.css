@@ -32,11 +32,7 @@
 .settings-body > .k-btn { align-self: flex-start; width: auto; margin: 6px 0; }
 /* ---- Ore look: textured sub-tabs, grouped Ore panels, boxed icons, full-width body ---- */
 .k-sbox > .setting-search-ico { position: absolute; left: 6px; top: 6px; width: 12px; height: 12px; -mc-tint: var(--tx3); pointer-events: none; }
-.setting-navrow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 0 6px; flex: none; width: 100%; min-width: 0; padding: 0 6px; background: var(--well); border-bottom: 1px solid var(--ln2); }
-.setting-navrow > .setting-nav.ed-tabs { flex: 1 1 215px; max-width: 100%; height: 27px; padding: 0; background: none; border-bottom: 0; }
-.setting-nav .ed-tab { flex: none; }
 .ew .setting-nav.ed-tabs .ed-tab:not(.on) span, .ew .settings-topline > .ed-tabs .ed-tab:not(.on) span { display: inline; }
-.setting-navrow > .k-seg { flex: none; max-width: 100%; flex-wrap: wrap; margin-bottom: 2px; }
 .settings-body { padding: 4px 4px 12px; }
 .setting-section { flex: none; margin: 6px 0 4px; padding: 0 0 1px; }
 .setting-heading { display: flex; align-items: center; gap: 6px; padding: 5px 8px 4px; color: var(--tx2); font-size: 12px; border-bottom: 1px solid var(--ln3); }
@@ -60,12 +56,8 @@
 .settings-body .k-cbody, .setting-card.setting-inline > .k-cbody { margin: 0 0 6px 0; padding: 2px 8px 6px 36px; }
 .setting-missing { padding: 6px 8px; min-height: 36px; }
 .setting-flash, .setting-match { box-shadow: inset 2px 0 0 var(--acc); }
-.setting-inline .k-presets { display: none; margin-top: 4px; }
-.setting-inline.presets-open .k-presets { display: flex; }
 .setting-inline .k-numrow { flex-wrap: wrap; }
 .setting-inline .k-numrow > .k-slider { flex: 1 1 80px; min-width: 40px; }
-.setting-preset-toggle { flex: none; min-height: 22px; padding: 0 6px; color: var(--tx2); }
-.setting-inline.presets-open .setting-preset-toggle { color: var(--tx); }
 .setting-inline .k-effect { margin: 3px 0 0; padding: 0 6px; }
 .setting-more { display: flex; justify-content: center; padding: 8px 0 4px; }
 /* Keep all item filters and the content/data routes on one row. */
@@ -103,7 +95,6 @@
 .item-paged .setting-section {margin:0 0 4px;}
 .item-paged .setting-heading {min-height:22px;gap:9px;padding:0;border:0;color:var(--acc2);}
 .item-paged .setting-heading > .o-ico {display:none;}
-.item-paged .form-rule {flex:1;height:1px;background:var(--ln3);}
 .item-paged .setting-heading .k-addbig {width:auto;min-height:21px;}
 .item-paged .setting-section > .k-card {border-bottom:0;}
 .item-paged .setting-number.setting-inline > .k-cbody {padding-bottom:0;margin-bottom:0;}
@@ -146,7 +137,7 @@
 .item-paged .setting-card > .k-chead .k-reset:hover {background:var(--hi);--ico:var(--tx);}
 .item-paged .setting-number > .k-chead .k-ctx {flex:0 0 64px;}
 .item-paged .setting-number > .k-chead .k-cval {display:none;}
-.item-paged .setting-number > .k-chead .k-num {flex:1 1 0;min-width:112px;}
+
 .item-paged .setting-number .k-numrow { gap:5px; }
 .item-paged .setting-number .k-numrow .k-slider {flex:1 1 52px;}
 .item-paged .setting-number .k-numin.big {height:22px;}
@@ -171,7 +162,6 @@
   .item-pages .setting-special .setting-clock {order:3;}
   .item-pages .ed-stage:not(.ent) {height:56px;}
   .setting-locate {padding:0 3px;margin:0;}
-  .setting-locate > span {display:none;}
   .item-paged .setting-number .k-numrow {flex-wrap:wrap;}
   .item-paged .setting-number .k-numrow .k-slider {flex-basis:42px;}
   .item-paged.settings-body {padding:3px 4px;}
@@ -189,3 +179,68 @@
 @media (max-width: 560px) {
   .setting-card.setting-inline > .k-cbody { padding-left: 6px; }
 }
+
+/* The component controls stay in the same order regardless of the type of editor. */
+.eb .setting-locate {padding:0;border:0;margin:0;gap:5px;flex:0 1 auto;min-width:0;color:var(--tx);}
+.eb .ttl[role=button], .switch-label {cursor:pointer;}
+.setting-locate > span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:145px;}
+.settings-topline .setting-locate > :first-child {display:none;}
+.settings-topline .setting-locate {flex:0 1 auto;min-width:34px;}
+.settings-topline .setting-locate > span {max-width:92px;}
+.settings-body .setting-heading {color:var(--acc2);border-bottom:none;min-height:22px;}
+.settings-body .k-sw2,.settings-body .k-fld > .k-toggle,.settings-body .k-xhead > .k-toggle {order:-1;}
+.settings-body .k-fld > .k-toggle {margin:0;}
+.setting-switches {display:flex;align-items:center;flex-wrap:wrap;gap:4px 18px;min-height:28px;}
+.setting-switches > .setting-card {min-width:0;}
+.setting-switches .k-div,.setting-twin .k-div {display:none;}
+.item-paged .setting-switches .k-chead .k-ctx {flex:0 1 auto;min-width:0;}
+.item-paged .setting-switches .k-chead .k-cval {display:none;}
+.form-wide .setting-twin {display:flex;gap:20px;align-items:flex-start;}
+.form-wide .setting-twin > *,.form-wide .setting-switches > * {flex:1 1 0;min-width:0;}
+.settings-body .k-numrow > .k-slider,.item-paged .setting-number .k-meter {display:none;}
+.item-paged .setting-number[data-setting-key="damage"] .k-effect:not(.bad):not(.warn):not(.info) {display:none;}
+.durability-ratio {color:var(--tx2);white-space:nowrap;}
+.item-paged .setting-number > .k-chead {min-height:27px;}
+.item-paged .setting-number > .k-chead .k-num {flex:1 1 112px;max-width:245px;}
+.item-paged .setting-number .k-numrow {gap:5px;}
+.item-paged .setting-number .k-num-presets {height:22px;}
+.item-paged.form-small .setting-number > .k-chead {gap:3px;padding:2px 0;}
+.item-paged.form-small .setting-number > .k-chead .k-num {flex:1 1 110px;min-width:104px;}
+.item-paged.form-small .setting-number .k-numrow {gap:3px;}
+.form-small .durability-limit,.form-tiny .durability-ratio {display:none;}
+.item-paged.form-tiny .setting-number > .k-chead .k-num {min-width:94px;flex-basis:94px;}
+.item-paged.form-tiny .setting-switches .setting-star {width:12px;}
+.item-paged.form-tiny .setting-switches .k-chead {gap:2px;padding:0;}
+.item-paged.form-tiny .setting-switches .k-togrow {gap:3px;}
+.item-paged.form-tiny .setting-switches .k-chead .k-ctx {flex-shrink:0;}
+.item-paged .setting-switches > .k-togrow {color:var(--tx);}
+.item-paged.form-small .setting-number .k-stepper > .k-numin {width:56px;min-width:56px;max-width:56px;flex-basis:56px;padding:1px 2px;}
+.item-paged.form-small .setting-number .k-ctx {flex-basis:61px;}
+.item-paged.form-small .setting-number .setting-star {width:14px;}
+.item-paged.form-tiny .setting-number .k-step {width:15px;min-width:15px;}
+.item-paged.form-tiny .setting-number .setting-star {width:12px;}
+.item-paged.form-tiny .setting-switches {gap:3px 10px;}
+
+.item-paged .setting-parent {margin:5px 0 7px;}
+.item-paged .setting-parent > .k-chead .k-ctitle,.settings-body .w-card > .k-chead .k-ctitle {font-size:13px;line-height:17px;}
+.item-paged .setting-parent > .k-cbody,.settings-body .w-card > .k-cbody {margin:1px 0 3px 7px;padding:1px 4px 2px 11px;border-left:1px solid var(--ln3);color:var(--tx2);}
+.item-paged .setting-parent > .k-cbody .k-togrow {color:var(--tx);}
+.item-paged .setting-parent .k-fld > .lb > .k-sub {font-size:11px;color:var(--tx3);}
+.item-paged .setting-parent .k-fld.wide > .lb {margin-bottom:3px;}
+.item-paged .setting-parent .k-fld > .lb .lt {color:var(--tx2);}
+.item-paged .setting-parent .k-input {color:var(--tx);}
+.item-paged .setting-parent .swing-choice > span {min-width:59px;}
+.item-paged .setting-parent .k-chead .setting-star {margin-left:0;}
+.item-paged .setting-parent > .k-chead .k-ctx {flex:0 1 auto;}
+.item-paged .setting-parent > .k-chead .setting-star {margin-right:auto;}
+.item-paged .setting-card.setting-inline > .k-cbody:empty {display:none;}
+
+.item-paged .name-mode {display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;}
+.item-paged .name-mode > span,.item-paged .name-form .tc-body .k-fld > .lb {flex:0 0 69px;}
+.item-paged .name-form .tc-body .k-fld {display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:4px 8px;}
+.item-paged .name-form .tc-body .k-fld > .k-input {flex:1 1 140px;min-width:0;}
+.item-paged .name-form .tc-body .k-fld > .lb .k-sub {display:none;}
+.item-paged .name-form .tc-body > .k-add {width:auto;align-self:flex-start;}
+.item-paged .setting-heading {font-size:13px;min-height:24px;}
+.item-paged .setting-parent > .k-chead .k-ctitle {font-size:12px;color:var(--tx);}
+.item-paged .setting-parent > .k-cbody {margin-left:6px;padding-left:12px;}

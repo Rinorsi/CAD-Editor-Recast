@@ -44,6 +44,9 @@ div
           div.k-mctext.tl
             span [style="color:#FFFFFF;font-weight:normal;font-style:normal;"] "刷怪笼"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn.m-ripple [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab.m-ripple.on [title="物品栈（Ctrl+1）"]
@@ -68,6 +71,8 @@ div
           "命令"
         div.k-segi
           "SNBT"
+        div.k-segi
+          "树状"
         div.k-segi
           "JSON"
     div.ed-body
@@ -167,6 +172,9 @@ div
           div.k-mctext.tl
             span [style="color:#FFFFFF;font-weight:normal;font-style:normal;"] "刷怪笼"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn.m-ripple [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab.m-ripple [title="物品栈（Ctrl+1）"]
@@ -422,6 +430,9 @@ div
           div.k-mctext.tl
             span [style="color:#FFFFFF;font-weight:normal;font-style:normal;"] "刷怪笼"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn.m-ripple [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab.m-ripple [title="物品栈（Ctrl+1）"]
@@ -598,20 +609,20 @@ div
               div.k-toggle [role="switch"]
                 i
               span.k-togl "完全隐藏提示框（神秘物品）"
-            div.k-fld.wide [title="被选中的信息不会在提示框里显示"]
-              div.lb
-                span.lt "只隐藏其中几项"
-                span.k-sub "被选中的信息不会在提示框里显示"
-              div.k-chips
-                div.k-chip.m-ripple [title="minecraft:enchantments"] "附魔"
-                div.k-chip.m-ripple [title="minecraft:attribute_modifiers"] "属性加成"
-                div.k-chip.m-ripple [title="minecraft:unbreakable"] "不可破坏"
-                div.k-chip.m-ripple [title="minecraft:dyed_color"] "染色"
-                div.k-chip.m-ripple [title="minecraft:trim"] "盔甲纹饰"
-                div.k-chip.m-ripple [title="minecraft:stored_enchantments"] "书中的附魔"
-                div.k-chip.m-ripple [title="minecraft:potion_contents"] "药水效果"
-                div.k-chip.m-ripple [title="minecraft:jukebox_playable"] "唱片信息"
-                div.k-chip.m-ripple "＋ 其他组件"
+            div.tooltip-options
+              div.k-fld.wide
+                div.lb [title="被选中的信息不会在提示框里显示"]
+                  span.lt "隐藏以下信息"
+                div.k-chips
+                  div.k-chip.m-ripple [title="minecraft:enchantments"] "附魔"
+                  div.k-chip.m-ripple [title="minecraft:attribute_modifiers"] "属性加成"
+                  div.k-chip.m-ripple [title="minecraft:unbreakable"] "不可破坏"
+                  div.k-chip.m-ripple [title="minecraft:dyed_color"] "染色"
+                  div.k-chip.m-ripple [title="minecraft:trim"] "盔甲纹饰"
+                  div.k-chip.m-ripple [title="minecraft:stored_enchantments"] "书中的附魔"
+                  div.k-chip.m-ripple [title="minecraft:potion_contents"] "药水效果"
+                  div.k-chip.m-ripple [title="minecraft:jukebox_playable"] "唱片信息"
+                  div.chip-more.k-chip.m-ripple "＋ 其他组件"
           div.k-div
         div.bare.flat.head-select-card.k-card [data-card="model"]
           div.k-chead.m-spot
@@ -691,6 +702,9 @@ div
           div.k-mctext.tl
             span [style="color:#FFFFFF;font-weight:normal;font-style:normal;"] "刷怪笼"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn.m-ripple [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab.m-ripple [title="物品栈（Ctrl+1）"]
@@ -744,7 +758,7 @@ div
               img.o-ico [src="oriel:textures/icons/hammer.png" style="height:16px;width:16px"]
             div.k-ctx
               div.k-ctitle
-                "当前磨损"
+                "剩余耐久"
                 span.k-badge [title="这一项和物品原版默认值不同"] "自定义"
               div.k-cdesc "现在还剩多少耐久；设为满耐久就是一件全新的物品"
             div.k-csum
@@ -801,6 +815,8 @@ div
                   div.k-stepper
                     div.k-step [title="减少（Shift 加速）"] "−"
                     input.k-input.k-numin [placeholder="未设置" type="text" value="0"]
+                    div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                      img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                     div.k-step [title="增加（Shift 加速）"] "+"
                     span.k-big [style="display:none"]
                   div.k-slider
@@ -809,13 +825,6 @@ div
                     div.th [style="left:0%"]
                 div.k-numerr [style="display:none"]
                 div.k-numwarn [style="display:none"]
-                div.k-presets
-                  div.k-preset "0 全新"
-                  div.k-preset "1"
-                  div.k-preset "3"
-                  div.k-preset "7"
-                  div.k-preset "15"
-                  div.k-preset "31"
             div.k-effect "再次使用铁砧时，会额外多花约 0 级经验"
             div.k-fld.wide [title="在铁砧上把两样东西合并来修理"]
               div.lb
@@ -888,6 +897,8 @@ div
                 div.k-stepper
                   div.k-step [title="减少（Shift 加速）"] "−"
                   input.big.k-input.k-numin [placeholder="未设置" type="text" value="64"]
+                  div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                    img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                   div.k-step [title="增加（Shift 加速）"] "+"
                   span.k-big [style="display:none"]
                 div.k-slider
@@ -896,11 +907,6 @@ div
                   div.th [style="left:64.28571428571429%"]
               div.k-numerr [style="display:none"]
               div.k-numwarn [style="display:none"]
-              div.k-presets
-                div.k-preset "1 不可堆叠"
-                div.k-preset "16"
-                div.k-preset "64"
-                div.k-preset "99"
           div.k-div
 ## footer
 div

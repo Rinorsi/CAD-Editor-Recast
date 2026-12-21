@@ -311,6 +311,13 @@ function kPopPin(box, scroller) {
 }
 
 /* ---------- 基础控件 ---------- */
+function leadSwitch(head, label, control) {
+  if (!control || !control.classList || !control.classList.contains('k-toggle')) return;
+  head.insertBefore(control, head.firstChild);
+  label.classList.add('switch-label');
+  control.setAttribute('aria-label',label.textContent);
+  label.addEventListener('click',function (event) { event.stopPropagation(); control.click(); });
+}
 function kToggle(on, onChange, label) {
   var el = h('div', { class: 'k-toggle' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!on) }, [h('i', {})]);
   var api = { el: el, set: function (v) { on = !!v; el.classList.toggle('on', on); el.setAttribute('aria-checked', String(on)); }, get: function () { return on; } };
@@ -466,10 +473,23 @@ function kNumber(value, o) {
   var field = kStepper(input, { onStep: nudge, unit: o.unit, extra: big });
   wrap.appendChild(h('div', { class: 'k-numrow' }, [field, o.noSlider ? null : track]));
   wrap.appendChild(err); wrap.appendChild(warn);
-  if (o.presets && o.presets.length) {
-    var pr = h('div', { class: 'k-presets' });
-    o.presets.forEach(function (p) { var b = h('div', { class: 'k-preset', text: p.label, title: p.title || '' }); activate(b, function () { commit(p.v, 'preset'); }); pr.appendChild(b); });
-    wrap.appendChild(pr);
+  if (o.presets && (typeof o.presets === 'function' || o.presets.length)) {
+    var title = I18n.t('cadeditor.ui.picker.4563c57b51');
+    var arrow = h('div', {class:'k-num-presets',role:'button',title:title,'aria-label':title,'aria-expanded':'false'}, [uiIcon('down',9)]);
+    field.insertBefore(arrow,input.nextSibling);
+    activate(arrow,function (event) {
+      event.stopPropagation();
+      if (KPop.owner === arrow) { kPopClose(); return; }
+      var choices = typeof o.presets === 'function' ? o.presets() : o.presets;
+      var list = h('div',{class:'k-num-options'});
+      choices.forEach(function (p) {
+        var row = h('div',{class:'k-mi',role:'button',title:p.title || '',text:p.label});
+        activate(row,function () { kPopClose(true); commit(p.v,'preset'); });
+        list.appendChild(row);
+      });
+      kPopover(arrow,list,{width:210,cls:'k-num-pop',onClose:function () {arrow.setAttribute('aria-expanded','false');}});
+      arrow.setAttribute('aria-expanded','true');
+    });
   }
   paint();
   return { el: wrap, set: function (v) { cur = v === undefined ? undefined : nbtNumberValue(v); paint(editing && document.activeElement === input); }, get: function () { return cur; }, commitInput: function () { typed(); return !input.classList.contains('bad'); } };

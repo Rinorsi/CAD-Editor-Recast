@@ -19,7 +19,11 @@ var Ctx = {
   },
   /* 启用一个原本没有的功能：写入初始值并重建页面（显示出完整控件） */
   enable: function (cid, val, label) { Store.set(cid, val, { key: 'k-en-' + cid, structural: true, label: label }); },
-  reset: function (cid) { Store.inherit(cid); },
+  reset: function (cid) {
+    if (cid==='max_damage' && Ctx.proto(cid)!==undefined && Ctx.get('max_stack_size')!==1) return enableDurability(true);
+    if (cid==='max_stack_size' && Ctx.has('max_damage') && Ctx.proto(cid)!==1) return Ctx.setSmart(cid,1);
+    Store.inherit(cid);
+  },
   /* 去掉一个功能：原型有就屏蔽（!组件），没有就恢复 */
   disable: function (cid, o) { o = o || {}; if ((!Reg.preview() && Reg.defaultsOf(Store.doc().id) === null) || protoOf(Store.doc().id)[cid] !== undefined) Store.remove(cid, { structural: o.structural !== false, key: 'k-' + cid }); else Store.inherit(cid, { structural: o.structural !== false, key: 'k-' + cid }); },
   setPresence: function (cid, on, o) {
@@ -48,8 +52,10 @@ function fieldRow(label, node, sub) {
   if (typeof label === 'string' && node && /snd-field|rs-field/.test(node.className || '')) return pickRow(label, node, sub, ico);
   var cn = (node && node.className) || '', wide = false;
   if (/k-tiles|k-effects|k-chips|k-cgrid|k-sortlist|k-seg|k-scrollbox|ed-snbt|textarea/.test(cn)) wide = true;
-  else if (/k-num/.test(cn) && (node.querySelector('.k-slider') != null || node.querySelector('.k-presets') != null)) wide = true;
-  return h('div', { class: 'k-fld' + (wide ? ' wide' : '') + (ico ? ' ic' : ''), title: sub || '' }, [h('div', { class: 'lb' }, [ico, (typeof label === 'string' ? h('span', { class: 'lt', text: label }) : label), sub ? h('span', { class: 'k-sub', text: '  ' + sub }) : null]), node]);
+  else if (/k-num/.test(cn) && (node.querySelector('.k-slider') != null || node.querySelector('.k-num-presets') != null)) wide = true;
+  var field = h('div', { class: 'k-fld' + (wide ? ' wide' : '') + (ico ? ' ic' : ''), title: sub || '' }, [h('div', { class: 'lb' }, [ico, (typeof label === 'string' ? h('span', { class: 'lt', text: label }) : label), sub ? h('span', { class: 'k-sub', text: '  ' + sub }) : null]), node]);
+  leadSwitch(field,field.firstChild,node);
+  return field;
 }
 function secTitle(text, sub) { return h('div', { class: 'ed-sec' }, [h('b', { text: text }), sub ? h('small', { text: sub }) : null]); }
 function presetsFromItems(ids, cid, prop, fmt) {
@@ -165,7 +171,7 @@ CARDS.tooltip = function () {
     if (!o.hidden_components || !o.hidden_components.length) delete o.hidden_components;
     Ctx.setSmart('tooltip_display', o, { label: I18n.t("cadeditor.ui.cards1.8ff91d4ca8") });
   }
-  var tg = kToggle(!!v.hide_tooltip, function (on) { v.hide_tooltip = on; save(); }, I18n.t("cadeditor.ui.cards1.1e24a72ea8"));
+  var tg = kToggle(!!v.hide_tooltip, function (on) { v.hide_tooltip = on; save();syncVisibility(); }, I18n.t("cadeditor.ui.cards1.1e24a72ea8"));
   var chips = h('div', { class: 'k-chips' });
   function paint() {
     clear(chips);
@@ -182,7 +188,7 @@ CARDS.tooltip = function () {
       activate(c, function () { var l = v.hidden_components || []; var i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); v.hidden_components = l; save(); paint(); });
       chips.appendChild(c);
     });
-    var more = h('div', { class: 'k-chip', text: I18n.t("cadeditor.ui.cards1.ddd5ea71e3") });
+    var more = h('div', { class: 'k-chip chip-more', text: I18n.t("cadeditor.ui.cards1.ddd5ea71e3") });
     activate(more, function () {
       openRegPick({ reg: 'data_component_type', title: I18n.t("cadeditor.ui.cards1.963c1996ff"), onPick: function (id) {
         id = Reg.full(id); var l = v.hidden_components || [];
@@ -193,15 +199,23 @@ CARDS.tooltip = function () {
     chips.appendChild(more);
   }
   paint();
-  card.body.appendChild(tg.el);
+  var options=h('div',{class:'tooltip-options'});
+  function syncVisibility(){
+    options.classList.toggle('disabled',!!v.hide_tooltip);
+    options.setAttribute('aria-disabled',String(!!v.hide_tooltip));
+    Array.prototype.forEach.call(options.querySelectorAll('.k-chip,.k-toggle'),function(el){el.setAttribute('tabindex',v.hide_tooltip?'-1':'0');});
+  }
+  card.body.appendChild(tg.el);card.body.appendChild(options);
   if (editorItemFeature('tooltipSplitLines')) {
-    card.body.appendChild(kToggle(v.split_lines !== false, function (on) {
+    options.appendChild(kToggle(v.split_lines !== false, function (on) {
       if (!editorItemFeature('tooltipSplitLines')) return;
       if (on) delete v.split_lines; else v.split_lines = false;
       save();
     }, I18n.t('cadeditor.ui.cards1.tooltip_split_lines')).el);
   }
-  card.body.appendChild(fieldRow(I18n.t("cadeditor.ui.cards1.cf1206fa7f"), chips, I18n.t("cadeditor.ui.cards1.ea5c3c28b1")));
+  var hidden=fieldRow(I18n.t('cadeditor.ui.settings.hidden_parts'),chips);
+  setTip(hidden.firstChild,I18n.t('cadeditor.ui.cards1.ea5c3c28b1'));
+  options.appendChild(hidden);syncVisibility();
   return card;
 };
 
@@ -253,10 +267,20 @@ CARDS.model = function () {
 /* ==================== 耐久与堆叠 ==================== */
 function hitsText(maxd) { return I18n.t("cadeditor.ui.cards1.362317635c", (fmtInt(maxd))); }
 
+// A single history entry keeps the two component constraints in sync. Never discard items.
+function enableDurability(inherit) {
+  var doc=Ctx.doc();
+  if(doc.count>1){toast(I18n.t('cadeditor.ui.settings.single_item'),'warn');return;}
+  var comps=clone(doc.comps),removed=clone(doc.removed);
+  delete removed.max_damage;delete removed.max_stack_size;
+  if(inherit)delete comps.max_damage;else nbtPut(comps,'max_damage',500);
+  if(Ctx.proto('max_stack_size')===1)delete comps.max_stack_size;else nbtPut(comps,'max_stack_size',1);
+  Store.replace(comps,removed,I18n.t('cadeditor.ui.settings.enable_durability'));
+}
 CARDS.maxDamage = function () {
   var card = kCard({ id: 'maxdmg', icon: 'shield', title: I18n.t("cadeditor.ui.cards1.5ac8daecfb"), desc: I18n.t("cadeditor.ui.cards1.3e893c183f"), comps: ['max_damage'], value: function () { var v = Ctx.get('max_damage'); return v === undefined ? '' : I18n.t("cadeditor.ui.cards1.39a8d2770a", (fmtInt(v))); } }, Ctx);
   if (!Ctx.has('max_damage')) {
-    return enableBox(card, [I18n.t("cadeditor.ui.cards1.b5926cedc1"), I18n.t("cadeditor.ui.cards1.c62a13e544")], I18n.t("cadeditor.ui.cards1.61e9f21a4d"), function () { Store.set('max_damage', 500, { key: 'k-md', structural: false }); Store.set('max_stack_size', 1, { key: 'k-ms', structural: true }); });
+    return enableBox(card, [I18n.t("cadeditor.ui.cards1.b5926cedc1"), I18n.t("cadeditor.ui.cards1.c62a13e544")], I18n.t("cadeditor.ui.cards1.61e9f21a4d"), function () { enableDurability(false); });
   }
   var num = kNumber(Ctx.get('max_damage'), { min: 1, max: 2147483647, softMax: 4000, step: 1, big: true, presets: presetsFromItems(TIER_TOOLS, 'max_damage'), onChange: function (v) { Ctx.setSmart('max_damage', v, { label: I18n.t("cadeditor.ui.cards1.5ac8daecfb") }); } });
   var eff = kEffect('');
@@ -274,21 +298,28 @@ CARDS.damage = function () {
   var maxd = Ctx.get('max_damage');
   if (typeof maxd !== 'number') { card.body.appendChild(kHint(I18n.t("cadeditor.ui.cards1.2db9878a89"))); return card; }
   var linkedMax = null;
-  var num = kNumber(maxd - (Ctx.get('damage') || 0), { min: 0, max: 2147483647, softMax: maxd, step: 1, big: true, presets: [{ v: maxd, label: I18n.t("cadeditor.ui.cards1.4ada940d7b") }, { v: Math.max(1, Math.round(maxd / 2)), label: I18n.t("cadeditor.ui.cards1.0d16ffcc87") }, { v: 1, label: I18n.t("cadeditor.ui.cards1.e366482076") }], onChange: function (v) {
+  var num = kNumber(maxd - (Ctx.get('damage') || 0), { min: 0, max: 2147483647, softMax: maxd, step: 1, big: true, presets: function () {
+    var limit = Ctx.get('max_damage');
+    return [{ v: limit, label: I18n.t("cadeditor.ui.cards1.4ada940d7b") }, { v: Math.max(1, Math.round(limit / 2)), label: I18n.t("cadeditor.ui.cards1.0d16ffcc87") }, { v: 1, label: I18n.t("cadeditor.ui.cards1.e366482076") }];
+  }, onChange: function (v) {
     var currentMax = Ctx.get('max_damage');
     if (v > currentMax) { linkedMax = v; Store.setLinked({ max_damage: v, damage: 0 }, I18n.t("cadeditor.ui.cards1.520bfed19e")); }
     else { Ctx.setSmart('damage', currentMax - v, { label: I18n.t("cadeditor.ui.cards1.79281cbf1f") }); }
   } });
   var bar = h('div', { class: 'k-meter' }, [h('i', {})]);
+  var limitLabel=h('span',{class:'durability-limit'}), percent=h('span');
+  var fraction = h('span',{class:'durability-ratio'},[limitLabel,percent]);
+  if (typeof SETTINGS_BUILD !== 'undefined' && SETTINGS_BUILD) num.el.querySelector('.k-numrow').appendChild(fraction);
   var eff = kEffect('');
   card.body.appendChild(num.el); card.body.appendChild(bar); card.body.appendChild(eff.el);
   card.live.push(function () {
     var m = Ctx.get('max_damage'), d = Ctx.get('damage') || 0;
     if (typeof m !== 'number') return;
     var r = m - d, ratio = Math.max(0, Math.min(1, r / m));
+    limitLabel.textContent='/ ' + fmtInt(m) + ' ';percent.textContent=Math.round(ratio * 100) + '%';
     num.set(r); bar.firstChild.style.width = (ratio * 100) + '%'; bar.className = 'k-meter' + (ratio < 0.15 ? ' bad' : ratio < 0.4 ? ' warn' : '');
     var linkedMsg = linkedMax === m && diffDoc(Store.doc()).some(function (x) { return x.cid === 'max_damage'; }) ? I18n.t("cadeditor.ui.cards1.6b687bcd1f", (fmtInt(m))) : '';
-    eff.set(linkedMsg + (r <= 0 ? I18n.t("cadeditor.ui.cards1.82db08bd77") : I18n.t("cadeditor.ui.cards1.9c49bb2ccc", (fmtInt(r)), (fmtInt(m)), (Math.round(ratio * 100)))), r <= 0 ? 'bad' : '');
+    eff.set(linkedMsg + (r <= 0 ? I18n.t("cadeditor.ui.cards1.82db08bd77") : I18n.t("cadeditor.ui.cards1.9c49bb2ccc", (fmtInt(r)), (fmtInt(m)), (Math.round(ratio * 100)))), r <= 0 ? 'bad' : linkedMsg ? 'info' : '');
   });
   return card;
 };
@@ -349,7 +380,12 @@ CARDS.resist = function () {
 CARDS.stack = function () {
   var card = kCard({ id: 'stack', icon: 'layers', title: I18n.t("cadeditor.ui.cards1.bd96a95955"), desc: I18n.t("cadeditor.ui.cards1.33b5185d00"), comps: ['max_stack_size'], value: function () { var n = Ctx.get('max_stack_size'); return n === undefined ? I18n.t("cadeditor.ui.cards1.2d1341db77") : I18n.t("cadeditor.ui.cards1.311dbb7b30", (n)); } }, Ctx);
   var locked = typeof Ctx.get('max_damage') === 'number';
-  var num = codecNumber(Ctx.get('max_stack_size'), { min: 1, max: 99, softMax: 99, step: 1, big: true, presets: locked ? [] : [{ v: 1, label: I18n.t("cadeditor.ui.cards1.788357f060") }, { v: 16, label: '16' }, { v: 64, label: '64' }, { v: 99, label: '99' }], onChange: function (v) { Ctx.setSmart('max_stack_size', v, { label: I18n.t("cadeditor.ui.cards1.bd96a95955") }); } });
+  if(locked && Ctx.get('max_stack_size')===1){
+    var value=h('span',{class:'stack-fixed',text:'1'});
+    setTip(value,I18n.t('cadeditor.ui.settings.stack_locked'));
+    card.body.appendChild(value);return card;
+  }
+  var num = codecNumber(Ctx.get('max_stack_size'), { min: 1, max: locked ? 1 : 99, softMax: locked ? 1 : 99, step: 1, big: true, presets: locked ? [{v:1,label:'1'}] : [{ v: 1, label: I18n.t("cadeditor.ui.cards1.788357f060") }, { v: 16, label: '16' }, { v: 64, label: '64' }, { v: 99, label: '99' }], onChange: function (v) { Ctx.setSmart('max_stack_size', v, { label: I18n.t("cadeditor.ui.cards1.bd96a95955") }); } });
   card.body.appendChild(num.el);
   card.live.push(function () { num.set(Ctx.get('max_stack_size')); });
   if (locked) card.body.appendChild(kEffect(I18n.t("cadeditor.ui.cards1.25d181a1e5"), 'warn').el);

@@ -47,7 +47,8 @@ AUTO_BODY.item_name = function (card, cid, v) {
     else if (m === "text") v = (typeof v === "string" || (typeof tcSimple === "function" && tcSimple(v))) ? v : "";
     mode = m; if (v !== "" && !(m === 'tr' && !v.translate)) autoPut(cid, v); draw();
   });
-  card.body.appendChild(fieldRow(I18n.t("cadeditor.ui.cards4.cbe3e4300e"), modes.el));
+  card.body.classList.add('name-form');
+  card.body.appendChild(h('div',{class:'name-mode'},[h('span',{text:I18n.t('cadeditor.ui.cards4.cbe3e4300e')}),modes.el]));
   card.body.appendChild(body);
   function draw() {
     clear(body);
@@ -65,10 +66,11 @@ AUTO_BODY.item_name = function (card, cid, v) {
           var rm = h("div", { class: "k-mini del", text: "×", title: I18n.t("cadeditor.ui.common.delete") }); activate(rm, function () { args.splice(n, 1); put(); drawArgs(); });
           list.appendChild(h("div", { class: "k-lrow" }, [h("span", { class: "ix", text: "%" + (n + 1) + "$s" }), h("div", { class: "grow" }, [kInput(a, function (x) { args[n] = x; put(); }, { placeholder: I18n.t("cadeditor.ui.cards4.9634fb0832") })]), rm]));
         });
-        if (!args.length) list.appendChild(h("div", { class: "k-empty", text: I18n.t("cadeditor.ui.cards4.444e4bf50b") }));
+        list.style.display=args.length?'':'none';
       };
       var add = h("div", { class: "k-add" }, [uiIcon("plus", 12), I18n.t("cadeditor.ui.cards4.e90e7274bf")]); activate(add, function () { args.push(""); put(); drawArgs(); });
-      drawArgs(); body.appendChild(fieldRow(I18n.t("cadeditor.ui.cards4.46da3c4fac"), h("div", {}, [list, add]), I18n.t("cadeditor.ui.cards4.617a3315e6")));
+      drawArgs();setTip(add,I18n.t('cadeditor.ui.cards4.617a3315e6'));
+      body.appendChild(list);body.appendChild(add);
     } else {
       var code = kCode({ value: toSnbt(v === undefined ? "" : v, null, true), height: 180, onInput: function (t, err, parsed) { if (err) return; try { var pv = parsed; v = pv; autoPut(cid, pv); } catch (e) {} } });
       body.appendChild(code.el);

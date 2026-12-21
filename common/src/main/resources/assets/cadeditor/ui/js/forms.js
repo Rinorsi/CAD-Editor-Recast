@@ -501,7 +501,7 @@ function wObj(sc, val, commit, ctx) {
         var bon = has ? !!cur[f.k] : !!formDefault(f);
         var btg = kToggle(bon, function (v) { cur[f.k] = v; commit(cur, {}); draw(); }, "");
         ctl.appendChild(h("div", { class: "ed-unset" }, has ? [] : [h("span", { class: "dv", text: formDefault(f) === undefined ? I18n.t("cadeditor.ui.forms.1993e0a9d8") : I18n.t("cadeditor.ui.eschema.5564c10bef", (formDefault(f) ? I18n.t("cadeditor.ui.forms.39eae64cfc") : I18n.t("cadeditor.ui.forms.5d0ae622f6"))) })]));
-        ctl.appendChild(h("div", { class: "ed-sw" }, [btg.el]));
+        leadSwitch(row,lab0,btg.el);
         row.appendChild(ctl); box.appendChild(row); return;
       }
       var sw = null;
@@ -521,7 +521,7 @@ function wObj(sc, val, commit, ctx) {
         var node = renderNode(fs2, cur[f.k], function (v, o) { cur[f.k] = v; commit(cur, o && o.key ? { key: (ctx && ctx.path || "") + "." + f.k } : o); }, sub);
         if (isSub) subNode = node; else { ctl.appendChild(node); if (unitEl) ctl.appendChild(unitEl); }
       }
-      ctl.appendChild(sw ? h("div", { class: "ed-sw" }, [sw.el]) : h("div", { class: "ed-sw" }));
+      if (sw) leadSwitch(row,lab0,sw.el);
       row.appendChild(ctl);
       if (isSub && fs2.t === "obj") { var blk = h("div", { class: "sub-block" + (subNode ? " on" : "") }, [row]); if (subNode) blk.appendChild(h("div", { class: "sb-b" }, [subNode])); box.appendChild(blk); return; }
       box.appendChild(row);

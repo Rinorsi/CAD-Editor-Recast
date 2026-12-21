@@ -39,6 +39,9 @@ div
       span.dim.k-tag "armor_stand"
     div.ed-sounds
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab.on [title="姿势"]
@@ -199,37 +202,37 @@ div
           div.k-cbody
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
+                div.k-toggle [role="switch"]
+                  i
+                div.switch-label.tx
                   div.z "显示手臂"
                   div.s "手臂可以拿东西"
-                div.k-toggle [role="switch"]
-                  i
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
+                div.k-toggle [role="switch"]
+                  i
+                div.switch-label.tx
                   div.z "小号"
                   div.s "缩小到一半大"
-                div.k-toggle [role="switch"]
-                  i
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
+                div.k-toggle [role="switch"]
+                  i
+                div.switch-label.tx
                   div.z "没有底座"
-                div.k-toggle [role="switch"]
-                  i
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
+                div.k-toggle [role="switch"]
+                  i
+                div.switch-label.tx
                   div.z "隐形"
-                div.k-toggle [role="switch"]
-                  i
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
+                div.k-toggle [role="switch"]
+                  i
+                div.switch-label.tx
                   div.z "没有碰撞箱"
                   div.s "点不到、也不挡路"
-                div.k-toggle [role="switch"]
-                  i
             div.k-desc.k-sub [title="手里拿的、身上穿的在「属性」页的装备里改。"] "手里拿的、身上穿的在「属性」页的装备里改。"
           div.k-div
 ## footer
@@ -283,6 +286,9 @@ div
       span.dim.k-tag "armor_stand"
     div.ed-sounds
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="姿势"]
@@ -343,11 +349,11 @@ div
                     input.k-input.world-inline-value [placeholder="不填就没有名字" type="text"]
                 div.k-srow.k-xrow
                   div.k-xhead
-                    div.tx [title="CustomNameVisible"]
-                      div.z "总是显示名字"
-                      div.s "不用准星对着也显示"
                     div.k-toggle [role="switch"]
                       i
+                    div.switch-label.tx [title="CustomNameVisible"]
+                      div.z "总是显示名字"
+                      div.s "不用准星对着也显示"
                 div.k-srow.k-xrow
                   div.k-xhead
                     div.tx [title="Health"]
@@ -364,39 +370,39 @@ div
                       div.k-numwarn [style="display:none"]
                 div.k-srow.k-xrow
                   div.k-xhead
-                    div.tx [title="ShowArms"]
+                    div.k-toggle [role="switch"]
+                      i
+                    div.switch-label.tx [title="ShowArms"]
                       div.z "显示手臂"
                       div.s "手臂可以拿东西"
-                    div.k-toggle [role="switch"]
-                      i
                 div.k-srow.k-xrow
                   div.k-xhead
-                    div.tx [title="Silent"]
+                    div.k-toggle [role="switch"]
+                      i
+                    div.switch-label.tx [title="Silent"]
                       div.z "静音"
                       div.s "不发出声音"
-                    div.k-toggle [role="switch"]
-                      i
                 div.k-srow.k-xrow
                   div.k-xhead
-                    div.tx [title="Invulnerable"]
+                    div.k-toggle [role="switch"]
+                      i
+                    div.switch-label.tx [title="Invulnerable"]
                       div.z "无敌"
                       div.s "不受伤害（创造模式玩家除外）"
-                    div.k-toggle [role="switch"]
-                      i
                 div.k-srow.k-xrow
                   div.k-xhead
-                    div.tx [title="NoGravity"]
+                    div.k-toggle [role="switch"]
+                      i
+                    div.switch-label.tx [title="NoGravity"]
                       div.z "无重力"
                       div.s "不会下落"
-                    div.k-toggle [role="switch"]
-                      i
                 div.k-srow.k-xrow
                   div.k-xhead
-                    div.tx [title="Glowing"]
-                      div.z "发光轮廓"
-                      div.s "隔着方块也能看到轮廓"
                     div.k-toggle [role="switch"]
                       i
+                    div.switch-label.tx [title="Glowing"]
+                      div.z "发光轮廓"
+                      div.s "隔着方块也能看到轮廓"
               div.k-srow.k-xrow
                 div.k-xhead
                   div.tx [title="Tags"]
@@ -431,6 +437,8 @@ div
                         div.k-stepper
                           div.k-step [title="减少（Shift 加速）"] "−"
                           input.k-input.k-numin [placeholder="未设置" type="text" value="1"]
+                          div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                            img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                           div.k-step [title="增加（Shift 加速）"] "+"
                           span.k-big [style="display:none"]
                         div.k-slider
@@ -439,11 +447,6 @@ div
                           div.th [style="left:23.809523809523807%"]
                       div.k-numerr [style="display:none"]
                       div.k-numwarn [style="display:none"]
-                      div.k-presets
-                        div.k-preset "0.5"
-                        div.k-preset "1"
-                        div.k-preset "2"
-                        div.k-preset "4"
                 div.k-srow.k-xrow
                   div.k-xhead
                     div.tx [title="minecraft:max_health\n降低上限时，超出的当前值会同步降低。"]
@@ -610,6 +613,9 @@ div
       span.dim.k-tag "armor_stand"
     div.ed-sounds
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="姿势"]
@@ -784,6 +790,9 @@ div
       span.dim.k-tag "armor_stand"
     div.ed-sounds
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="姿势"]
@@ -830,7 +839,7 @@ div
                     img.o-ico [src="oriel:textures/icons/layers.png" style="height:16px;width:16px"]
                   div.k-btn.kc-tool [title="复制"]
                     img.o-ico [src="oriel:textures/icons/copy.png" style="height:16px;width:16px"]
-                  div.k-btn.kc-tool [title="折叠"]
+                  div.k-btn.kc-tool [title="折叠" aria-expanded="false"]
                     img.o-ico [src="oriel:textures/icons/layers_cards.png" style="height:16px;width:16px"]
                   div.k-btn.kc-tool [title="查找与替换（Ctrl+F / Ctrl+H，跳转 Ctrl+G）"]
                     img.o-ico [src="oriel:textures/icons/search.png" style="height:16px;width:16px"]
@@ -848,7 +857,7 @@ div
                 div.kc-gut [style="height:360px;width:10px"]
                   div.kc-gut-in [style="top:4px"]
                     div.kc-fm [style="height:14px;lineHeight:14px;top:0px"] "−"
-                textarea.ed-snbt.kc-ta [value="{\n  id: \"minecraft:armor_stand\"\n}" style="fontSize:12px;height:360px;lineHeight:14px;minHeight:80px;paddingLeft:13px"]
+                textarea.ed-snbt.kc-field.kc-ta [value="{\n  id: \"minecraft:armor_stand\"\n}" style="fontSize:12px;height:360px;lineHeight:14px;minHeight:80px;paddingLeft:13px"]
                 div.k-sub.kc-st "✓ SNBT 有效 · 3 行"
               div.kc-diagnostic [style="display:none"]
             div.k-btn

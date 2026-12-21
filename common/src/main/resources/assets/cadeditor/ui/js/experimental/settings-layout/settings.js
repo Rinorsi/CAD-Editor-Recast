@@ -128,6 +128,8 @@ function settingsCompactHeader(top) {
   if(!top){
     var old=$('settings-topline');
     if(old){
+      if(old._jump){old._jump.remove();old._jump=null;}
+      var crumb=$('topbar') && $('topbar').querySelector('.crumb');if(crumb)crumb.style.display='';
       old.classList.remove('item-filter-bar');
       Array.prototype.slice.call(old.children).forEach(function(el){if(el!==$('tabbar'))el.remove();});
     }
@@ -152,7 +154,11 @@ function settingsMarkIncomplete(card) {
 }
 function settingsJump(el, body) {
   body = body || $('edbody'); if (!el || !body) return;
-  body.scrollTop = Math.max(0, body.scrollTop + (el.getBoundingClientRect().top - body.getBoundingClientRect().top) / uiScaleFactor() - 4);
+  var target=Math.max(0,body.scrollTop+(el.getBoundingClientRect().top-body.getBoundingClientRect().top)/uiScaleFactor()-4);
+  restoreEditorScroll(body,target);
+  var state=settingsState(),sections=state.navSections||[];
+  for(var i=0;i<sections.length;i++)if(sections[i].el===el){state.location=sections[i].label;settingsFitPath();break;}
+  settingsAfterScroll(body);
   el.classList.add('setting-flash');
   setTimeout(function () { el.classList.remove('setting-flash'); }, 1200);
 }
@@ -161,29 +167,101 @@ function settingsSection(body, id, label, icon) {
   section.appendChild(h('div', { class:'setting-heading' }, [uiIcon(icon || 'sliders',14), h('span', {text:label})]));
   body.appendChild(section); settingsState().sections.push({id:id,label:label,el:section}); return section;
 }
+// The host can publish scroll offsets a frame before its updated layout bounds.
+function settingsAfterScroll(body){
+  if(body._locationPending)clearTimeout(body._locationPending);
+  body._locationPending=setTimeout(function(){
+    body._locationPending=null;
+    if(body===$('edbody'))settingsUpdateLocation();
+  },100);
+}
 function settingsNav() {
-  var host = $('setting-nav'); if (!host) return; clear(host);
-  var state = settingsState();
-  state.navSections = [];
-  state.sections.forEach(function (s) {
-    var cards = state.world && s.id === 'entity' ? Array.prototype.slice.call(s.el.querySelectorAll('.w-card')) : [];
-    if (cards.length > 1) cards.forEach(function (el,i) { state.navSections.push({id:s.id+'-'+i,label:el._card.spec.title,el:el,section:s}); });
+  var state=settingsState(), body=$('edbody');
+  state.navSections=[];
+  state.sections.forEach(function(s){
+    var cards=state.world && s.id==='entity' ? s.el.querySelectorAll('.w-card') : [];
+    if(cards.length>1)Array.prototype.forEach.call(cards,function(el){
+      state.navSections.push({label:el._card.spec.title,el:el,section:s});
+    });
     else state.navSections.push(s);
   });
-  state.navSections.forEach(function (s) {
-    var b = h('div', {class:'ed-tab setting-jump',title:s.label}, [h('span', {text:s.label})]);
-    activate(b, function () { settingsJump(s.el); }); host.appendChild(b); s.nav = b;
-  });
+  if(!body._settingScroll){
+    body._settingScroll=true;
+    body.addEventListener('scroll',function(){settingsAfterScroll(body);});
+    body.addEventListener('wheel',function(){settingsAfterScroll(body);});
+  }
+  settingsUpdateLocation();
 }
-function settingsUpdateLocation() {
-  var body = $('edbody'); if (!body) return;
-  var state = settingsState(), sections = state.navSections || [], top = body.getBoundingClientRect().top + 30, current = null;
-  sections.forEach(function (s) {
-    if (s.el.style.display === 'none' || s.section && s.section.el.style.display === 'none') return;
-    if (!current || body.scrollTop > 0 && s.el.getBoundingClientRect().top <= top) current = s;
+function settingVisible(s){return (s.section||s).el.style.display!=='none' && s.el.style.display!=='none';}
+function settingsJumpButton(){
+  // Rebuilding the form can preserve the title bar and its previous navigation.
+  var bar=$('topbar'),previous=bar && bar.querySelector('.setting-locate');
+  if(previous)previous.remove();
+  var jump=h('div',{class:'setting-locate',role:'button'},[uiIcon('forward',10),h('span'),uiIcon('down',9)]);
+  activate(jump,function(){
+    var state=settingsState(),rect=jump.getBoundingClientRect();
+    var items=(state.navSections||[]).filter(settingVisible).map(function(s){
+      return {label:s.label,run:function(){if(inDocument(s.el))settingsJump(s.el);}};
+    });
+    if(!state.world){
+      if(items.length)items.push({sep:true});
+      items.push({label:I18n.t('cadeditor.ui.screens.d6e61888b0'),icon:'code',run:function(){openAdvanced();}});
+    }
+    if(items.length){
+      kMenu(rect.left,rect.bottom+2,items);
+      if(typeof KPop!=='undefined' && KPop.el){
+        KPop.el.style.maxHeight=Math.max(48,window.innerHeight/uiScaleFactor()-12)+'px';
+        KPop.el.style.overflowY='auto';
+      }
+    }
   });
-  sections.forEach(function (s) { if (s.nav) s.nav.classList.toggle('on', s === current); });
-  if (current && current.nav && current.nav.parentNode) edTabsFit(current.nav.parentNode);
+  return jump;
+}
+function settingsFitPath(){
+  var body=$('edbody'),header=$('settings-topline'),bar=$('topbar');
+  if(!body || !header || !header._jump || !bar)return;
+  var jump=header._jump, crumb=bar.querySelector('.crumb'), title=bar.querySelector('.ttl');
+  var stale=bar.querySelector('.setting-locate');if(stale && stale!==jump)stale.remove();
+  var state=settingsState(), scale=uiScaleFactor(), width=bar.getBoundingClientRect().width/scale;
+  var right=body.getBoundingClientRect().width/scale;
+  body.classList.toggle('form-small',right>0 && right<365);
+  body.classList.toggle('form-tiny',right>0 && right<268);
+  body.classList.toggle('form-wide',right>=770);
+  var text=state.location || I18n.t('cadeditor.ui.settings.locate');
+  var required=36+Math.min(155,Math.max(72,text.length*12));
+  var top=crumb && title && width>=(state.world?530:535)+required+(NestedItem?65:0);
+  var parent=top?bar:header;
+  if(crumb)crumb.style.display='none';
+  if(jump.parentNode!==parent)parent.insertBefore(jump,top?crumb:$('tabbar'));
+  var small=!top && right<(state.world?400:260);
+  var label=small?I18n.t('cadeditor.ui.settings.locate'):text;
+  if(jump._label!==label){jump.children[1].textContent=label;jump._label=label;}
+  if(title && !title._home){
+    title._home=true; title.setAttribute('role','button');
+    activate(title,function(){var active=$('settings-topline');if(active && active._jump && $('edbody'))$('edbody').scrollTop=0;});
+  }
+  if(crumb && title && NestedItem && !state.world){
+    var ancestor=NestedItem.docs[NestedItem.index];
+    if(ancestor){
+      var prefix=displayName(ancestor)+' › ';
+      if(!title._base)title._base=title.textContent;
+      var full=prefix+title._base;
+      title.textContent=top?(width>820?full:'… › '+title._base):title._base;
+      setTip(title,full);
+    }
+  }
+  setTip(jump,text);
+}
+function settingsUpdateLocation(){
+  var body=$('edbody'),header=$('settings-topline');if(!body || !header || !header._jump)return;
+  var state=settingsState(),sections=state.navSections||[],top=body.getBoundingClientRect().top+12*uiScaleFactor(),current=null;
+  for(var i=0;i<sections.length;i++){
+    var s=sections[i];if(!settingVisible(s))continue;
+    if(current && s.el.getBoundingClientRect().top>top)break;
+    current=s;
+  }
+  state.location=current?current.label:'';
+  settingsFitPath();
 }
 function itemSettingsToolbar() {
   var host=clear($('edtools')), bar=$('tabbar'), state=settingsState();
@@ -203,18 +281,7 @@ function itemSettingsToolbar() {
     drawFooter();
   });
   header.insertBefore(filters.el,bar);
-  var jump=h('div',{class:'setting-locate',role:'button',title:I18n.t('cadeditor.ui.settings.locate')},[
-    uiIcon('list',16),h('span',{text:I18n.t('cadeditor.ui.settings.locate')}),uiIcon('down',8)]);
-  activate(jump,function(){
-    var rect=jump.getBoundingClientRect();
-    var items=state.sections.map(function(section){
-      return {label:section.label,run:function(){if(inDocument(section.el))settingsJump(section.el);}};
-    });
-    if(items.length)items.push({sep:true});
-    items.push({label:I18n.t('cadeditor.ui.screens.d6e61888b0'),icon:'code',run:function(){openAdvanced();}});
-    kMenu(rect.left,rect.bottom+2,items);
-  });
-  header.insertBefore(jump,bar);
+  header._jump=settingsJumpButton();header.insertBefore(header._jump,bar);
   header.appendChild(kBtn(I18n.t('cadeditor.ui.settings.add'),openAddSetting,{icon:'plus',cls:'item-add',title:I18n.t('cadeditor.ui.settings.add')}));
 }
 function settingsToolbar(item) {
@@ -229,11 +296,9 @@ function settingsToolbar(item) {
   var search = kSearchBox(query, function (value) { state.query = value; settingsFilterWorld(); });
   var searchIco = uiIcon('search',12); searchIco.classList.add('setting-search-ico'); search.el.appendChild(searchIco);
   var top = h('div', {class:'setting-tools-row'}, [search.el]);
-  var navStrip = h('div', {class:'setting-nav ed-tabs',id:'setting-nav'});
-  if (typeof edTabsScroll === 'function') edTabsScroll(navStrip);
-  var navRow = h('div', {class:'setting-navrow'}, [navStrip]);
-  host.appendChild(navRow);
-  settingsCompactHeader(top);
+  settingsCompactHeader(null);host.style.display='none';settingsCompactHeader(top);
+  var header=$('settings-topline');header._jump=settingsJumpButton();header.insertBefore(header._jump,$('tabbar'));
+
 }
 function settingsMissing(e) {
   var c = e.meta, cid = e.cids[0];
@@ -248,13 +313,6 @@ function settingsIsMissing(e) {
   var absent = !e.present && !e.customized && !e.modified && e.cids.length > 0;
   var direct = SETTING_INLINE[e.base] && (e.present || e.suggested);
   return !e.content && absent && !direct && e.base !== 'extraAttrs' && !/^(egg|spawn|bucket)/.test(e.base);
-}
-function settingsPresetToggle(card) {
-  var presets = card.body && card.body.querySelector('.k-presets'), row = card.body && card.body.querySelector('.k-numrow');
-  if (!presets || !row) return;
-  var toggle = h('div', {class:'k-btn setting-preset-toggle',text:I18n.t('cadeditor.ui.picker.4563c57b51')});
-  activate(toggle, function () { card.el.classList.toggle('presets-open'); });
-  row.appendChild(toggle);
 }
 function settingsSortFavorites(body, entries, renderEntry) {
   var keys = settingsFavoriteKeys();
@@ -317,6 +375,15 @@ function itemSectionGroups(entries) {
 }
 function settingsDenseCard(card,e){
   var head=card.el.querySelector('.k-chead');if(!head)return;
+  var sw=head.querySelector('.k-sw2'),title=head.querySelector('.k-ctitle');
+  if(sw && title && sw.parentNode===head){
+    head.insertBefore(sw,head.firstChild);
+    sw.setAttribute('aria-label',card.spec.title);
+    if(e.base!=='maxDamage' || !card.body.querySelector('.k-num')){
+      title.classList.add('switch-label');
+      title.addEventListener('click',function(evt){evt.stopPropagation();sw.click();});
+    }
+  }
   var desc=head.querySelector('.k-cdesc');
   if(desc)setTip(head.querySelector('.k-ctx'),desc.textContent);
   var reset=head.querySelector('.k-reset');
@@ -344,7 +411,11 @@ function settingsDenseCard(card,e){
     if(e.base==='name' && rich && reset)head.insertBefore(rich,reset);
   }
   if((e.base==='rarity'||e.base==='glint') && reset)head.appendChild(reset);
-  if(!SETTING_ATTRS[e.base] && e.base!=='maxDamage' && e.base!=='damage' && e.base!=='enchantable')return;
+  if(e.base==='stack'){
+    var fixed=card.body.querySelector('.stack-fixed');
+    if(fixed && reset){card.el.classList.add('setting-number');head.insertBefore(fixed,reset);return;}
+  }
+  if(!SETTING_ATTRS[e.base] && e.base!=='stack' && e.base!=='maxDamage' && e.base!=='damage' && e.base!=='enchantable')return;
   var number=card.body.querySelector('.k-num');if(!number || !reset)return;
   card.el.classList.add('setting-number');
   if(SETTING_ATTRS[e.base] || e.base==='maxDamage'){
@@ -359,6 +430,31 @@ function settingsDenseCard(card,e){
   }
   head.insertBefore(number,reset);
   number.addEventListener('click',function(event){event.stopPropagation();});
+}
+// Keep the original controls and their live bindings, including removal and undo.
+function settingsArrangeRows(section){
+  var rows={};
+  Array.prototype.forEach.call(section.children,function(row){var key=row.getAttribute('data-setting-key');if(key)rows[key]=row;});
+  function pair(a,b,cls){
+    if(!a || !b || a.parentNode!==section || b.parentNode!==section)return;
+    var line=h('div',{class:cls});section.insertBefore(line,a);line.appendChild(a);line.appendChild(b);
+  }
+  var max=rows.maxDamage,unbreakable=rows.unbreakable;
+  var sw=max && max.querySelector('.k-sw2');
+  if(sw && max.querySelector('.k-num')){
+    var line=h('div',{class:'setting-switches'});
+    section.insertBefore(line,max);
+    var label=I18n.t('cadeditor.ui.settings.enable_durability');
+    sw.setAttribute('aria-label',label);
+    var text=h('span',{class:'switch-label',text:label});
+    text.addEventListener('click',function(){sw.click();});
+    line.appendChild(h('div',{class:'k-togrow'},[sw,text]));
+    if(unbreakable && unbreakable.querySelector('.k-sw2'))line.appendChild(unbreakable);
+  }
+  pair(rows.rarity,rows.glint,'setting-pair');
+  pair(rows.attackDamage,rows.attackSpeed,'setting-twin');
+  pair(rows.armorValue,rows.armorToughness,'setting-twin');
+  pair(rows.maxDamage,rows.damage,'setting-twin');
 }
 function drawItemSettings(body, tab) {
   if (!body) return;
@@ -397,7 +493,8 @@ function drawItemSettings(body, tab) {
     try { card.update(); } catch (error) { if (typeof EditorDiag !== 'undefined') EditorDiag.error('settings.card.update',error); }
     card.el.setAttribute('data-setting-key', e.key); card.el.setAttribute('data-component',e.cids.join(' '));
     card.el.classList.add('setting-card');
-    if (inline) { card.el.classList.add('setting-inline'); card.onHead = function () { return true; }; if(!direct)settingsPresetToggle(card); }
+    if (inline) { card.el.classList.add('setting-inline'); card.onHead = function () { return true; }; }
+    if(!inline && card.body && card.body.firstChild)card.el.classList.add('setting-parent');
     settingsDenseCard(card,e);
     settingsMarkFavorite(card, e.key);
     section.appendChild(card.el); state.cards.push(card);
@@ -410,21 +507,10 @@ function drawItemSettings(body, tab) {
   if(!favoriteView)itemSectionGroups(entries).forEach(function(g){
     var section=settingsSection(fragment,g.id,I18n.t(g.key),g.icon);
     var heading=section.firstChild;
-    heading.appendChild(h('div',{class:'form-rule'}));
+    heading.appendChild(h('div',{class:'grow'}));
     if(g.id==='ench'||g.id==='effects')section.classList.add('setting-special');
     g.entries.forEach(function(e){renderEntry(section,e);});
-    if(g.id==='look'){
-      var rarity,glint;
-      Array.prototype.forEach.call(section.children,function(row){
-        var key=row.getAttribute('data-setting-key');
-        if(key==='rarity')rarity=row;
-        if(key==='glint')glint=row;
-      });
-      if(rarity && glint){
-        var pair=h('div',{class:'setting-pair'});
-        section.insertBefore(pair,rarity);pair.appendChild(rarity);pair.appendChild(glint);
-      }
-    }
+    settingsArrangeRows(section);
     if(g.id==='ench'){
       var buttons=section.querySelectorAll('.k-addbig');
       if(buttons.length===1)heading.appendChild(buttons[0]);
@@ -432,6 +518,7 @@ function drawItemSettings(body, tab) {
   });
   if (fragment !== body) body.appendChild(fragment);
   if (!state.sections.length) body.appendChild(xEmpty(I18n.t(favoriteView && !state.query ? 'cadeditor.ui.settings.favorites_empty' : 'cadeditor.ui.settings.empty')));
+  settingsNav();
   restoreEditorScroll(body, state.query ? 0 : (state.offsets[scrollKey]||0));
   if (state.target) { var target = state.target; state.target = null; setTimeout(function () { if (target.parentNode) settingsJump(target,body); },0); }
   state.reveal = null;
@@ -473,14 +560,13 @@ function drawWorldSettings(body) {
     p.draw(section); foldify(section,'settings:' + p.id);
   });
   settingsToolbar(false); settingsNav(); settingsFilterWorld();
-  if (!body._settingScroll) { body._settingScroll = true; body.addEventListener('scroll',settingsUpdateLocation); }
 }
 function settingsFilterWorld() {
   var state = settingsState(), q = state.query, count = 0;
   var first = null;
   state.sections.forEach(function (s) {
     var matches = !q || kMatch(s.label + ' ' + s.el.textContent,q);
-    s.el.style.display = matches ? '' : 'none'; if (s.nav) s.nav.style.display = matches ? '' : 'none';
+    s.el.style.display = matches ? '' : 'none';
     if (matches) {
       count++;
       Array.prototype.forEach.call(s.el.querySelectorAll('.w-card'),function (el) { if (q && el._card && kMatch(el.textContent,q)) el._card.setCollapsed(false); });
@@ -492,7 +578,6 @@ function settingsFilterWorld() {
   });
   var old = $('setting-empty'); if (old) old.remove();
   if (!count) $('edbody').appendChild(h('div',{class:'k-empty',id:'setting-empty',text:I18n.t('cadeditor.ui.settings.empty')}));
-  (state.navSections || []).forEach(function (s) { if (s.nav && s.section) s.nav.style.display = s.section.el.style.display; });
   if (q && first) settingsJump(first);
   settingsUpdateLocation();
 }

@@ -35,6 +35,7 @@ function xRow(o) {
   if (o.onDelete) kids.push(kDelete(o.onDelete, o.deleteLabel));
   if (o.body || o.chevron) kids.push(foldArrow(open, 10));
   var head = h('div', { class: 'k-xhead' }, kids);
+  if(o.right && o.right.classList && o.right.classList.contains('k-toggle')) leadSwitch(head,head.querySelector('.tx'),o.right);
   var row = h('div', { class: 'k-xrow k-srow' + (open ? ' open' : '') }, [head]);
   if (open && XOPEN_LOG) XOPEN_LOG.push(row);
   if (o.onHead) head.addEventListener('click', function (e) {

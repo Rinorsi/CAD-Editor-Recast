@@ -237,16 +237,14 @@ CARDS.swing = function () {
     function options() { return Reg.codecOptions(cid,'type',[
       {v:'whack',label:I18n.t('cadeditor.ui.cards2.2968026e4a')},{v:'stab',label:I18n.t('cadeditor.ui.cards2.e37974ce48')},{v:'none',label:I18n.t('cadeditor.ui.cards2.dfacdacb7e')}
     ]); }
-    if (ids.length > 1) card.body.appendChild(xSec('wand',title));
-    var choices=options(), quick=choices.length ? kSeg(choices,codecField(value,cid,'type','whack'),function (v) { put('type',v); }) : null;
-    if (quick) card.body.appendChild(quick.el);
     var select = combo({options:options,value:codecField(value,cid,'type','whack'),free:true,placeholder:I18n.t('cadeditor.ui.cards2.57de41b828'),
       emptyText:function () { var state=Reg.formStatus(cid); return state.pending ? I18n.t('cadeditor.ui.common.loading') : state.error ? I18n.t('cadeditor.ui.forms.6aa27f14bf') : I18n.t('cadeditor.ui.animation.no_candidates'); },onPick:function (v) { put('type',v); }});
     var duration = codecNumber(codecField(value,cid,'duration',6),{min:Reg.codecFact(cid,['$.duration'],'min',1),max:Reg.codecFact(cid,['$.duration'],'max',2147483647),softMax:40,step:1,unit:I18n.t('cadeditor.ui.cards2.3ccf035260'),
       presets:[{v:6,label:'6'},{v:10,label:'10'},{v:20,label:I18n.t('cadeditor.ui.cards2.8c01b02296')}],onChange:function (v) { put('duration',v); }});
-    card.body.appendChild(fieldRow(title,select));
-    card.body.appendChild(fieldRow(I18n.t('cadeditor.ui.cards2.d520eaa1e5'),duration.el,I18n.t('cadeditor.ui.cards2.8be6bf539e')));
-    card.live.push(function () { var current=Ctx.get(cid) || {}, type=codecField(current,cid,'type','whack');select.setValue(type);if (quick) quick.set(type); duration.set(codecField(current,cid,'duration',6)); });
+    var timing=h('div',{class:'swing-time'},[h('span',{text:I18n.t('cadeditor.ui.cards2.d520eaa1e5')}),duration.el]);
+    setTip(timing,I18n.t('cadeditor.ui.cards2.8be6bf539e'));
+    card.body.appendChild(h('div',{class:'swing-line'},[h('div',{class:'swing-choice'},[h('span',{text:title}),select]),timing]));
+    card.live.push(function () { var current=Ctx.get(cid) || {}, type=codecField(current,cid,'type','whack');select.setValue(type); duration.set(codecField(current,cid,'duration',6)); });
   });
   return card;
 };

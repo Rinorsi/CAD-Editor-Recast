@@ -3,9 +3,15 @@ div
   div.k-mask
     div.k-modal.vtwin.wide
       div.k-mh
-        b "保险库"
-        span.k-sub "存在这台电脑上，所有存档和服务器通用"
+        b [title="存在这台电脑上，所有存档和服务器通用"] "保险库"
         div.grow
+        div.k-sbox.k-search.vt-head-search
+          div.k-btn.k-sbtn [title="搜索（也可以按回车）"]
+            img.o-ico [src="oriel:textures/icons/search.png" style="height:16px;width:16px"]
+            span "搜索"
+          input.k-input [placeholder="搜索名称、标签、物品（支持拼音）" type="text"]
+        div.k-mini.vt-qhelp [title="直接输入：名称、备注、标签、ID（支持拼音）\nitem:diamond*  name:  lore:  tag:  note:\ncount:>=16  size:>1k（还有 <、<=、A-B）\nsaved:<7d（7 天内）  updated:>30d（30 天前）\npage:  kind:entity\n空格 = 同时满足，- 开头 = 排除，含空格用引号，Tab 补全"]
+          img.o-ico [src="oriel:textures/icons/help.png" style="height:16px;width:16px"]
         div.k-mini "×"
       div.k-mb
         div.vt-bar
@@ -22,13 +28,6 @@ div
             div.k-segi
               img.o-ico [src="oriel:textures/icons/user.png" style="height:16px;width:16px"]
               "玩家预设"
-          div.k-sbox
-            input.k-input [placeholder="搜索名称、标签、物品（支持拼音）" type="text"]
-            div.k-btn.k-sbtn [title="搜索（也可以按回车）"]
-              img.o-ico [src="oriel:textures/icons/search.png" style="height:16px;width:16px"]
-              span "搜索"
-          div.k-btn.vt-qhelp [title="直接输入：名称、备注、标签、ID（支持拼音）\nitem:diamond*  name:  lore:  tag:  note:\ncount:>=16  size:>1k（还有 <、<=、A-B）\nsaved:<7d（7 天内）  updated:>30d（30 天前）\npage:  kind:entity\n空格 = 同时满足，- 开头 = 排除，含空格用引号，Tab 补全"]
-            img.o-ico [src="oriel:textures/icons/help.png" style="height:16px;width:16px"]
           div.k-btn.k-sel
             span "最近更新"
             img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]

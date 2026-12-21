@@ -54,6 +54,9 @@ div
         span.sl "有条件"
         b "否"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.ed-tabs
       div.ed-tab.on [title="命令"]
@@ -121,32 +124,32 @@ div
               div.cma-pop [role="listbox" style="display:none"]
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
+                div.k-toggle [role="switch"]
+                  i
+                div.switch-label.tx
                   div.z "始终活动"
                   div.s "不需要红石也会一直执行"
-                div.k-toggle [role="switch"]
-                  i
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
-                  div.z "记录上次输出"
-                  div.s "关掉后命令方块里看不到输出"
                 div.k-toggle.on [role="switch"]
                   i
+                div.switch-label.tx
+                  div.z "记录上次输出"
+                  div.s "关掉后命令方块里看不到输出"
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
+                div.k-toggle [role="switch"]
+                  i
+                div.switch-label.tx
                   div.z "当前激活"
                   div.s "是否收到红石信号"
-                div.k-toggle [role="switch"]
-                  i
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
-                  div.z "有条件"
-                  div.s "只有后面那个方块成功才执行"
                 div.k-toggle [role="switch"]
                   i
+                div.switch-label.tx
+                  div.z "有条件"
+                  div.s "只有后面那个方块成功才执行"
           div.k-div
 ## footer
 div
@@ -214,6 +217,9 @@ div
         span.sl "有条件"
         b "否"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.ed-tabs
       div.ed-tab [title="命令"]
@@ -250,18 +256,18 @@ div
           div.k-cbody
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx [title="conditional"]
-                  div.z "有条件"
-                  div.s "默认 否"
                 div.k-toggle [role="switch"]
                   i
+                div.switch-label.tx [title="conditional"]
+                  div.z "有条件"
+                  div.s "默认 否"
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
-                  div.z "通知相邻方块"
-                  div.s "关掉后这次修改不会触发周围方块更新"
                 div.k-toggle.on [role="switch"]
                   i
+                div.switch-label.tx
+                  div.z "通知相邻方块"
+                  div.s "关掉后这次修改不会触发周围方块更新"
           div.k-div
 ## footer
 div
@@ -329,6 +335,9 @@ div
         span.sl "有条件"
         b "否"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.ed-tabs
       div.ed-tab [title="命令"]
@@ -372,7 +381,7 @@ div
                     img.o-ico [src="oriel:textures/icons/layers.png" style="height:16px;width:16px"]
                   div.k-btn.kc-tool [title="复制"]
                     img.o-ico [src="oriel:textures/icons/copy.png" style="height:16px;width:16px"]
-                  div.k-btn.kc-tool [title="折叠"]
+                  div.k-btn.kc-tool [title="折叠" aria-expanded="false"]
                     img.o-ico [src="oriel:textures/icons/layers_cards.png" style="height:16px;width:16px"]
                   div.k-btn.kc-tool [title="查找与替换（Ctrl+F / Ctrl+H，跳转 Ctrl+G）"]
                     img.o-ico [src="oriel:textures/icons/search.png" style="height:16px;width:16px"]
@@ -390,7 +399,7 @@ div
                 div.kc-gut [style="height:360px;width:10px"]
                   div.kc-gut-in [style="top:4px"]
                     div.kc-fm [style="height:14px;lineHeight:14px;top:0px"] "−"
-                textarea.ed-snbt.kc-ta [value="{\n  id: \"minecraft:command_block\",\n  x: 1,\n  y: 2,\n  z: 3\n}" style="fontSize:12px;height:360px;lineHeight:14px;minHeight:80px;paddingLeft:13px"]
+                textarea.ed-snbt.kc-field.kc-ta [value="{\n  id: \"minecraft:command_block\",\n  x: 1,\n  y: 2,\n  z: 3\n}" style="fontSize:12px;height:360px;lineHeight:14px;minHeight:80px;paddingLeft:13px"]
                 div.k-sub.kc-st "✓ SNBT 有效 · 6 行"
               div.kc-diagnostic [style="display:none"]
             div.k-btn

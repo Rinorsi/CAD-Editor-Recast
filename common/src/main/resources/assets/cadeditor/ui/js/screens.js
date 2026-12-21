@@ -357,6 +357,7 @@ function drawTopbar(deferFit) {
   activate(more, function () { var r = more.getBoundingClientRect(); var items = fold.filter(function (f) { return f.hid; }).sort(function (a, b) { return a.rank - b.rank; }).map(function (f) { return { label: f.label, icon: f.icon, run: f.run }; }); kMenu(r.left, r.bottom + 2, items); });
   bar._fold = { fold: fold, more: more };
   if (deferFit !== true) fitTopbar();
+  if (typeof settingsFitPath==='function') settingsFitPath();
 }
 function fitTopbar() {
   var bar = $('topbar'); if (!bar || !bar._fold) return;
@@ -364,7 +365,7 @@ function fitTopbar() {
   fold.forEach(function (f) { if (f.hid) f.el.style.display = ''; }); F.more.style.display = 'none';
   var kids = Array.prototype.slice.call(bar.children), fixed = 0, n = 0, widths = [];
   kids.forEach(function (c, index) {
-    if (c.className && (/ttl|crumb|grow|eb-ico/.test(c.className))) return;
+    if (c.className && (/ttl|crumb|grow|eb-ico|setting-locate/.test(c.className))) return;
     var w = c.getBoundingClientRect().width / scale;
     widths[index] = w;
     if (w) { fixed += w; n++; }
@@ -509,6 +510,7 @@ function fitEditorWindow() {
     }
   }
   fitTopbar(); fitTip();
+  if (typeof settingsFitPath==='function') settingsFitPath();
 }
 function scheduleFit() {
   if (!fitT) fitT = setTimeout(function () { fitT = null; fitEditorWindow(); }, UI.dragging ? 110 : 0);

@@ -107,6 +107,7 @@ function drawWorldTop() {
   if (!copyInventory || n) bar.appendChild(edApplyBtn({ dirty: n && !restricted, count: cnt, tip: I18n.t("cadeditor.ui.worldedit.a02c9f49a9"), tipOff: restricted ? I18n.t("cadeditor.ui.worldedit.b9ca24639d") : I18n.t("cadeditor.ui.screens.a10fdff631"), onClick: weApply }));
   bar.appendChild(edMaxBtn());
   bar.appendChild(edCloseBtn(I18n.t("cadeditor.ui.common.close"), closeEditor));
+  if (typeof settingsFitPath==='function') settingsFitPath();
 }
 /* 改了任何草稿之后：顶栏的「应用修改」计数和撤销、底栏的「有未应用的修改」一起刷新 */
 function weMarkDirty() { drawWorldTop(); drawWorldFoot(); if (typeof WorldDrafts !== 'undefined') WorldDrafts.touch(); }
@@ -199,6 +200,7 @@ function weTabBody(body) {
 function weTabLabel() { var tab = weTabs().filter(function (x) { return x.id === WE.tab; })[0]; return tab ? tab.label : ''; }
 /* 工具行：当前页名 + 折叠 / 展开本页全部卡片（和物品页的 buildToolsRow 同一个样子） */
 function weTools() {
+  if (typeof settingsCompactHeader==='function' && $('settings-topline')) settingsCompactHeader(null);
   var t = $('edtools'); if (!t) return; clear(t);
   var cards = Array.prototype.slice.call(($('edbody') || document).querySelectorAll('.w-card')), tab = weTabs().filter(function (x) { return x.id === WE.tab; })[0];
   t.style.display = cards.length > 1 || WE.toolsExtra ? '' : 'none';

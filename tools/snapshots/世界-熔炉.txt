@@ -45,6 +45,9 @@ div
         img.o-ico [src="oriel:textures/icons/download.png" style="height:16px;width:16px"]
         span "从保险库套用…"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.ed-tabs
       div.ed-tab.on [title="熔炉进度"]
@@ -192,6 +195,9 @@ div
         img.o-ico [src="oriel:textures/icons/download.png" style="height:16px;width:16px"]
         span "从保险库套用…"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.ed-tabs
       div.ed-tab [title="熔炉进度"]
@@ -232,7 +238,7 @@ div
                     img.o-ico [src="oriel:textures/icons/layers.png" style="height:16px;width:16px"]
                   div.k-btn.kc-tool [title="复制"]
                     img.o-ico [src="oriel:textures/icons/copy.png" style="height:16px;width:16px"]
-                  div.k-btn.kc-tool [title="折叠"]
+                  div.k-btn.kc-tool [title="折叠" aria-expanded="false"]
                     img.o-ico [src="oriel:textures/icons/layers_cards.png" style="height:16px;width:16px"]
                   div.k-btn.kc-tool [title="查找与替换（Ctrl+F / Ctrl+H，跳转 Ctrl+G）"]
                     img.o-ico [src="oriel:textures/icons/search.png" style="height:16px;width:16px"]
@@ -250,7 +256,7 @@ div
                 div.kc-gut [style="height:360px;width:10px"]
                   div.kc-gut-in [style="top:4px"]
                     div.kc-fm [style="height:14px;lineHeight:14px;top:0px"] "−"
-                textarea.ed-snbt.kc-ta [value="{\n  id: \"minecraft:furnace\",\n  x: 1,\n  y: 2,\n  z: 3\n}" style="fontSize:12px;height:360px;lineHeight:14px;minHeight:80px;paddingLeft:13px"]
+                textarea.ed-snbt.kc-field.kc-ta [value="{\n  id: \"minecraft:furnace\",\n  x: 1,\n  y: 2,\n  z: 3\n}" style="fontSize:12px;height:360px;lineHeight:14px;minHeight:80px;paddingLeft:13px"]
                 div.k-sub.kc-st "✓ SNBT 有效 · 6 行"
               div.kc-diagnostic [style="display:none"]
             div.k-btn

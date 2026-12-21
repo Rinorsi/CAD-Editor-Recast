@@ -544,10 +544,12 @@ CARDS.useEffects = function () {
   if (!v) return enableBox(card, [I18n.t("cadeditor.ui.cards3.34bfae4723"), I18n.t("cadeditor.ui.cards3.3eccc3c95b")], I18n.t("cadeditor.ui.common.enabled"), function () { Ctx.enable(cid, {}, I18n.t("cadeditor.ui.cards3.ede775088c")); });
   function put(fn, label) { var o = clone(Ctx.get(cid) || {}); fn(o); Ctx.setSmart(cid, o, { label: label || I18n.t("cadeditor.ui.cards3.b0cfc0cffa") }); }
   var sprint = codecToggle(codecField(v, 'use_effects', 'can_sprint', false), function (on) { put(function (o) { o.can_sprint = on; }, I18n.t("cadeditor.ui.cards3.f5f3bb076f")); }, I18n.t("cadeditor.ui.cards3.75ffc33b70"));
-  var vib = codecToggle(codecField(v, 'use_effects', 'interact_vibrations', true), function (on) { put(function (o) { o.interact_vibrations = on; }, I18n.t("cadeditor.ui.cards3.c7ff88653b")); }, I18n.t("cadeditor.ui.cards3.695202b894"));
+  var vib = codecToggle(codecField(v, 'use_effects', 'interact_vibrations', true), function (on) { put(function (o) { o.interact_vibrations = on; }, I18n.t("cadeditor.ui.cards3.c7ff88653b")); }, I18n.t("cadeditor.ui.settings.vibration"));
   var spd = codecNumber(codecField(v, 'use_effects', 'speed_multiplier', 0.2), { min: 0, max: 1, step: 0.05, dec: 2, unit: I18n.t("cadeditor.ui.cards2.16729fb40a"), presets: [{ v: 0, label: I18n.t("cadeditor.ui.cards3.f2739eeb4d") }, { v: 0.2, label: '0.2' }, { v: 0.5, label: '0.5' }, { v: 1, label: I18n.t("cadeditor.ui.cards3.1fc7ad1de3") }], onChange: function (n) { put(function (o) { o.speed_multiplier = n; }, I18n.t("cadeditor.ui.cards3.74997757d7")); } });
-  card.body.appendChild(sprint.el); card.body.appendChild(vib.el);
-  card.body.appendChild(fieldRow(I18n.t("cadeditor.ui.cards3.dc7a2b005f"), spd.el));
+  setTip(vib.el,I18n.t('cadeditor.ui.cards3.695202b894'));
+  var controls=h('div',{class:'use-controls'},[sprint.el,vib.el]);
+  card.body.appendChild(controls);
+  controls.appendChild(h('div',{class:'use-speed'},[h('span',{text:I18n.t('cadeditor.ui.settings.move_speed')}),spd.el]));
   card.live.push(function () { var o = Ctx.get(cid) || {}; sprint.set(codecField(o, 'use_effects', 'can_sprint', false) === true); vib.set(codecField(o, 'use_effects', 'interact_vibrations', true) === true); spd.set(codecField(o, 'use_effects', 'speed_multiplier', 0.2)); });
   return card;
 };

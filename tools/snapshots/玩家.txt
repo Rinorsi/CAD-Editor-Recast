@@ -63,6 +63,9 @@ div
         span.sl "模式"
         b "生存"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab.on [title="背包"]
@@ -293,6 +296,9 @@ div
         span.sl "模式"
         b "生存"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="背包"]
@@ -452,6 +458,9 @@ div
         span.sl "模式"
         b "生存"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="背包"]
@@ -751,6 +760,9 @@ div
         span.sl "模式"
         b "生存"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="背包"]
@@ -807,36 +819,36 @@ div
           div.k-cbody
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
+                div.k-toggle [role="switch"]
+                  i
+                div.switch-label.tx
                   div.z "允许飞行"
                   div.s "双击空格起飞"
-                div.k-toggle [role="switch"]
-                  i
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
+                div.k-toggle [role="switch"]
+                  i
+                div.switch-label.tx
                   div.z "正在飞行"
-                div.k-toggle [role="switch"]
-                  i
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
+                div.k-toggle [role="switch"]
+                  i
+                div.switch-label.tx
                   div.z "无敌"
                   div.s "不受伤害"
-                div.k-toggle [role="switch"]
-                  i
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
-                  div.z "可以放置 / 破坏方块"
                 div.k-toggle.on [role="switch"]
                   i
+                div.switch-label.tx
+                  div.z "可以放置 / 破坏方块"
             div.k-srow.k-xrow
               div.k-xhead
-                div.tx
-                  div.z "创造模式的瞬间破坏"
                 div.k-toggle [role="switch"]
                   i
+                div.switch-label.tx
+                  div.z "创造模式的瞬间破坏"
             div.k-srow.k-xrow
               div.k-xhead
                 div.tx
@@ -941,6 +953,9 @@ div
         span.sl "模式"
         b "生存"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="背包"]
@@ -1112,6 +1127,9 @@ div
         span.sl "模式"
         b "生存"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="背包"]
@@ -1226,6 +1244,9 @@ div
         span.sl "模式"
         b "生存"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="背包"]
@@ -1340,6 +1361,9 @@ div
         span.sl "模式"
         b "生存"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="背包"]
@@ -1454,6 +1478,9 @@ div
         span.sl "模式"
         b "生存"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="背包"]
@@ -1568,6 +1595,9 @@ div
         span.sl "模式"
         b "生存"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab [title="背包"]

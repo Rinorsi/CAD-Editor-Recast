@@ -18,7 +18,8 @@ for (const version of ['26.1.2','26.2','26.3']) {
   const before=c.snapOf(c.Store.doc());
   const controls=[],number=c.codecNumber;c.codecNumber=(value,o)=>{controls.push(o);return number(value,o);};
   const card=c.CARDS.swing();card.update();
-  assert.equal(card.el.querySelectorAll('.k-segi').length,schemas.length*3);
+  assert.equal(card.el.querySelectorAll('.k-segi').length,0,'no duplicate animation picker');
+  assert.equal(card.el.querySelectorAll('.swing-line').length,schemas.length);
   assert.equal(card.el.querySelectorAll('.k-sel').length,schemas.length);
   assert.equal(controls[0].min,version==='26.3'?0:1,'actual version-specific Codec lower bound');
   assert.equal(c.snapOf(c.Store.doc()),before,'opening never writes defaults');

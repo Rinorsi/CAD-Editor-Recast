@@ -62,6 +62,9 @@ div
           div.tl [style="color:#00AA00"] "7 攻击伤害"
           div.tl [style="color:#00AA00"] "1.6 攻击速度"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn.m-ripple [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab.m-ripple.on [title="物品栈（Ctrl+1）"]
@@ -90,6 +93,8 @@ div
           "命令"
         div.k-segi
           "SNBT"
+        div.k-segi
+          "树状"
         div.k-segi
           "JSON"
     div.ed-body
@@ -207,6 +212,9 @@ div
           div.tl [style="color:#00AA00"] "7 攻击伤害"
           div.tl [style="color:#00AA00"] "1.6 攻击速度"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn.m-ripple [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab.m-ripple [title="物品栈（Ctrl+1）"]
@@ -387,20 +395,20 @@ div
               div.k-toggle [role="switch"]
                 i
               span.k-togl "完全隐藏提示框（神秘物品）"
-            div.k-fld.wide [title="被选中的信息不会在提示框里显示"]
-              div.lb
-                span.lt "只隐藏其中几项"
-                span.k-sub "被选中的信息不会在提示框里显示"
-              div.k-chips
-                div.k-chip.m-ripple [title="minecraft:enchantments"] "附魔"
-                div.k-chip.m-ripple [title="minecraft:attribute_modifiers"] "属性加成"
-                div.k-chip.m-ripple [title="minecraft:unbreakable"] "不可破坏"
-                div.k-chip.m-ripple [title="minecraft:dyed_color"] "染色"
-                div.k-chip.m-ripple [title="minecraft:trim"] "盔甲纹饰"
-                div.k-chip.m-ripple [title="minecraft:stored_enchantments"] "书中的附魔"
-                div.k-chip.m-ripple [title="minecraft:potion_contents"] "药水效果"
-                div.k-chip.m-ripple [title="minecraft:jukebox_playable"] "唱片信息"
-                div.k-chip.m-ripple "＋ 其他组件"
+            div.tooltip-options
+              div.k-fld.wide
+                div.lb [title="被选中的信息不会在提示框里显示"]
+                  span.lt "隐藏以下信息"
+                div.k-chips
+                  div.k-chip.m-ripple [title="minecraft:enchantments"] "附魔"
+                  div.k-chip.m-ripple [title="minecraft:attribute_modifiers"] "属性加成"
+                  div.k-chip.m-ripple [title="minecraft:unbreakable"] "不可破坏"
+                  div.k-chip.m-ripple [title="minecraft:dyed_color"] "染色"
+                  div.k-chip.m-ripple [title="minecraft:trim"] "盔甲纹饰"
+                  div.k-chip.m-ripple [title="minecraft:stored_enchantments"] "书中的附魔"
+                  div.k-chip.m-ripple [title="minecraft:potion_contents"] "药水效果"
+                  div.k-chip.m-ripple [title="minecraft:jukebox_playable"] "唱片信息"
+                  div.chip-more.k-chip.m-ripple "＋ 其他组件"
           div.k-div
         div.bare.flat.head-select-card.k-card [data-card="model"]
           div.k-chead.m-spot
@@ -498,6 +506,9 @@ div
           div.tl [style="color:#00AA00"] "7 攻击伤害"
           div.tl [style="color:#00AA00"] "1.6 攻击速度"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn.m-ripple [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab.m-ripple [title="物品栈（Ctrl+1）"]
@@ -552,6 +563,8 @@ div
                 div.k-stepper
                   div.k-step [title="减少（Shift 加速）"] "−"
                   input.big.k-input.k-numin [placeholder="未设置" type="text" value="7"]
+                  div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                    img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                   div.k-step [title="增加（Shift 加速）"] "+"
                   span.u "点"
                   span.k-big [style="display:none"]
@@ -561,16 +574,6 @@ div
                   div.th [style="left:23.333333333333332%"]
               div.k-numerr [style="display:none"]
               div.k-numwarn [style="display:none"]
-              div.k-presets
-                div.k-preset "木 4"
-                div.k-preset "石 5"
-                div.k-preset "铜 5"
-                div.k-preset "铁 6"
-                div.k-preset "金 4"
-                div.k-preset "钻石 7"
-                div.k-preset "下界合金 8"
-                div.k-preset "100"
-                div.k-preset "1000"
             div.k-hearts
               sprite [src="minecraft:hud/heart/full"]
               sprite [src="minecraft:hud/heart/full"]
@@ -599,6 +602,8 @@ div
                 div.k-stepper
                   div.k-step [title="减少（Shift 加速）"] "−"
                   input.big.k-input.k-numin [placeholder="未设置" type="text" value="1.6"]
+                  div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                    img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                   div.k-step [title="增加（Shift 加速）"] "+"
                   span.u "次/秒"
                   span.k-big [style="display:none"]
@@ -608,12 +613,6 @@ div
                   div.th [style="left:38.461536016219696%"]
               div.k-numerr [style="display:none"]
               div.k-numwarn [style="display:none"]
-              div.k-presets
-                div.k-preset "0.8"
-                div.k-preset "1.0"
-                div.k-preset "1.6"
-                div.k-preset "4"
-                div.k-preset "100"
             div.k-effect "蓄力满约需 0.625 秒；每秒最多 1.6 次完整攻击"
           div.k-div
       div.k-sech "攻击特性"
@@ -644,6 +643,8 @@ div
                   div.k-stepper
                     div.k-step [title="减少（Shift 加速）"] "−"
                     input.k-input.k-numin [placeholder="未设置" type="text" value="1"]
+                    div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                      img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                     div.k-step [title="增加（Shift 加速）"] "+"
                     span.k-big [style="display:none"]
                   div.k-slider
@@ -652,10 +653,6 @@ div
                     div.th [style="left:10%"]
                 div.k-numerr [style="display:none"]
                 div.k-numwarn [style="display:none"]
-                div.k-presets
-                  div.k-preset "0 不损耗"
-                  div.k-preset "1"
-                  div.k-preset "2"
             div.k-fld.wide [title="攻击举盾的玩家时，盾牌无法使用的秒数"]
               div.lb
                 span.lt "让对方盾牌失效"
@@ -665,6 +662,8 @@ div
                   div.k-stepper
                     div.k-step [title="减少（Shift 加速）"] "−"
                     input.k-input.k-numin [placeholder="未设置" type="text" value="0"]
+                    div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                      img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                     div.k-step [title="增加（Shift 加速）"] "+"
                     span.u "秒"
                     span.k-big [style="display:none"]
@@ -674,10 +673,6 @@ div
                     div.th [style="left:0%"]
                 div.k-numerr [style="display:none"]
                 div.k-numwarn [style="display:none"]
-                div.k-presets
-                  div.k-preset "0 不破盾"
-                  div.k-preset "5 斧头"
-                  div.k-preset "10"
           div.k-div
         div.k-card [data-card="reach"]
           div.k-chead.m-spot
@@ -704,6 +699,8 @@ div
                   div.k-stepper
                     div.k-step [title="减少（Shift 加速）"] "−"
                     input.k-input.k-numin [placeholder="未设置" type="text" value="3"]
+                    div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                      img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                     div.k-step [title="增加（Shift 加速）"] "+"
                     span.u "格"
                     span.k-big [style="display:none"]
@@ -713,12 +710,6 @@ div
                     div.th [style="left:30%"]
                 div.k-numerr [style="display:none"]
                 div.k-numwarn [style="display:none"]
-                div.k-presets
-                  div.k-preset "3 普通"
-                  div.k-preset "4.5"
-                  div.k-preset "6"
-                  div.k-preset "12"
-                  div.k-preset "64"
             div.k-fld.wide [title="离得太近反而打不到"]
               div.lb
                 span.lt "最近要隔开"
@@ -728,6 +719,8 @@ div
                   div.k-stepper
                     div.k-step [title="减少（Shift 加速）"] "−"
                     input.k-input.k-numin [placeholder="未设置" type="text" value="0"]
+                    div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                      img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                     div.k-step [title="增加（Shift 加速）"] "+"
                     span.u "格"
                     span.k-big [style="display:none"]
@@ -737,9 +730,6 @@ div
                     div.th [style="left:0%"]
                 div.k-numerr [style="display:none"]
                 div.k-numwarn [style="display:none"]
-                div.k-presets
-                  div.k-preset "0"
-                  div.k-preset "2 长矛近身盲区"
             div.k-fld.wide [title="数值越大越容易打中"]
               div.lb
                 span.lt "判定箱放大"
@@ -776,41 +766,30 @@ div
             div.k-chev [title="折叠 / 展开"]
               img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
           div.k-cbody.x-sliding [style="height:300px;opacity:1"]
-            div.k-seg
-              div.k-segi.on
-                "挥砍"
-              div.k-segi
-                "刺击"
-              div.k-segi
-                "无动作"
-            div.k-fld
-              div.lb
-                span.lt "挥动动作"
-              div.k-btn.k-sel.m-ripple
-                span "挥砍"
-                img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
-            div.k-fld.wide [title="20 刻 = 1 秒"]
-              div.lb
-                span.lt "动作持续"
-                span.k-sub "20 刻 = 1 秒"
-              div.k-num
-                div.k-numrow
-                  div.k-stepper
-                    div.k-step [title="减少（Shift 加速）"] "−"
-                    input.k-input.k-numin [placeholder="未设置" type="text" value="6"]
-                    div.k-step [title="增加（Shift 加速）"] "+"
-                    span.u "刻"
-                    span.k-big [style="display:none"]
-                  div.k-slider
-                    div.tr
-                    div.fl [style="width:12.82051282051282%"]
-                    div.th [style="left:12.82051282051282%"]
-                div.k-numerr [style="display:none"]
-                div.k-numwarn [style="display:none"]
-                div.k-presets
-                  div.k-preset "6"
-                  div.k-preset "10"
-                  div.k-preset "20 慢"
+            div.swing-line
+              div.swing-choice
+                span "挥动动作"
+                div.k-btn.k-sel.m-ripple
+                  span "挥砍"
+                  img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
+              div.swing-time [title="20 刻 = 1 秒"]
+                span "动作持续"
+                div.k-num
+                  div.k-numrow
+                    div.k-stepper
+                      div.k-step [title="减少（Shift 加速）"] "−"
+                      input.k-input.k-numin [placeholder="未设置" type="text" value="6"]
+                      div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
+                      div.k-step [title="增加（Shift 加速）"] "+"
+                      span.u "刻"
+                      span.k-big [style="display:none"]
+                    div.k-slider
+                      div.tr
+                      div.fl [style="width:12.82051282051282%"]
+                      div.th [style="left:12.82051282051282%"]
+                  div.k-numerr [style="display:none"]
+                  div.k-numwarn [style="display:none"]
           div.k-div
         div.k-card.off [data-card="cooldown"]
           div.k-chead.m-spot
@@ -972,6 +951,9 @@ div
           div.tl [style="color:#00AA00"] "7 攻击伤害"
           div.tl [style="color:#00AA00"] "1.6 攻击速度"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn.m-ripple [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab.m-ripple [title="物品栈（Ctrl+1）"]
@@ -1027,6 +1009,8 @@ div
                 div.k-stepper
                   div.k-step [title="减少（Shift 加速）"] "−"
                   input.big.k-input.k-numin [placeholder="未设置" type="text" value="1561"]
+                  div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                    img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                   div.k-step [title="增加（Shift 加速）"] "+"
                   span.k-big [style="display:none"]
                 div.k-slider
@@ -1035,14 +1019,6 @@ div
                   div.th [style="left:39.00975243810953%"]
               div.k-numerr [style="display:none"]
               div.k-numwarn [style="display:none"]
-              div.k-presets
-                div.k-preset [title="木剑 的原版值"] "木 59"
-                div.k-preset [title="石剑 的原版值"] "石 131"
-                div.k-preset [title="铜剑 的原版值"] "铜 190"
-                div.k-preset [title="铁剑 的原版值"] "铁 250"
-                div.k-preset [title="金剑 的原版值"] "金 32"
-                div.k-preset [title="钻石剑 的原版值"] "钻石 1561"
-                div.k-preset [title="下界合金剑 的原版值"] "下界合金 2031"
             div.k-effect "按每次使用损耗 1 点计算，大约能使用 1,561 次"
           div.k-div
         div.k-card [data-card="damage"]
@@ -1051,7 +1027,7 @@ div
               img.o-ico [src="oriel:textures/icons/hammer.png" style="height:16px;width:16px"]
             div.k-ctx
               div.k-ctitle
-                "当前磨损"
+                "剩余耐久"
                 span.k-badge [title="这一项和物品原版默认值不同"] "自定义"
               div.k-cdesc "现在还剩多少耐久；设为满耐久就是一件全新的物品"
             div.k-csum
@@ -1066,6 +1042,8 @@ div
                 div.k-stepper
                   div.k-step [title="减少（Shift 加速）"] "−"
                   input.big.k-input.k-numin [placeholder="未设置" type="text" value="1561"]
+                  div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                    img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                   div.k-step [title="增加（Shift 加速）"] "+"
                   span.k-big [style="display:none"]
                 div.k-slider
@@ -1074,10 +1052,6 @@ div
                   div.th [style="left:100%"]
               div.k-numerr [style="display:none"]
               div.k-numwarn [style="display:none"]
-              div.k-presets
-                div.k-preset "全新"
-                div.k-preset "一半"
-                div.k-preset "只剩 1 点"
             div.k-meter
               i [style="width:100%"]
             div.k-effect "剩余 1,561 / 1,561（100%）；超过最大耐久时会同步提高上限"
@@ -1127,6 +1101,8 @@ div
                   div.k-stepper
                     div.k-step [title="减少（Shift 加速）"] "−"
                     input.k-input.k-numin [placeholder="未设置" type="text" value="0"]
+                    div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                      img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                     div.k-step [title="增加（Shift 加速）"] "+"
                     span.k-big [style="display:none"]
                   div.k-slider
@@ -1135,13 +1111,6 @@ div
                     div.th [style="left:0%"]
                 div.k-numerr [style="display:none"]
                 div.k-numwarn [style="display:none"]
-                div.k-presets
-                  div.k-preset "0 全新"
-                  div.k-preset "1"
-                  div.k-preset "3"
-                  div.k-preset "7"
-                  div.k-preset "15"
-                  div.k-preset "31"
             div.k-effect "再次使用铁砧时，会额外多花约 0 级经验"
             div.k-fld.wide [title="在铁砧上把两样东西合并来修理"]
               div.lb
@@ -1212,20 +1181,7 @@ div
             div.k-chev [title="折叠 / 展开"]
               img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
           div.k-cbody.x-sliding [style="height:300px;opacity:1"]
-            div.k-num
-              div.k-numrow
-                div.k-stepper
-                  div.k-step [title="减少（Shift 加速）"] "−"
-                  input.big.k-input.k-numin [placeholder="未设置" type="text" value="1"]
-                  div.k-step [title="增加（Shift 加速）"] "+"
-                  span.k-big [style="display:none"]
-                div.k-slider
-                  div.tr
-                  div.fl [style="width:0%"]
-                  div.th [style="left:0%"]
-              div.k-numerr [style="display:none"]
-              div.k-numwarn [style="display:none"]
-            div.k-effect.warn "可损坏的物品必须是 1，否则游戏会拒绝这个物品。"
+            span.stack-fixed [title="关闭耐久后可调整堆叠上限。"] "1"
           div.k-div
 ## footer
 div
@@ -1301,6 +1257,9 @@ div
           div.tl [style="color:#00AA00"] "7 攻击伤害"
           div.tl [style="color:#00AA00"] "1.6 攻击速度"
   div.ed-split [title="拖动调整左栏宽度（双击恢复）"]
+    div.ed-split-toggle.k-btn.m-ripple [title="折叠 / 展开" role="button" aria-expanded="true"]
+      span.fold-arrow
+        img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
   section.ed-right
     div.dense.ed-tabs
       div.ed-tab.m-ripple [title="物品栈（Ctrl+1）"]
@@ -1391,6 +1350,8 @@ div
                 div.k-stepper
                   div.k-step [title="减少（Shift 加速）"] "−"
                   input.big.k-input.k-numin [placeholder="未设置" type="text" value="10"]
+                  div.k-num-presets [title="常用" role="button" aria-expanded="false"]
+                    img.o-ico [src="oriel:textures/icons/down.png" style="height:8px;width:8px"]
                   div.k-step [title="增加（Shift 加速）"] "+"
                   span.k-big [style="display:none"]
                 div.k-slider
@@ -1399,20 +1360,6 @@ div
                   div.th [style="left:18.367346938775512%"]
               div.k-numerr [style="display:none"]
               div.k-numwarn [style="display:none"]
-              div.k-presets
-                div.k-preset "5"
-                div.k-preset "9"
-                div.k-preset "10"
-                div.k-preset "14"
-                div.k-preset "15"
-                div.k-preset "22"
-                div.k-preset [title="石剑 的原版值"] "石 5"
-                div.k-preset [title="海龟壳 的原版值"] "海龟壳 9"
-                div.k-preset [title="钻石剑 的原版值"] "钻石 10"
-                div.k-preset [title="铁剑 的原版值"] "铁 14"
-                div.k-preset [title="木剑 的原版值"] "木 15"
-                div.k-preset [title="下界合金剑 的原版值"] "下界合金 15"
-                div.k-preset [title="金剑 的原版值"] "金 22"
           div.k-div
 ## footer
 div
