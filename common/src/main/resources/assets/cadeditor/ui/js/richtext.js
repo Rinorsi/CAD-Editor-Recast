@@ -1833,6 +1833,7 @@ function kRichDoc(value, o) {
     activate(toggle,function(){
       var shown=!wrap.classList.contains('formatting');
       wrap.classList.toggle('formatting',shown);
+      bar.classList.toggle('format-open',shown);
       toggle.setAttribute('aria-expanded',String(shown));
     });
     edit.appendChild(toggle);

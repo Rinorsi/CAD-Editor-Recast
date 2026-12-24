@@ -130,7 +130,7 @@ function settingsCompactHeader(top) {
     if(old){
       if(old._jump){old._jump.remove();old._jump=null;}
       var crumb=$('topbar') && $('topbar').querySelector('.crumb');if(crumb)crumb.style.display='';
-      old.classList.remove('item-filter-bar');
+      old.classList.remove('item-filter-bar','world-filter-bar','compact-world','searching','has-content');
       Array.prototype.slice.call(old.children).forEach(function(el){if(el!==$('tabbar'))el.remove();});
     }
     if($('edtools'))$('edtools').style.display='';
@@ -227,13 +227,14 @@ function settingsFitPath(){
   body.classList.toggle('form-small',right>0 && right<365);
   body.classList.toggle('form-tiny',right>0 && right<268);
   body.classList.toggle('form-wide',right>=770);
+  header.classList.toggle('compact-world',!!state.world && right>0 && right<490);
   var text=state.location || I18n.t('cadeditor.ui.settings.locate');
-  var required=36+Math.min(155,Math.max(72,text.length*12));
-  var top=crumb && title && width>=(state.world?530:535)+required+(NestedItem?65:0);
+  // Keep the path in the same toolbar as the user scrolls across sections.
+  var top=crumb && title && width>=(state.world?710:715)+(NestedItem?65:0);
   var parent=top?bar:header;
   if(crumb)crumb.style.display='none';
   if(jump.parentNode!==parent)parent.insertBefore(jump,top?crumb:$('tabbar'));
-  var small=!top && right<(state.world?400:260);
+  var small=!top && right<(state.world?400:($('edtab-content')?340:260));
   var label=small?I18n.t('cadeditor.ui.settings.locate'):text;
   if(jump._label!==label){jump.children[1].textContent=label;jump._label=label;}
   if(title && !title._home){
@@ -271,6 +272,7 @@ function itemSettingsToolbar() {
   host.style.display='none';
   var header=$('settings-topline');
   header.classList.add('item-filter-bar');
+  header.classList.toggle('has-content',!!$('edtab-content'));
   var modes=[{v:'current',label:I18n.t('cadeditor.ui.picker.20d2382f10')},
     {v:'all',label:I18n.t('cadeditor.ui.settings.all')},
     {v:'favorites',label:I18n.t('cadeditor.ui.settings.favorites'),icon:'star'}];
@@ -295,9 +297,14 @@ function settingsToolbar(item) {
   });
   var search = kSearchBox(query, function (value) { state.query = value; settingsFilterWorld(); });
   var searchIco = uiIcon('search',12); searchIco.classList.add('setting-search-ico'); search.el.appendChild(searchIco);
-  var top = h('div', {class:'setting-tools-row'}, [search.el]);
+  var find=h('div',{class:'k-ibtn world-search-open',role:'button',title:I18n.t('cadeditor.ui.settings.search')},[uiIcon('search',14)]);
+  var top = h('div', {class:'setting-tools-row'}, [find,search.el]);
   settingsCompactHeader(null);host.style.display='none';settingsCompactHeader(top);
-  var header=$('settings-topline');header._jump=settingsJumpButton();header.insertBefore(header._jump,$('tabbar'));
+  var header=$('settings-topline');header.classList.add('world-filter-bar');
+  header._jump=settingsJumpButton();header.insertBefore(header._jump,$('tabbar'));
+  header.classList.toggle('searching',!!state.query);
+  activate(find,function(){header.classList.add('searching');query.focus();});
+  query.addEventListener('blur',function(){if(!state.query)header.classList.remove('searching');});
 
 }
 // Add a component without changing the active filter or rebuilding the rest of the form.
@@ -402,8 +409,11 @@ function settingsMissing(e) {
   var row = h('div', {class:'setting-missing','data-setting-key':e.key,'data-component':cid || ''});
   row.appendChild(h('span',{class:'setting-missing-name',text:settingsEntryLabel(e)}));
   var star=settingsFavoriteButton(e.key);if(star)row.appendChild(star);
-  row.appendChild(h('span',{class:'setting-missing-state',text:I18n.t('cadeditor.ui.settings.absent')}));
-  if (cid && c) row.appendChild(kBtn(I18n.t('cadeditor.ui.settings.add'),function () { addSetting(cid,row); },{icon:'plus'}));
+  if (cid && c) {
+    var add=kBtn(I18n.t('cadeditor.ui.settings.add'),function () { addSetting(cid,row); },{icon:'plus'});
+    add.setAttribute('aria-label',I18n.t('cadeditor.ui.screens.a096166f25',settingsEntryLabel(e)));
+    row.appendChild(add);
+  } else row.appendChild(h('span',{class:'setting-missing-state',text:I18n.t('cadeditor.ui.settings.absent')}));
   return row;
 }
 function settingsIsMissing(e) {
@@ -470,8 +480,55 @@ function itemSectionGroups(entries) {
       entries:entries.filter(function(e){return sectionOf(e)===g.id;})};
   }).filter(function(g){return g.entries.length;});
 }
+// Saved overrides and unsaved edits have different meanings. Reuse the Apply comparison.
+function settingsChangeHint(card,entry,head){
+  var title=head.querySelector('.k-ctitle'),badge=head.querySelector('.k-badge');
+  if(!title || !badge)return;
+  var override=I18n.t('cadeditor.ui.kit.913f80fc27');
+  function update(){
+    var doc=Store.doc(), lines=[];
+    diffDoc(doc).forEach(function(change){
+      if(card.comps.indexOf(change.cid)<0)return;
+      var attr=SETTING_ATTRS[entry.base];
+      describeDiffRows(change,doc).forEach(function(row){
+        if(attr && row.id && row.name.indexOf(attrName(attr))!==0)return;
+        var before=row.before,after=row.after;
+        if(!row.id && change.cid!=='attribute_modifiers'){
+          var initial=effectiveGet(baseOf(doc),change.cid), current=Ctx.get(change.cid);
+          if(entry.base==='damage'){
+            var oldMax=effectiveGet(baseOf(doc),'max_damage'),max=Ctx.get('max_damage');
+            if(typeof oldMax==='number' && typeof max==='number'){
+              before=String(oldMax-(initial||0));after=String(max-(current||0));
+            }
+          }else{
+            if(change.before.k==='inherit' && initial!==undefined)before=compBrief(change.cid,initial);
+            if(change.after.k==='inherit' && current!==undefined)after=compBrief(change.cid,current);
+          }
+        }
+        if(before===after){before=row.before;after=row.after;}
+        var name=entry.base==='damage'?card.spec.title:row.name;
+        if(before!==after)lines.push(name+'  '+before+' → '+after);
+        else lines.push(I18n.t('cadeditor.ui.pages.dde2a87184',row.name));
+      });
+    });
+    var hint=lines.join('\n');
+    badge.classList.toggle('pending-change',!!hint);
+    setTip(badge,hint||override);setTip(title,hint);
+  }
+  card.refreshChangeHint=update;
+  card.live.push(update);update();
+}
+// Single-line editors share their entire row width with a separate formatting strip.
+function settingsFormatRow(card,head){
+  var old=card.el.querySelector('.setting-format-row');
+  if(old)old.remove();
+  var bar=head.querySelector('.k-rdbar');if(!bar)return;
+  bar.classList.add('setting-format-row');
+  card.el.insertBefore(bar,head.nextSibling);
+}
 function settingsDenseCard(card,e){
   var head=card.el.querySelector('.k-chead');if(!head)return;
+  settingsChangeHint(card,e,head);
   var sw=head.querySelector('.k-sw2'),title=head.querySelector('.k-ctitle');
   if(sw && title && sw.parentNode===head){
     head.insertBefore(sw,head.firstChild);
@@ -499,6 +556,7 @@ function settingsDenseCard(card,e){
         var single=(Ctx.get('lore')||[]).length===1;
         if(single && scroll.parentNode!==head)head.insertBefore(scroll,actions);
         if(!single && scroll.parentNode===head)card.body.appendChild(scroll);
+        settingsFormatRow(card,head);
       }
       card.onLoreDraw=placeLines;placeLines();
     }
@@ -507,7 +565,7 @@ function settingsDenseCard(card,e){
   if(e.base==='name'||e.base==='lore'){
     card.el.classList.add('setting-text');
     var rich=card.body.querySelector('.k-rd.single');
-    if(e.base==='name' && rich && reset)head.insertBefore(rich,reset);
+    if(e.base==='name' && rich && reset){head.insertBefore(rich,reset);settingsFormatRow(card,head);}
   }
   if((e.base==='rarity'||e.base==='glint') && reset)head.appendChild(reset);
   if(e.base==='stack'){

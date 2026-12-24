@@ -612,6 +612,7 @@ function refreshSaveState() {
   drawFooter();
   if (UI.page && UI.page.cards) UI.page.cards.forEach(function (card) {
     if (card.comps && card.comps.indexOf('damage') >= 0) card.update();
+    else if(card.refreshChangeHint)card.refreshChangeHint();
   });
   if ($('advwin') && UI.adv === 'diff') drawAdvContent();
 }
