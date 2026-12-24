@@ -1,6 +1,6 @@
 # 发版清单
 
-当前版本：<!-- editor-version -->0.101.2<!-- /editor-version -->。唯一版本定义为根目录 `gradle.properties` 的 `version`；元数据 `${version}` 由 Gradle 展开。新的文档版本引用使用上述标记；历史版本、验收回执、已发布更新日志保持原样。
+当前版本：<!-- editor-version -->0.102.0-dev.1<!-- /editor-version -->。唯一版本定义为根目录 `gradle.properties` 的 `version`；元数据 `${version}` 由 Gradle 展开。新的文档版本引用使用上述标记；历史版本、验收回执、已发布更新日志保持原样。
 
 当前版本的玩家改动见[更新日志](../CHANGELOG.md)，Paper 安装与权限迁移见[服务端配置](SERVER.md)。本地验收包不代表正式发布。
 
@@ -67,7 +67,7 @@ Oriel 默认已内嵌，不要求玩家另装或配置 Oriel 平台项目 ID。�
 
 ## Oriel 内嵌发行与开发热更新
 
-当前 <!-- editor-version -->0.101.2<!-- /editor-version --> 默认使用 Jar-in-Jar 内嵌修复版 Oriel 0.17.0 瘦包。依赖范围为同 minor（低于0.18），保留库 mod id 及第三方声明。不内嵌完整版、模板、showcase 或开发探针。玩家无需另装 Oriel；Fabric API 仍需安装。
+当前 <!-- editor-version -->0.102.0-dev.1<!-- /editor-version --> 默认使用 Jar-in-Jar 内嵌修复版 Oriel 0.17.0 瘦包。依赖范围为同 minor（低于0.18），保留库 mod id 及第三方声明。不内嵌完整版、模板、showcase 或开发探针。玩家无需另装 Oriel；Fabric API 仍需安装。
 
 开发环境继续使用官方热更新：Gradle runClient 配置 oriel.sourceRoot 指向 common；直接运行发行 jar 做开发，使用实例自己的 config/oriel/dev-sources.properties。开发路径和配置不放进发行目录。Java 库更新仍需重启。
 

@@ -1,5 +1,21 @@
 # 更新日志
 
+## 0.102.0-dev.1 (2026-12-24)
+
+本次为小范围测试版。建议先备份存档，重点测试不同 GUI 缩放下的编辑、滚动和保存。
+
+- 物品编辑改为分组表单，支持「已有」「全部」「收藏」。分组导航随窗口宽度调整，常用数值可从输入框下拉选择。
+- 减少添加组件时的卡顿，保留当前筛选和滚动位置。调整长名称、资源 ID 和说明文字工具栏的排版。
+- 修复单件物品重新启用耐久后堆叠上限冲突导致保存失败的问题。启用耐久会将上限调整为 1，多件物品请先拆分。
+
+### English
+
+This development build is for small-group testing. Back up your world before trying it.
+
+- The item editor now groups fields and offers current, all and favorite views. Section navigation adapts to window width. Numeric presets are available in the input dropdown.
+- Adding components keeps the current filter and scroll position in the settings list. Long names, resource IDs and lore formatting tools fit narrower windows.
+- Re-enabling durability on a single item sets its stack limit to one to prevent save failures. Split stacks before enabling durability.
+
 ## 0.101.2 (2026-12-18)
 
 ### 联机与服务端
