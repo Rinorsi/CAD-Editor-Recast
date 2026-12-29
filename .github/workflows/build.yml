@@ -75,6 +75,30 @@ jobs:
           token: ${{ secrets.ORIEL_READ_TOKEN || github.token }}
           path: Oriel-UI
           persist-credentials: false
+      # Mojang revised the 26.3 and 26.4 manifests after the pinned Oriel commit.
+      # Remove when Oriel includes these checksums. Keep Gradle verification strict.
+      - name: Verify the updated Mojang shaderc dependency in the pinned Oriel build
+        working-directory: Oriel-UI
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('gradle/verification-metadata.xml')
+          xml = path.read_text()
+          version = '3.4.3-mojang-2026.5-rc1'
+          # Checked against Mojang's 26.4.json (f0190f5f04fb8e549dbb7daff8a58763d07aba77).
+          entry = f"""    <component group='org.lwjgl' name='lwjgl-shaderc' version='{version}'>
+                <artifact name='lwjgl-shaderc-{version}.jar'>
+                  <sha256 value='3f0b782760a5cc57581c80660fc13f7a0aa3e579530784d33b791ed6d279cac1'/>
+                </artifact>
+                <artifact name='lwjgl-shaderc-{version}-natives-linux.jar'>
+                  <sha256 value='bd8b35b10e64a3e0bd15cc24e25a4a6d32bd12a2e3cf05ca3f4b791923136e70'/>
+                </artifact>
+              </component>
+          """
+          if version not in xml:
+              assert xml.count('  </components>') == 1
+              path.write_text(xml.replace('  </components>', entry + '  </components>'))
+          PY
       - name: Build and publish slim Oriel dependency to local Maven
         working-directory: Oriel-UI
         shell: bash
