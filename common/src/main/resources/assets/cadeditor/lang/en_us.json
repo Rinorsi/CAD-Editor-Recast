@@ -2532,7 +2532,7 @@
   "cadeditor.ui.vault.cb846fc8ac": "Request too large",
   "cadeditor.ui.vault.7eb1b91a20": "retrieve results unknown, vault retained; please check inventory and do not repeat retrieve",
   "cadeditor.ui.vault.8e740a2bb0": "The game has no response, may not be in the world or mod version is too old",
-  "cadeditor.ui.vault.c8da8c3b3d": "host did not accept the request",
+  "cadeditor.ui.vault.c8da8c3b3d": "Request not sent. The game may be busy or disconnected. Try again shortly.",
   "cadeditor.ui.vault.bfbc9d688b": "This one doesn't exist anymore, or it's not mob.",
   "cadeditor.ui.vault.82294d4800": "This rule no longer exists",
   "cadeditor.ui.vault.d0759fc3f6": "vault changed while reading, please try again",

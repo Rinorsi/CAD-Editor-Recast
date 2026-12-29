@@ -650,8 +650,25 @@ console.log('PASS entity icons from spawn eggs.');
   const big = { id: 'minecraft:stick', count: 1, comps: { custom_data: { s: '𠮷'.repeat(4000) } }, removed: {} };
   got = null; c.Vault.save(big, { name: '大' }, r => got = r);
   let up = last('upload'); assert.ok(up.text.length <= 2800);
-  const parts = [];
-  for (let i = 0; i < 20 && !got; i++) { up = sent.filter(x => x[0] === 'vault' && x[1].op === 'upload').pop()[1]; if (parts.length && parts[parts.length - 1] === up.requestId) break; parts.push(up.requestId); reply(up, { token: 'T', chars: up.text.length, expires: 1 }); const nx = sent[sent.length - 1][1]; if (nx.op === 'save') { assert.equal(nx.uploadToken, 'T'); reply(nx, { entry: { id: 'y', name: '大' } }); } }
+  const parts = [], chunks = [];
+  const schedule = c.setTimeout;
+  c.setTimeout = (fn, ms) => ms === 65 ? chunks.push(fn) : schedule(fn, ms);
+  for (let i = 0; i < 20 && !got; i++) {
+    up = last('upload');
+    assert(!parts.includes(up.requestId));
+    parts.push(up.requestId);
+    reply(up, { token: 'T', chars: up.text.length, expires: 1 });
+    const nx = sent[sent.length - 1][1];
+    if (nx.op === 'save') {
+      assert.equal(nx.uploadToken, 'T');
+      reply(nx, { entry: { id: 'y', name: '大' } });
+    } else {
+      assert.equal(nx.requestId, up.requestId, 'next chunk waits for the pacing timer');
+      assert.equal(chunks.length, 1);
+      chunks.shift()();
+    }
+  }
+  c.setTimeout = schedule;
   assert.ok(got && got.ok, '大栈走分段上传后保存成功');
   const uploaded = sent.filter(x => x[0] === 'vault' && x[1].op === 'upload').map(x => x[1].text).join('');
   assert.equal(JSON.parse(uploaded).comps.custom_data.s, '𠮷'.repeat(4000), '分段拼回去与原文一致');

@@ -278,10 +278,29 @@ function pxStats(body) {
 function pxExport(e) {
   var t = { uuid: e.uuid, offline: !e.online };
   var msg = { op: 'player_extended', requestId: 'px-' + Date.now() + '-' + (++PX.seq), action: 'export_preset', target: t };
-  PX.arch.exp[e.uuid] = { status: 'loading' };
-  var sent = (typeof oriel !== 'undefined' && oriel.send) ? oriel.send('player_extended', msg) : false;
-  if (!sent) { PX.arch.exp[e.uuid] = { status: 'error', err: I18n.t("cadeditor.ui.vault.c8da8c3b3d") }; return; }
-  PX.pending[msg.requestId] = { view: 'players', kind: 'export', uuid: e.uuid, at: Date.now() };
+  var loading = PX.arch.exp[e.uuid] = { status: 'loading' };
+  function fail(reason) {
+    if (PX.arch.exp[e.uuid] !== loading) return;
+    PX.arch.exp[e.uuid] = { status: 'error', err: reason };
+    pxRedrawAll();
+  }
+  function send(attempt) {
+    if (PX.arch.exp[e.uuid] !== loading) return;
+    var sent = false;
+    try { sent = typeof oriel !== 'undefined' && oriel.send && oriel.send('player_extended', msg); } catch (ignored) {}
+    if (!sent) {
+      if (attempt < 3) setTimeout(function () { send(attempt + 1); }, [100, 300, 750][attempt]);
+      else fail(I18n.t('cadeditor.ui.vault.c8da8c3b3d'));
+      return;
+    }
+    PX.pending[msg.requestId] = { view: 'players', kind: 'export', uuid: e.uuid, at: Date.now() };
+    setTimeout(function () {
+      if (!PX.pending[msg.requestId]) return;
+      delete PX.pending[msg.requestId];
+      fail(I18n.t('cadeditor.ui.worldplayerx.064b977397'));
+    }, 12000);
+  }
+  send(0);
 }
 function pxPlayerLabel(e) { return e.name || I18n.t("cadeditor.ui.worldplayerx.235daf9ecc"); }
 function pxWhen(ms) {

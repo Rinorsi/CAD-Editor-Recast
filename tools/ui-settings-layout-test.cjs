@@ -2,6 +2,21 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const documentEvents = {};
+// The add dialog and the durability switch must enforce the same stack rules.
+for (const defaultLayout of [true, false]) for (const count of [1, 2]) {
+  const {c:ui} = require('./lib/ui-harness.cjs').create({defaultLayout});
+  ui.loadStack({id:'minecraft:stone',count,comps:{max_stack_size:64}});
+  ui.drawEdit();
+  const before = ui.snapOf(ui.Store.doc());
+  ui.openAddSetting();
+  ui.$('modal').querySelectorAll('.addrow').find(row => row.querySelector('.z').textContent === ui.CIDX.max_damage.name).fire('click');
+  if (count === 1) {
+    assert.equal(ui.Ctx.get('max_stack_size'),1);
+    assert(ui.Ctx.get('max_damage') > 0);
+    ui.Store.undo();
+  }
+  assert.equal(ui.snapOf(ui.Store.doc()),before);
+}
 const H = require('./lib/ui-harness.cjs'), t = H.create({documentEvents}), c = t.c;
 for (const defaultLayout of [true,false]) {
   const {c:ui,sent:wire} = H.create({defaultLayout,data:{itemFeatures:{dispenseBehavior:true}}});

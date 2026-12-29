@@ -1295,6 +1295,12 @@ function addItemComponent(cid, reveal, inPlace) {
     return;
   }
   var missing = effectiveView(d)[cid] === undefined;
+  // Enabling durability also changes the stack limit. Rebuild both rows together.
+  if (missing && cid === 'max_damage') {
+    enableDurability(Ctx.proto(cid) !== undefined);
+    if (Ctx.has(cid)) reveal(true);
+    return;
+  }
   if (missing) Store.set(cid, defaultFor(c.schema), { structural: !inPlace, label: label });
   reveal(missing);
 }

@@ -1,7 +1,7 @@
 /* 保险库（本机）：把改好的物品栈存起来，之后取出放进槽位 / 物品字段。协议见 docs/vault-contract.md（vault → vault.result）。
    存的是带类型的 SNBT 栈，取出的栈和 apply / 提示框 / 世界编辑收的格式完全一样（含 component_snbt），所以能原样放进任何物品槽。 */
 var Vault = {
-  seq: 0, wait: {}, st: { entries: null, bytes: 0, persisted: true, warning: '', storageError: '', readOnly: false }, undo: null,
+  seq: 0, wait: {}, copies: {}, lists: {}, st: { entries: null, bytes: 0, persisted: true, warning: '', storageError: '', readOnly: false }, undo: null,
   /* 发一个 vault 操作；cb(r)：r.ok 为真是成功，否则 r.error / r.reason。超时（游戏没回应）给 TIMEOUT */
   call: function (op, fields, cb, view, timeoutMs) {
     var me = this, id = 'va' + (++this.seq) + '-' + Date.now(), msg = { op: op, requestId: id }, k;
@@ -12,13 +12,42 @@ var Vault = {
     var len; try { len = JSON.stringify(msg).length; } catch (e) { fail('BAD_REQUEST', I18n.t("cadeditor.ui.vault.cd9476aae6")); return; }
     if (len > 7900) { fail('REQUEST_TOO_LARGE', I18n.t("cadeditor.ui.vault.cb846fc8ac")); return; }
     var w = this.wait[id] = { cb: cb, t: setTimeout(function () { if (me.wait[id]) { delete me.wait[id]; fail('TIMEOUT', op === 'give' ? I18n.t("cadeditor.ui.vault.7eb1b91a20") : I18n.t("cadeditor.ui.vault.8e740a2bb0")); } }, timeoutMs || (op === 'give' ? 12000 : 8000)) };
-    var sent = false; try { sent = oriel.send('vault', msg); } catch (e) {}
-    if (sent === false) { clearTimeout(w.t); delete this.wait[id]; fail('UNAVAILABLE', I18n.t("cadeditor.ui.vault.c8da8c3b3d")); }
+    // Keep the original deadline. Never replay an accepted write or a timed-out request.
+    var read = /^(list|stats|tags|pages|get|export|has_backup|preview)$/.test(op);
+    var delays = [100, 300, 750], attempts = 0, listKey = view || 'vault';
+    if (op === 'list') this.lists[listKey] = id;
+    function retry() {
+      if (attempts >= delays.length || (op === 'list' && me.lists[listKey] !== id)) return false;
+      w.timer = setTimeout(send, delays[attempts++]);
+      return true;
+    }
+    function send() {
+      if (me.wait[id] !== w) return;
+      if (op === 'list' && me.lists[listKey] !== id) {
+        clearTimeout(w.t); delete me.wait[id]; return;
+      }
+      var sent;
+      try { sent = oriel.send('vault', msg); } catch (e) { sent = false; }
+      if (sent !== false || me.wait[id] !== w) return;
+      if (read && retry()) return;
+      clearTimeout(w.t); delete me.wait[id];
+      fail('UNAVAILABLE', I18n.t('cadeditor.ui.vault.c8da8c3b3d'));
+    }
+    if (read) w.retry = retry;
+    send();
+  },
+  copyResult: function (r) {
+    var pending = r && this.copies[r.requestId];
+    if (!pending) return;
+    delete this.copies[r.requestId];
+    clearTimeout(pending.timer);
+    pending.done(r.ok === true);
   },
   receive: function (r) {
     if (!r || !r.requestId) return;
     var w = this.wait[r.requestId]; if (!w) return;
-    clearTimeout(w.t); delete this.wait[r.requestId];
+    if (!r.ok && r.error === 'BUSY' && w.retry && w.retry()) return;
+    clearTimeout(w.t); clearTimeout(w.timer); delete this.wait[r.requestId];
     if (r.ok) {
       if (typeof r.giveCapability === 'string') this.st.giveCapability = r.giveCapability;
       if (r.persisted !== undefined) this.st.persisted = !!r.persisted;
@@ -37,7 +66,7 @@ var Vault = {
       me.call('upload', f, function (r) {
         if (!r.ok) { cb(r); return; }
         token = r.token; pos += piece.length;
-        if (pos >= text.length) cb({ ok: true, token: token }); else next();
+        if (pos >= text.length) cb({ ok: true, token: token }); else setTimeout(next, 65);
       });
     }
     next();
@@ -1055,9 +1084,17 @@ function vaultExport() {
       if (rev !== null && x.revision !== rev) { toast(I18n.t("cadeditor.ui.vault.e9e0735fb0"), 'warn'); return; }
       rev = x.revision; text += x.text;
       if (!x.done) { off = x.nextOffset; more(); return; }
-      if (Prefs.hostClip && typeof oriel !== 'undefined' && oriel.send) { oriel.send('clipboard', { text: text }); toast(I18n.t("cadeditor.ui.vault.f160ff0d2b", (text.length)), 'ok'); return; }
-      var ta = h('textarea', { class: 'ed-snbt', spellcheck: 'false' }); ta.value = text;
-      openModal(modalShell(I18n.t("cadeditor.ui.vault.76420433f2"), I18n.t("cadeditor.ui.vault.26c4215990"), [ta], [h('div', { class: 'grow' }), kBtn(I18n.t("cadeditor.ui.common.done"), closeModal, { cls: 'pri' })]), true);
+      function finish(copied) {
+        if (copied) { toast(I18n.t('cadeditor.ui.vault.f160ff0d2b', text.length), 'ok'); return; }
+        var ta = h('textarea', { class: 'ed-snbt', spellcheck: 'false' }); ta.value = text;
+        openModal(modalShell(I18n.t('cadeditor.ui.vault.76420433f2'), I18n.t('cadeditor.ui.vault.26c4215990'), [ta], [h('div', { class: 'grow' }), kBtn(I18n.t('cadeditor.ui.common.done'), closeModal, { cls: 'pri' })]), true);
+      }
+      if (text.length > 32767 || !Prefs.hostClip || typeof oriel === 'undefined' || !oriel.send) return finish(false);
+      var id = 'copy-' + (++Vault.seq) + '-' + Date.now();
+      function failed() { Vault.copyResult({ requestId: id, ok: false }); }
+      Vault.copies[id] = { done: finish, timer: setTimeout(failed, 3000) };
+      try { if (oriel.send('clipboard', { text: text, requestId: id }) === false) failed(); }
+      catch (ignored) { failed(); }
     });
   })();
 }

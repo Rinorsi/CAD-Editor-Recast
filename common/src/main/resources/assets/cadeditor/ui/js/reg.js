@@ -109,6 +109,7 @@ var Reg = {
   },
   ingest: function (key, val) {
     if (key === 'registry.translate') { if (typeof Tr !== 'undefined') Tr.accept(val); return; }
+    if (key === 'clipboard.result') { if (typeof Vault !== 'undefined') Vault.copyResult(val); return; }
     if (key === 'vault.result') { if (typeof Vault !== 'undefined') Vault.receive(val); return; }
     if (key === 'tooltip.result') { if (typeof HostTip !== 'undefined') HostTip.receive(val); return; }
     if (key === 'search.result') { if (typeof HostSearch !== 'undefined') HostSearch.receive(val); return; }

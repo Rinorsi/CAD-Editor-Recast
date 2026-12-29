@@ -2542,7 +2542,7 @@
   "cadeditor.ui.vault.cb846fc8ac": "请求太大",
   "cadeditor.ui.vault.7eb1b91a20": "取出结果未知，保险库已保留；请核对背包，勿重复取出",
   "cadeditor.ui.vault.8e740a2bb0": "游戏没有响应，可能还没进入世界或模组版本太旧",
-  "cadeditor.ui.vault.c8da8c3b3d": "宿主没有接受请求",
+  "cadeditor.ui.vault.c8da8c3b3d": "请求未发出，游戏可能正忙或连接已断开。请稍后重试。",
   "cadeditor.ui.vault.bfbc9d688b": "这一条已经不存在，或不是生物",
   "cadeditor.ui.vault.82294d4800": "这一条已经不存在",
   "cadeditor.ui.vault.d0759fc3f6": "读取过程中保险库变了，请重试",

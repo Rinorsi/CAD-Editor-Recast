@@ -3,6 +3,83 @@
 // 导入（来源探测、长等待、预览分批读取、勾选排除、提交位串与去重选项、取消释放）。
 const assert = require('node:assert/strict');
 const H = require('./lib/ui-harness.cjs');
+for (const [length,accepted] of [[32768,true],[100,false],[32767,true]]) {
+  const {c:ui} = H.create();
+  const text = 'x'.repeat(length);
+  ui.Prefs.hostClip = true;
+  ui.Vault.call = (op, data, cb) => cb({ok:true,revision:1,text,done:true});
+  let copied = false, attempts = 0;
+  ui.toast = (msg,level) => { if (level === 'ok') copied = true; };
+  ui.oriel.send = (channel, data) => {
+    if (channel === 'clipboard') {
+      attempts++;
+      if (accepted) ui.Reg.ingest('clipboard.result',{requestId:data.requestId,ok:true});
+    }
+    return accepted;
+  };
+  ui.vaultExport();
+  assert.equal(attempts,length > 32767 ? 0 : 1);
+  assert.equal(copied,length <= 32767 && accepted);
+  if (!copied) assert.equal(ui.$('modal').querySelector('textarea').value,text);
+}
+// Explicit host rejection, quota receipts and delayed events use a deterministic clock.
+function timedHost() {
+  const {c:ui} = H.create(), timers = new Map(), calls = [];
+  let seq = 0;
+  ui.setTimeout = (fn,ms) => { timers.set(++seq,{fn,ms}); return seq; };
+  ui.clearTimeout = id => timers.delete(id);
+  ui.oriel.send = (ch,msg) => { calls.push(msg); return false; };
+  function tick(delay) {
+    const entry = [...timers].find(([,t]) => t.ms === delay);
+    assert(entry,'missing timer ' + delay);
+    timers.delete(entry[0]); entry[1].fn();
+  }
+  return {ui,tick,calls};
+}
+for (const timeout of [true,false]) {
+  const {ui,tick} = timedHost();
+  let requestId;
+  ui.Prefs.hostClip = true;
+  ui.Vault.call = (op,data,cb) => cb({ok:true,revision:1,text:'export',done:true});
+  ui.toast = (_,level) => assert.notEqual(level,'ok');
+  ui.oriel.send = (ch,data) => { if (ch === 'clipboard') requestId=data.requestId; return true; };
+  ui.vaultExport();
+  ui.Reg.ingest('clipboard.result',{requestId:'stale',ok:true});
+  if (timeout) tick(3000); else ui.Reg.ingest('clipboard.result',{requestId,ok:false});
+  assert.equal(ui.$('modal').querySelector('textarea').value,'export');
+  ui.Reg.ingest('clipboard.result',{requestId,ok:true});
+}
+{
+  const {ui,tick,calls} = timedHost(), replies=[];
+  ui.Vault.call('stats',{},r=>replies.push(r));
+  ui.oriel.send = (channel,msg) => {calls.push(msg);return true;};
+  tick(100);
+  const requestId = calls[0].requestId;
+  ui.Vault.receive({requestId,ok:false,error:'BUSY'});
+  tick(300);
+  ui.Vault.receive({requestId,ok:true});
+  assert.equal(replies.length,1); assert.equal(calls.length,3);
+  assert(replies[0].ok);
+}
+{
+  const {ui,tick,calls} = timedHost();
+  ui.Vault.call('list',{query:'a'},()=>assert.fail('stale query'));
+  ui.Vault.call('list',{query:'ab'},()=>{});
+  tick(100);tick(100);
+  assert.deepEqual(calls.map(m=>m.query),['a','ab','ab']);
+}
+for (const op of ['save','give','delete','upload','import','restore','list']) {
+  const {ui,tick,calls} = timedHost(), replies=[];
+  ui.Vault.call(op,{},r=>replies.push(r));
+  if (op === 'list') [100,300,750].forEach(tick);
+  assert.equal(calls.length,op === 'list' ? 4 : 1);
+  assert.equal(replies.length,1);assert.equal(replies[0].error,'UNAVAILABLE');
+}
+{
+  const {ui,tick,calls} = timedHost();
+  ui.pxExport({uuid:'test'}); tick(100); ui.pxReset(); tick(300);
+  assert.equal(calls.length,2,'discard retries when the player session changes');
+}
 const t = H.create(),
   c = t.c;
 c.snd = () => {};

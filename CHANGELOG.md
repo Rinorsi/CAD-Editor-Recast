@@ -1,5 +1,19 @@
 # 更新日志
 
+## 0.102.0-dev.2 (2026-12-29)
+
+- 取色器的 RGB 和透明度输入框可显示完整三位数，窄窗口会自动换行。
+- 通过「添加设置」启用最大耐久时，单个物品的堆叠上限同步改为 1，可一次撤销。多件物品需要先拆分。
+- 保险库导出等待游戏确认写入剪贴板。内容过长、写入被拒或超时时，可在弹窗中手动复制。
+- 保险库读取和存档玩家预设查询遇到临时限流时会短暂重试。分段上传会间隔发送。
+
+### English
+
+- RGB and alpha fields show all three digits and wrap on narrow screens.
+- Adding maximum durability sets the stack limit to one in the same undo step. Split stacks first.
+- Vault exports wait for clipboard confirmation and offer manual copying if the text is too long, the write fails or confirmation times out.
+- Vault reads and player preset lookups retry briefly when throttled. Upload chunks are paced.
+
 ## 0.102.0-dev.1 (2026-12-24)
 
 本次为小范围测试版。建议先备份存档，重点测试不同 GUI 缩放下的编辑、滚动和保存。

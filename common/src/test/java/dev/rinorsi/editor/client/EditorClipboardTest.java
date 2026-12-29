@@ -50,6 +50,14 @@ public final class EditorClipboardTest {
         check(writes.size() == 8, "rolling window quota remains enforced");
         now.set(2_000_000_000L); send.accept(message("next")); drain(queue);
         check(writes.size() == 9, "rolling window releases quota");
+        var receipts = new ArrayList<Boolean>();
+        var fresh = new EditorClipboard(now::get);
+        fresh.accept(message("x".repeat(32768)), queue::add, active::get, writes::add, receipts::add);
+        fresh.accept(message("failed"), queue::add, active::get, text -> { throw new IllegalStateException(); }, receipts::add);
+        for (int i = 0; i < 4; i++) fresh.accept(message("ok"), queue::add, active::get, writes::add, receipts::add);
+        check(receipts.equals(java.util.List.of(false)), "no success before main-thread write");
+        drain(queue);
+        check(receipts.equals(java.util.List.of(false, false, true, true, true, false)), "oversize, sink failure, success and throttling receipts");
         System.out.println("PASS EditorClipboard: " + checks + " checks (mock sink only; OS clipboard untouched)");
     }
     private static JsonObject message(String text) {

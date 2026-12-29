@@ -13,13 +13,32 @@ final class EditorClipboard {
     EditorClipboard(LongSupplier clock) { this.clock = clock; }
 
     void accept(JsonElement value, Consumer<Runnable> mainThread, BooleanSupplier active, Consumer<String> write) {
+        accept(value, mainThread, active, write, ignored -> {});
+    }
+
+    void accept(JsonElement value, Consumer<Runnable> mainThread, BooleanSupplier active,
+                Consumer<String> write, Consumer<Boolean> complete) {
         if (value == null || !value.isJsonObject()) return;
         JsonElement text = value.getAsJsonObject().get("text");
         if (text == null || !text.isJsonPrimitive() || !text.getAsJsonPrimitive().isString()) return;
         String snapshot = text.getAsString();
-        if (snapshot.length() > 32767) return;
+        if (snapshot.length() > 32767) {
+            complete.accept(false);
+            return;
+        }
         mainThread.accept(() -> {
-            if (active.getAsBoolean() && allow()) write.accept(snapshot);
+            if (!active.getAsBoolean()) return;
+            if (!allow()) {
+                complete.accept(false);
+                return;
+            }
+            try {
+                write.accept(snapshot);
+            } catch (RuntimeException unavailable) {
+                complete.accept(false);
+                return;
+            }
+            complete.accept(true);
         });
     }
 

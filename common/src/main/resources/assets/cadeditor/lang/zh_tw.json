@@ -4114,7 +4114,7 @@
   "cadeditor.ui.vault.c323e24416": "標籤，用逗號隔開（最多 8 個）",
   "cadeditor.ui.vault.c4791fad1a": "搜尋名稱、標籤、物品（支援拼音）",
   "cadeditor.ui.vault.c77eea6fd1": "存入",
-  "cadeditor.ui.vault.c8da8c3b3d": "宿主沒有接受請求",
+  "cadeditor.ui.vault.c8da8c3b3d": "請求未送出，遊戲可能正忙或連線已中斷。請稍後重試。",
   "cadeditor.ui.vault.cb846fc8ac": "請求太大",
   "cadeditor.ui.vault.cd9476aae6": "資料無法序列化",
   "cadeditor.ui.vault.cdfd0b34e4": "使用",
